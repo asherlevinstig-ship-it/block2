@@ -1,0 +1,6 @@
+/** Placement layers preserve the existing cell-based save format. */
+export const tabletopDecoration=(kind:string)=>['table-candle','table-books','table-fern'].includes(kind);
+export const wallDecoration=(kind:string)=>kind==='wall-lantern';
+export const homeDecoration=(kind:string)=>tabletopDecoration(kind)||wallDecoration(kind);
+export function wallMount(cell:number){if(!Number.isInteger(cell)||cell<0||cell>=16)return;if(cell<4)return {x:-3.75+(cell%4)*2.5,z:-5.72,y:2.35,yaw:0,wall:0};if(cell%4===0)return {x:-5.72,z:-3.75+Math.floor(cell/4)*2.25,y:2.35,yaw:90,wall:1};if(cell%4===3)return {x:5.72,z:-3.75+Math.floor(cell/4)*2.25,y:2.35,yaw:-90,wall:2};}
+export function homeComfort(raw:string){let items:{kind:string;cell:number}[]=[];try{const value=JSON.parse(raw);if(Array.isArray(value))items=value;}catch{}const kinds=new Set(items.filter(i=>Number.isInteger(i.cell)&&i.cell>=0&&i.cell<16).map(i=>i.kind)),categories=[kinds.has('chair'),kinds.has('rug'),kinds.has('plant')||kinds.has('table-fern'),kinds.has('bookcase')||kinds.has('table-books'),kinds.has('wall-lantern')||kinds.has('table-candle'),kinds.has('table')];const score=categories.filter(Boolean).length;return {score,max:6,bonus:score*.5};}

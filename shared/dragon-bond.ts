@@ -1,0 +1,18 @@
+import {cloudrestLanding} from './cloudrest-layout';
+import {evolutionDefinition} from './dragon-evolution-model';
+import {readCompanion,setCompanion} from './dragon-companion';import {readBond,bondLevel} from './dragon-bond-model';import {perch,skyIsland} from './world';import {racePad} from './galecrest';
+export const bondLandingSites=[{id:'perch',name:'Drake’s Perch',...perch},{id:'cloudrest',name:'Cloudrest',...cloudrestLanding},{id:'galecrest',name:'Galecrest',...racePad}];
+type Owner={fishCollection?:string};
+export const burstDuration=1500,burstCooldown=15000;
+const cached=new WeakMap<Owner,{text?:string;bond:ReturnType<typeof readBond>}>();function stats(h:Owner){const old=cached.get(h);if(old&&old.text===h.fishCollection)return old.bond;const bond=readBond(readCompanion(h)?.bond);cached.set(h,{text:h.fishCollection,bond});return bond;}
+export function bondHandling(h:Owner){const level=bondLevel(stats(h).xp);return level>=4?1.16:level>=2?1.08:1;}
+export function wingBurstActive(h:Owner,now=Date.now()){const b=stats(h);return b.burstAt>0&&now>=b.burstAt&&now-b.burstAt<(evolutionDefinition(b.evolution)?.burst??burstDuration);}
+function gain(h:Owner,xp:number,text:string,now:number){const d=readCompanion(h);if(!d)return false;const b=readBond(d.bond),before=bondLevel(b.xp);b.xp=Math.min(1000000,b.xp+xp);b.event={at:now,xp,text,levelUp:bondLevel(b.xp)>before};d.bond=b;setCompanion(h,d);return true;}
+export function awardBondRace(h:Owner,at:number){const d=readCompanion(h);if(!d)return false;const b=readBond(d.bond);if(at<=b.lastRaceAt)return false;b.lastRaceAt=at;b.races=Math.min(1000000,b.races+1);d.bond=b;setCompanion(h,d);return gain(h,25,'Completed Galecrest lap',at);}
+export function wingBurst(h:Owner&{rideMode:string;health?:number},now=Date.now()){const d=readCompanion(h),b=readBond(d?.bond);if(!d||bondLevel(b.xp)<3)return {ok:false,message:'Wing Burst unlocks at Dragon Bond 3 · 90 XP.'};if(h.rideMode!=='air'||(h.health??100)<=0)return {ok:false,message:'Take flight before using Wing Burst.'};if(now<b.readyAt)return {ok:false,message:`Wing Burst recharges in ${Math.ceil((b.readyAt-now)/1000)}s.`};b.burstAt=now;b.readyAt=now+(evolutionDefinition(b.evolution)?.cooldown??burstCooldown);d.bond=b;setCompanion(h,d);return {ok:true,message:'Wing Burst · '+(evolutionDefinition(b.evolution)?.burst??burstDuration)/1000+' seconds of speed!'};}
+type Flyer=Owner&{x:number;z:number;flightY:number;rideMode:string;flightStage:string;health:number};
+export class DragonBondFlights{
+ private flights=new Map<string,{x:number;y:number;z:number;at:number;air:boolean;distance:number}>();
+ remove(id:string){this.flights.delete(id);}
+ update(players:ReadonlyMap<string,Flyer>,now:number){const changed:string[]=[];for(const [id,h] of players){if(!readCompanion(h)||h.health<=0||h.rideMode==='off'){this.remove(id);continue;}const old=this.flights.get(id),air=h.rideMode==='air',distance=old?Math.hypot(h.x-old.x,h.flightY-old.y,h.z-old.z):0,dt=old?now-old.at:0,continuous=!!old&&dt>0&&dt<=1000&&distance<=dt/1000*30+.7;let travelled=continuous?old.distance:0;if(air&&old?.air&&continuous)travelled+=Math.hypot(h.x-old.x,h.z-old.z);this.flights.set(id,{x:h.x,y:h.flightY,z:h.z,at:now,air,distance:travelled});if(air||h.flightStage!=='ground'||travelled<35)continue;this.flights.get(id)!.distance=0;const site=bondLandingSites.find(s=>Math.hypot(h.x-s.x,h.z-s.z)<=9),d=readCompanion(h)!,b=readBond(d.bond);if(!site||b.landings.includes(site.id))continue;b.landings.push(site.id);d.bond=b;setCompanion(h,d);gain(h,30,'First landing · '+site.name,now);changed.push(id);}for(const id of this.flights.keys())if(!players.has(id))this.remove(id);return changed;}
+}

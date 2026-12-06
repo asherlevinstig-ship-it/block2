@@ -1,0 +1,5 @@
+import {islandDevelopment} from './island-development';
+import {islandDeposits} from './island-deposits';
+import {resourceGrade} from './island-resources';
+import {readCombatLoot} from './combat-loot';
+export function inspectIslandDeposit(h:{x:number;z:number;health:number;rideMode:string;castAt:number;woodcutTree:string;combatLoot?:string},payload:unknown){const id=(payload as {id?:unknown})?.id,d=islandDevelopment(h),site=islandDeposits(d.resources).find(s=>s.id===id),fail=(message:string)=>({ok:false as const,message});if(!site||Math.hypot(h.x-site.x,h.z-site.z)>3.5)return fail('Walk up to the resource site to inspect it.');if(h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree)return fail('Finish your activity and inspect on foot.');if(d.survey.found.includes(site.id))return {ok:true,message:site.name+' / Already surveyed.'};d.survey.found.push(site.id);const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:'Discovered: '+site.name+' / '+resourceGrade(site.strength)+' / '+site.detail};}

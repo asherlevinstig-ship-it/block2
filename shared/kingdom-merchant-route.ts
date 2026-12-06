@@ -1,0 +1,33 @@
+import {readMerchantCaptain,type MerchantCaptain} from './kingdom-merchant-visit-model';
+import {startMerchantVisit,merchantVisitStatus} from './kingdom-merchant-visit';
+import type {IslandDevelopment} from './island-development';
+import {cargoPose,type ContractCargo} from './kingdom-contracts-model';
+import {tradePartnerTrust} from './kingdom-trade-trust';
+export const merchantTripBudget=24,merchantTrustRequired=15;
+type Point={x:number;z:number};
+export type MerchantRoute={captain?:MerchantCaptain;supplier:string;supplierName:string;name:string;startedAt:number;budget:number;successfulVisits:number;streak:number;missedVisits:number;checkedAt:number;nextVisitAt:number;dock:Point;status:string;returning?:{from:Point;to:Point;departAt:number;arriveAt:number}};
+export type MerchantFlight={key:string;destination:string;cargo:ContractCargo;merchantName?:string;empty?:boolean;nextVisitAt?:number;shoreVisit?:{startedAt:number;endAt:number;pending:boolean}};
+const n=(v:unknown,max=Number.MAX_SAFE_INTEGER)=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):0;
+const point=(p:any):p is Point=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<10000000&&Math.abs(p.z)<10000000;
+export function readMerchantRoute(raw:unknown):MerchantRoute|undefined{const r=raw as any;if(!r||typeof r.supplier!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(r.supplier)||!n(r.startedAt)||!point(r.dock))return;const t=r.returning;return {...(readMerchantCaptain(r.captain)?{captain:readMerchantCaptain(r.captain)}:{}),supplier:r.supplier,supplierName:typeof r.supplierName==='string'?r.supplierName.slice(0,80):'Trading partner',name:typeof r.name==='string'?r.name.slice(0,70):'Skylark merchant',startedAt:n(r.startedAt),budget:merchantTripBudget,successfulVisits:n(r.successfulVisits,1000000),streak:n(r.streak,1000000),missedVisits:n(r.missedVisits,1000000),checkedAt:n(r.checkedAt),nextVisitAt:n(r.nextVisitAt),dock:{x:r.dock.x,z:r.dock.z},status:typeof r.status==='string'?r.status.slice(0,180):'Waiting for useful cargo',...(t&&point(t.from)&&point(t.to)&&n(t.departAt)&&n(t.arriveAt)>n(t.departAt)&&t.arriveAt-t.departAt<=600000?{returning:{from:{x:t.from.x,z:t.from.z},to:{x:t.to.x,z:t.to.z},departAt:n(t.departAt),arriveAt:n(t.arriveAt)}}:{})};}
+export function merchantForOffer(d:IslandDevelopment,seller:IslandDevelopment,buyerId:string,supplier:string,supplierName:string,dock:Point,at:number){
+ const existing=d.merchantRoute;if(existing)return existing.supplier===supplier&&at>=existing.nextVisitAt&&existing.captain?.visit?.outcome!=='pending'?existing:undefined;
+ if(tradePartnerTrust(d,supplier)<merchantTrustRequired||tradePartnerTrust(seller,buyerId)<merchantTrustRequired)return;
+ let hash=0;for(const c of buyerId+supplier)hash=(hash*31+c.charCodeAt(0))>>>0;
+ const captains=['Mira','Bram','Tess','Rowan'],ships=['Skylark','Copper Finch','Dawn Trader','Northwind'];
+ return {supplier,supplierName,name:'Captain '+captains[hash%4]+' · '+ships[(hash>>>2)%4],startedAt:at,budget:merchantTripBudget,successfulVisits:0,streak:0,missedVisits:0,checkedAt:0,nextVisitAt:at,dock:{...dock},status:'Preparing the first recurring visit'} satisfies MerchantRoute;
+}
+export function merchantDispatch(d:IslandDevelopment,route:MerchantRoute,cargo:ContractCargo,at:number){route.checkedAt=at;route.dock={...cargo.from};route.status='Loading paid cargo for the next visit';route.nextVisitAt=cargo.arriveAt;cargo.merchant=route.name;d.merchantRoute=route;}
+/** An empty return leg belongs to the same vessel; goods and money were already delivered by the contract. */
+export function merchantArrival(d:IslandDevelopment,cargo:ContractCargo,at:number){const r=d.merchantRoute;if(!r||cargo.merchant!==r.name||r.supplier!==cargo.supplier)return false;r.successfulVisits++;r.streak++;const duration=cargo.arriveAt-cargo.departAt;const visit=startMerchantVisit(d,r,at),departure=Math.max(at+30000,visit?.endAt??0);r.returning={from:{...cargo.to},to:{...cargo.from},departAt:departure,arriveAt:departure+duration};const rest=r.streak>=6?30000:r.streak>=3?60000:120000;r.nextVisitAt=r.returning.arriveAt+rest;r.status='Delivered · Returning empty before the next visit';return true;}
+export function merchantReview(d:IslandDevelopment,at:number,needed:boolean,used=false){const r=d.merchantRoute;if(!r||used||at<r.nextVisitAt||at<=r.checkedAt)return;r.checkedAt=at;if(!needed){r.nextVisitAt=at+60000;r.status='Needs covered · Waiting for useful cargo';return;}r.missedVisits++;r.streak=0;r.nextVisitAt=at+Math.min(1800000,r.missedVisits*300000);r.status='No suitable cargo at this visit · Alternative offers remain available';}
+export function merchantFlight(d:IslandDevelopment,buyerId:string,buyerName:string):MerchantFlight|undefined{
+ const r=d.merchantRoute;if(!r)return;const cargo=d.steward.contracts?.cargo,key=buyerId+'/merchant/'+r.supplier;
+ if(cargo?.merchant===r.name)return {key,destination:buyerName,cargo,merchantName:r.name,nextVisitAt:r.nextVisitAt};
+ const t=r.returning??{from:r.dock,to:r.dock,departAt:r.startedAt,arriveAt:r.startedAt+1};
+ return {key,destination:r.supplierName,merchantName:r.name,empty:true,nextVisitAt:r.nextVisitAt,...(r.captain?.visit?{shoreVisit:{startedAt:r.captain.visit.startedAt,endAt:r.captain.visit.endAt,pending:r.captain.visit.outcome==='pending'}}:{}),cargo:{id:0,good:'wood',quantity:0,gold:0,supplier:r.supplier,supplierName:r.supplierName,...t,state:'flying'}};
+}
+export function merchantRouteStatus(d:IslandDevelopment,at:number){const r=d.merchantRoute;if(!r)return 'Regular merchants form after three completed deliveries in a mutual trade link.';if(d.steward.contracts?.cargo?.merchant===r.name)return d.steward.contracts.cargo.state==='waiting'?'Paid cargo held safely at the destination':at<d.steward.contracts.cargo.departAt?'Loading paid cargo':'Carrying paid cargo';if(r.captain?.visit?.outcome==='pending'&&at>=r.captain.visit.startedAt)return merchantVisitStatus(r.captain,at);if(r.returning&&at<r.returning.arriveAt)return at<r.returning.departAt?(merchantVisitStatus(r.captain,at)||'Unloading · Empty return follows'):'Returning empty to '+r.supplierName;if(!d.steward.enabled||!d.steward.contracts?.enabled)return 'Docked · Imports paused';return (r.status.startsWith('Delivered')?'Docked at '+r.supplierName:r.status)+' · Next review in '+Math.max(0,Math.ceil((r.nextVisitAt-at)/1000))+'s';}
+
+/** Server relevance and client motion share the same hold while an unresolved captain is ashore. */
+export function merchantFlightPose(f:{cargo:ContractCargo;empty?:boolean;shoreVisit?:{pending:boolean}},at:number){return cargoPose(f.cargo,f.empty&&f.shoreVisit?.pending?Math.min(at,f.cargo.departAt):at);}

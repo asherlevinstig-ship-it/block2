@@ -1,0 +1,5 @@
+import type {IslandDevelopment} from './island-development';
+import {projectComplete} from './island-planning';
+import {residentTarget} from './resident-jobs';
+/** Read-only presentation of authoritative stock and harvests; never produces materials. */
+export function woodcraftView(d:IslandDevelopment,wood:number,now:number){const yard=d.projects.find(p=>p.id==='lumberyard'&&projectComplete(p)),specialist=!!d.resources&&(d.resources.biome==='woodland'||d.resources.timber>=90);const deliveries=d.residents.flatMap((w,i)=>{if(w.job!=='wood'||!w.present)return [];const target=residentTarget(d,i,'wood'),tree=d.trees.find(t=>t.id===target.id);if(!tree||tree.hits<4||!tree.regrowAt||tree.hitAt!==w.lastAt||now<tree.hitAt||now-tree.hitAt>=6000)return [];return [{resident:i,at:tree.hitAt,progress:(now-tree.hitAt)/6000,target}];});return {yard,visible:!!yard&&specialist,timberStacks:wood>0?Math.min(12,Math.ceil(wood/12)):0,heartwoodStacks:Math.min(6,d.industry.heartwood),furniture:Math.min(3,d.industry.fineBenches),deliveries};}

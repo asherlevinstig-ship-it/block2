@@ -1,0 +1,7 @@
+export type WolfShift={kind:'wolf';direction:'in'|'out';at:number;until:number;first:boolean};
+export const wolfShiftTiming={enter:2400,reveal:1600,leave:1100,leaveReveal:550};
+export function readWolfShift(raw:unknown):WolfShift|undefined{const r=raw as any;if(!r||r.kind!=='wolf'||!['in','out'].includes(r.direction)||!Number.isSafeInteger(r.at)||r.at<=0||!Number.isSafeInteger(r.until)||r.until<=r.at||r.until-r.at>4000)return;return {kind:'wolf',direction:r.direction,at:r.at,until:r.until,first:r.first===true};}
+const cache=new WeakMap<object,{text:string;shift:WolfShift|undefined}>();
+export function wolfShift(h:{powers?:string}){const text=h.powers??'',old=cache.get(h);if(old?.text===text)return old.shift;let shift:WolfShift|undefined;try{shift=readWolfShift(JSON.parse(text).transformation);}catch{}cache.set(h,{text,shift});return shift;}
+export const transforming=(h:{powers?:string},now=Date.now())=>{const t=wolfShift(h);return !!t&&now>=t.at&&now<t.until;};
+export function startWolfShift(b:{transformation?:WolfShift;effects:{beastform?:number};cooldowns:{beastform?:number}},now:number,direction:'in'|'out',duration=30000,first=false){b.transformation={kind:'wolf',direction,at:now,until:now+(direction==='in'?wolfShiftTiming.enter:wolfShiftTiming.leave),first};if(direction==='in'){b.effects.beastform=b.transformation.until+duration;b.cooldowns.beastform=now+60000;}else b.effects.beastform=0;}

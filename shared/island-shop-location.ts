@@ -1,0 +1,3 @@
+import {islandDevelopment} from './island-development';import {projectComplete,islandProjectEntrance} from './island-planning';import {personalIslandRegion} from './personal-island';
+export const islandShopIds=['blacksmith','tailor','potions'] as const;export type IslandShopId=typeof islandShopIds[number];
+export function nearIslandShop(h:{x:number;z:number;combatLoot?:string},id:IslandShopId){if(!personalIslandRegion(h.x,h.z))return false;const p=islandDevelopment(h).projects.find(p=>p.id===id&&projectComplete(p));if(!p)return false;const door=islandProjectEntrance(p);return Math.hypot(h.x-door.x,h.z-door.z)<=4;}

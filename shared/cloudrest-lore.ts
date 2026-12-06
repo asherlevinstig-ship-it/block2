@@ -1,0 +1,8 @@
+export const cloudrestLore=[
+ {id:'lore-storehouse',bit:1,x:588,z:145,title:'The packed supplies',object:'Read the evacuation ledger',place:'Eastern storehouse',text:'The final ledger lists food, blankets and medicine for every household. Nothing was marked for sale. Beside the last crate count, someone wrote: “Send the youngest across first. We will follow when the wind settles.”'},
+ {id:'lore-watchtower',bit:2,x:572,z:69,title:'The unanswered signal',object:'Read the signal log',place:'Windward watchtower',text:'The watchkeeper recorded three nights of lantern signals to the high sanctuary. The last entry reads: “The crossing is too dangerous. Keep the shelter lit. The courtyard sentinel must remain until everyone is safely across.” No reply was recorded.'},
+ {id:'lore-sanctuary',bit:4,x:707,z:117,title:'The promise that remained',object:'Read the sanctuary memorial',place:'Skykeeper Sanctuary',text:'A memorial names the families sheltered here during the storm. Beneath it, the keeper confessed: “We reached safety, but our return signal never crossed the gale. Our guardian still waits for the release we could not send.”'}
+] as const;
+export type CloudrestLoreId=typeof cloudrestLore[number]['id'];
+export const loreMask=(value:unknown)=>typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=7?value:0;
+export const cloudrestStory={title:'The last crossing',text:'The Skykeepers packed supplies to evacuate Cloudrest. From the watchtower, they ordered the guardian to protect the courtyard until everyone reached the sanctuary. The families survived, but the storm swallowed their return signal. The guardian is still carrying out its last command.'};

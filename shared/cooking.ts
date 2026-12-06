@@ -1,0 +1,29 @@
+import {transforming} from './transformation-model';
+import {wolfForm} from './familiar-model';
+import {hearthkeeperComfort} from './kindness';
+import {nearFieldCamp,recentCombat} from './field-camp';
+import {powerActive,readPowers,syncTrackerPaths} from './powers';
+import {readFishBook,fishTotal} from './fish-collection';
+import {recipes,readKitchen,type MealId} from './kitchen-book';
+import {inTavern} from './world';
+export const cookingHearth={x:21.91,z:313.7,radius:2.3},cookDuration=3000;
+export type Cook={x:number;z:number;health:number;fish:number;fishCollection:string;rideMode:string;castAt:number;woodcutTree:string;hitAt:number;swingAt:number;dodgeAt:number;pvpAt:number;swordDrawn:boolean;sneaking:boolean;heading:number;powers?:string};
+export type CookingResult={ok:boolean;message:string};
+export const nearCookingHearth=(p:{x:number;z:number})=>inTavern(p.x,p.z)&&Math.hypot(p.x-cookingHearth.x,p.z-cookingHearth.z)<=cookingHearth.radius;
+export function mealBlock(h:Cook,now:number){if(transforming(h,now)||wolfForm(h,now)||h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree)return 'Finish your activity and dismount before eating.';if([h.hitAt,h.swingAt,h.pvpAt].some(at=>at>0&&now-at<8000))return 'Find a safe moment: wait 8 seconds after combat to eat.';if(h.health>=100)return 'Your health is full. Keep the meal for later.';return '';}
+export class Cooking{
+ private jobs=new Map<string,{at:number;recipe:MealId;x:number;z:number;hitAt:number;field:boolean;duration:number;boostUntil:number}>();private seq=0;
+ private publish(h:Cook,book:ReturnType<typeof readFishBook>){h.fishCollection=JSON.stringify(book);h.fish=fishTotal(book);}
+ remove(id:string){this.jobs.delete(id);}
+ action(id:string,h:Cook,payload:unknown,now:number):CookingResult{const p=payload as {action?:unknown;recipe?:unknown}|null,r=recipes.find(r=>r.id===p?.recipe);if(!p||!r||!['cook','eat'].includes(String(p.action)))return {ok:false,message:'Choose a recipe or meal.'};const b=readFishBook(h.fishCollection,h.fish),k=readKitchen(b.kitchen);b.kitchen=k;
+ if(p.action==='eat'){if(this.jobs.has(id)||k.work)return {ok:false,message:'Finish cooking before eating.'};const blocked=mealBlock(h,now);if(blocked)return {ok:false,message:blocked};if(now<k.eatReadyAt)return {ok:false,message:`Next meal in ${Math.ceil((k.eatReadyAt-now)/1000)}s.`};if(!k.meals[r.id])return {ok:false,message:'You do not have that meal. Cook it at the Copper Kettle.'};const heal=Math.min(r.heal,100-h.health);k.meals[r.id]--;h.health+=heal;k.eatReadyAt=now+8000;k.last={id:id+':'+now+':'+(++this.seq),at:now,kind:'eat',meal:r.id,heal,skill:0};this.publish(h,b);return {ok:true,message:`Ate ${r.name} · +${Math.round(heal)} health`};}
+ if(this.jobs.has(id))return {ok:false,message:'Your meal is already cooking.'};const field=nearFieldCamp(h);if(field&&(r.id!=='roast'||recentCombat(h,now)))return {ok:false,message:'Cook Trail Roast here after 8 seconds safely out of combat.'};if(!nearCookingHearth(h)&&!field)return {ok:false,message:'Visit the cooking hearth inside the Copper Kettle.'};if(transforming(h,now)||wolfForm(h,now)||h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree)return {ok:false,message:'Finish your activity and approach the hearth on foot.'};if(k.skill<r.skill)return {ok:false,message:`${r.name} requires Cooking ${r.skill}.`};if((r.meat?k.rawMeat<r.meat:b.bag.silverfin-b.kept.silverfin<r.fish))return {ok:false,message:r.meat?`Needs ${r.meat} Raw Game Meat.`:`Needs ${r.fish} unkept Silverfin. Kept fish are protected.`};if(k.meals[r.id]>=65535)return {ok:false,message:'Make room in your meal bag first.'};
+ const boostUntil=field&&powerActive(h,'fieldcraft',now)?readPowers(h.powers??'').effects.fieldcraft??0:0,duration=boostUntil?2000:cookDuration;this.jobs.set(id,{at:now,recipe:r.id,x:h.x,z:h.z,hitAt:h.hitAt,field,duration,boostUntil});k.work={at:now,recipe:r.id,duration};h.swordDrawn=false;h.sneaking=false;h.heading=Math.atan2((field?-55:cookingHearth.x)-h.x,(field?-24:cookingHearth.z-1)-h.z)*180/Math.PI;this.publish(h,b);return {ok:true,message:`Cooking ${r.name} · Stay by the fire for ${duration/1000} seconds${boostUntil?' · Field Dressing':''}.`};
+ }
+ update(players:ReadonlyMap<string,Cook>,now:number){const results:{id:string;ok:boolean;message:string}[]=[];for(const [id,j] of this.jobs){const h=players.get(id);if(!h){this.remove(id);continue;}const b=readFishBook(h.fishCollection,h.fish),k=readKitchen(b.kitchen),r=recipes.find(r=>r.id===j.recipe)!;b.kitchen=k;
+ let reason='';if((j.field?!nearFieldCamp(h):!nearCookingHearth(h))||Math.hypot(h.x-j.x,h.z-j.z)>.35||h.health<=0||h.hitAt>j.hitAt||h.swingAt>j.at||h.dodgeAt>j.at||h.rideMode!=='off'||h.castAt||h.woodcutTree)reason='Cooking interrupted · No ingredients were used.';
+ else if((r.meat?k.rawMeat<r.meat:b.bag.silverfin-b.kept.silverfin<r.fish)||k.meals[r.id]>=65535)reason='Cooking stopped · Ingredients or bag space changed.';
+ if(reason){delete k.work;this.jobs.delete(id);this.publish(h,b);results.push({id,ok:false,message:reason});continue;}
+ if(now-j.at<j.duration)continue;const gain=k.skill<4294967295?1:0;b.bag.silverfin-=r.fish;k.rawMeat-=r.meat;k.meals[r.id]++;k.skill+=gain;delete k.work;k.last={id:id+':'+now+':'+(++this.seq),at:now,kind:'cook',meal:r.id,heal:0,skill:gain};this.publish(h,b);if(j.boostUntil&&h.powers){const powers=readPowers(h.powers);if(powers.effects.fieldcraft===j.boostUntil)powers.effects.fieldcraft=0;powers.uses.fieldcraft=(powers.uses.fieldcraft??0)+1;h.powers=JSON.stringify(powers);}if(h.powers)syncTrackerPaths(h as Cook&{powers:string},now);this.jobs.delete(id);if(j.field&&r.id==='roast'){const healed=hearthkeeperComfort(id,h,players,now);for(const help of healed)results.push({id:help.id,ok:true,message:`Hearthkeeper’s warmth · +${help.amount} HP`});}results.push({id,ok:true,message:`${r.name} ready · +1 meal · ${gain?'+1 Cooking':'Cooking maxed'}`});
+ }return results;}
+}

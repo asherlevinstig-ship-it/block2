@@ -1,0 +1,2 @@
+export type FirstUpgrade={at:number;before:number;after:number;provedAt:number;damage:number;baseline:number};
+export function readFirstUpgrade(raw:any):FirstUpgrade{const n=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(v))):0;return {at:n(raw?.at),before:Math.min(100,n(raw?.before)),after:Math.min(100,n(raw?.after)),provedAt:n(raw?.provedAt),damage:Math.min(65535,n(raw?.damage)),baseline:Math.min(65535,n(raw?.baseline))};}

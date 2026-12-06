@@ -1,0 +1,120 @@
+import {workshopSupplyNeeds} from './workshop-supplies';
+import type {SupplyWorkshop} from './kingdom-contracts-model';
+import {squareBenchNeeded} from './resident-square';
+import type {MakerMark} from './resident-craft-model';
+import {forgeUpgradeNeed} from './kingdom-development-model';
+import {gatheringToolRecipients,equipGatheringTools} from './kingdom-tool-supply';
+import {latestSupplyLink,supplyPreference,noteSupplyUnavailable,recordSupplyOrder,recordSupplyDelivery} from './kingdom-supply-partners-model';
+import {supplySourceAffinity} from './kingdom-supply-partners';
+import {advanceMerchantVisit} from './kingdom-merchant-visit';
+import {merchantForOffer,merchantDispatch,merchantArrival,merchantReview,merchantTripBudget} from './kingdom-merchant-route';
+import {publicResidentWage} from './resident-wages-model';
+import {recordTradeTrust,tradePartnerTrust} from './kingdom-trade-trust';
+import {recordTradeProof,specialistTradeInterest} from './kingdom-trade-reputation';
+import {dockLoadingDuration} from './kingdom-dock-activity';
+import {localSpecialistJob} from './kingdom-specialities';
+import {alliedSupplyGoods,type AlliedSupplyGood} from './allied-supplies-model';
+import {alliedExportOffer,alliedSupplyPermission} from './allied-supplies';
+import {snapshotProfile} from './profile';
+import {type IslandDevelopment,islandDevelopment} from './island-development';import {readCombatLoot} from './combat-loot';import {enterpriseActive} from './kingdom-enterprise-model';import {enterpriseRecipe,enterpriseReserve,enterpriseStockTarget} from './kingdom-enterprise';import {marketGoods,marketStock,marketReserve,type MarketGood} from './kingdom-market';import {isSpecialistGood,adjustSpecialist,specialistCapacity} from './island-industry-model';import {hasIslandBuilding,islandProjectEntrance} from './island-planning';import {kingdomOrigin} from './kingdom-atlas';import {kingdomPopulation} from './kingdom-population';import {residentWage} from './resident-economy';import {residentPresent} from './kingdom';import {mealCapacity,vegetableCapacity} from './island-food';import {contractGoods,type ContractGood,type SupplyContracts} from './kingdom-contracts-model';import {builderSites} from './resident-building';
+export type ContractHero={combatLoot?:string;wood:number;name?:string};
+export type ContractParty={id:string;key:string;slot:number;hero:ContractHero};
+export const contractInterval=300000;
+export function contractLimit(d:IslandDevelopment,good:ContractGood){const price=marketGoods.find(g=>g.id===good)!.npcBudget;return Math.max(1,Math.floor(price*(d.steward.contracts?.pricePercent??100)/100));}
+export function contractNeeds(h:{wood:number},d:IslandDevelopment,at=Date.now()){
+ const result:{good:ContractGood;target:number;missing:number;maxPrice:number;reason:string;workshop?:SupplyWorkshop}[]=[],population=kingdomPopulation(d);
+ const add=(good:ContractGood,target:number,reason='Maintain supply reserves',workshop?:SupplyWorkshop)=>{const existing=result.find(v=>v.good===good);if(existing){existing.target=Math.max(existing.target,target);existing.missing=Math.max(0,existing.target-marketStock(h,d,good));return;}const missing=Math.max(0,target-marketStock(h,d,good));if(missing)result.push({good,target,missing,maxPrice:contractLimit(d,good),reason,...(workshop?{workshop}:{})});};
+ if(hasIslandBuilding(d,'kitchen')&&population.specialists&&d.meals<population.foodPerBreak){add('meals',Math.min(mealCapacity(d),Math.max(3,population.foodPerBreak*2)),'Feed residents');if(d.vegetables<2)add('vegetables',Math.min(vegetableCapacity(d),Math.max(6,population.foodPerBreak*2)),'Supply the Kitchen');}
+ if(d.steward.contracts?.tools&&hasIslandBuilding(d,'airship-dock')){const need=gatheringToolRecipients(d,at).length;if(need)add(d.steward.contracts.toolTier==='tempered'?'temperedKits':'travelTools',Math.min(8,need),d.steward.contracts.toolTier==='tempered'?'Upgrade gathering residents (+15% work)':'Equip gathering residents (+5% work)');}
+ if(forgeUpgradeNeed(d,'ironOre')>0&&!localSpecialistJob(d.resources,'ironOre'))add('ironOre',forgeUpgradeNeed(d,'ironOre'),'Upgrade the Master Forge');
+ if(squareBenchNeeded(d))for(const [good,target]of [['heartwood',4],['ironOre',2]] as const)if(!localSpecialistJob(d.resources,good))add(good,target,'Furnish the residents square');
+ const r=enterpriseRecipe(d);
+ if(enterpriseActive(d)&&r&&d.hall.tier>=2&&hasIslandBuilding(d,r.building)&&marketStock(h,d,r.id)<enterpriseStockTarget(d))for(const g of Object.keys(r.cost) as ContractGood[])if(!localSpecialistJob(d.resources,g))add(g,enterpriseReserve(d,g),'Craft '+r.name);
+ const sites=builderSites(d);
+ for(const [good,field,limit]of [['wood','needWood',60],['stone','needStone',30]] as const){const stockField=good==='wood'?'wood':'stone',needed=sites.filter(s=>s[field]>s[stockField]);add(good,Math.min(limit,needed.reduce((n,s)=>n+s[field]-s[stockField],0)),needed.length?'Build '+needed.slice(0,2).map(s=>s.name).join(' / '):'No unfinished blueprint');}
+ for(const need of workshopSupplyNeeds(d,at))add(need.good,need.target,need.reason,need.workshop);
+ if(d.alliances.supplies?.enabled)for(const g of alliedSupplyGoods){const t=d.alliances.supplies.goods[g.id];if(t.buy)add(g.id,Math.min(t.target,capacity(d,g.id)),'Maintain agreed allied supplies');}
+ return (d.steward.contracts?.source==='allies'?result.filter(v=>alliedSupplyGoods.some(g=>g.id===v.good)&&d.alliances.supplies?.goods[v.good as AlliedSupplyGood].buy):result).filter(v=>v.missing>0);
+}
+export function contractBudget(d:IslandDevelopment,now:number){const c=d.steward.contracts;if(!c)return {spent:0,available:0};const spent=c.spending.filter(s=>s.at>now-3600000&&s.at<=now).reduce((n,s)=>n+s.gold,0),commitments=d.residents.reduce((n,w,i)=>n+w.arrears+Math.ceil(w.wageAccrued)+(residentPresent(d,i)?publicResidentWage(d,w)*2:0),0);return {spent,available:Math.max(0,Math.min(c.hourlyBudget-spent,d.economy.treasury-d.steward.reserve-commitments))};}
+function store(h:ContractHero,d:IslandDevelopment){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}
+function dock(d:IslandDevelopment,slot:number){const p=d.projects.find(p=>p.id==='airship-dock'&&hasIslandBuilding(d,'airship-dock'));if(!p)return;const q=islandProjectEntrance(p),o=kingdomOrigin(slot);return {x:o.x+q.x,z:o.z+q.z-700};}
+function capacity(d:IslandDevelopment,g:ContractGood){return isSpecialistGood(g)?specialistCapacity(g):g==='meals'?mealCapacity(d):g==='vegetables'?vegetableCapacity(d):g==='herbs'?30:g==='potions'||g==='travelTools'?999:4294967295;}
+function adjust(h:ContractHero,d:IslandDevelopment,g:ContractGood,quantity:number){if(isSpecialistGood(g))adjustSpecialist(d,g,quantity);else if(g==='wood')h.wood+=quantity;else d[g]+=quantity;}
+/** Arrival never charges again, and paid cargo waits safely if the dock or storage is unavailable. */
+export function receiveContractCargo(h:ContractHero,now:number){const d=islandDevelopment(h),c=d.steward.contracts,ship=c?.cargo;if(!c||!ship||ship.arriveAt>now)return false;if(!hasIslandBuilding(d,'airship-dock')||marketStock(h,d,ship.good)+ship.quantity>capacity(d,ship.good)){const message=!hasIslandBuilding(d,'airship-dock')?'Paid cargo held safely · Restore the Airship Dock.':'Paid cargo held safely · Free storage space.';if(ship.state==='waiting'&&c.status===message)return false;ship.state='waiting';c.status=message;store(h,d);return true;}adjust(h,d,ship.good,ship.quantity);const equipped=equipGatheringTools(d,now,ship.maker?{maker:ship.maker,quantity:ship.quantity}:undefined);c.history.push({...(ship.maker?{maker:ship.maker}:{}),...(ship.workshop?{workshop:ship.workshop}:{}),...(ship.purpose?{purpose:ship.purpose}:{}),id:ship.id,at:now,good:ship.good,quantity:ship.quantity,gold:ship.gold,supplierName:ship.supplierName,...(ship.allied?{allied:true as const}:{})});c.history=c.history.slice(-8);c.status='Delivered '+ship.quantity+' '+marketGoods.find(g=>g.id===ship.good)!.name+' from '+ship.supplierName+(equipped?' · '+equipped+' residents equipped':'');delete c.cargo;store(h,d);return true;}
+export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],now:number){
+ const d=islandDevelopment(buyer.hero),c=d.steward.contracts;if(!c||c.cargo||!c.enabled||!d.steward.enabled||now<c.nextAt)return {changed:false};c.nextAt=now+60000;
+ const target=dock(d,buyer.slot),needs=contractNeeds(buyer.hero,d,now),budget=contractBudget(d,now),source=c.source??'market';let status='No production shortages · Monitoring supplies.';
+ if(!target)status='Build an Airship Dock before importing supplies.';
+ else if(!c.hourlyBudget||!budget.available)status='Imports paused · Hourly budget or protected payroll reserve reached.';
+ else if(needs.length&&c.sequence<1e9){
+  status=source==='allies'?'No matching allied surplus · Both rulers must enable permissions, with stock above reserves and price ceilings.':'No affordable supplier stock · Waiting within your price ceilings.';
+  for(const need of needs){
+   const offers=suppliers.filter(p=>p.id!==buyer.id&&p.key!==buyer.key).flatMap(p=>{
+    const book=islandDevelopment(p.hero),from=dock(book,p.slot);if(!from||book.economy.treasury>=4294967295)return [];
+    const offers:{party:ContractParty;book:IslandDevelopment;source:{x:number;z:number};allied:boolean;direct?:boolean;listing:{maker?:MakerMark;id:number;good:ContractGood;quantity:number;price:number;createdAt:number}}[]=[];
+    if(source!=='allies')for(const l of book.market.listings)if(!l.business&&l.good===need.good&&l.createdAt<=now&&l.quantity>0&&l.price<=need.maxPrice)offers.push({party:p,book,source:from,allied:false,listing:{...l,good:need.good}});
+    if(source!=='allies'&&enterpriseActive(book)&&now>=(book.steward.enterprise?.startedAt??Infinity)&&!book.market.listings.some(l=>!l.business&&l.good===need.good)){
+     const spare=Math.max(0,marketStock(p.hero,book,need.good)-marketReserve(book,need.good)),price=marketGoods.find(g=>g.id===need.good)!.npcBudget;
+     if(spare>0&&price<=need.maxPrice)offers.push({party:p,book,source:from,allied:false,direct:true,listing:{id:0,good:need.good,quantity:spare,price,createdAt:now}});
+    }
+    if(source!=='market'&&alliedSupplyPermission({id:buyer.id,development:d},{id:p.id,development:book},need.good,now)){
+     const offer=alliedExportOffer(p.hero,book,need.good as AlliedSupplyGood);if(offer.enabled&&offer.spare>0&&offer.price<=need.maxPrice)offers.push({party:p,book,source:from,allied:true,listing:{id:0,good:need.good,quantity:offer.spare,price:offer.price,createdAt:Math.max(d.alliances.supplies!.changedAt,book.alliances.supplies!.changedAt)}});
+    }return offers;
+   });
+   const previous=latestSupplyLink(d,need.good),previousParty=previous&&suppliers.find(p=>p.id===previous.supplier),previousOffer=previous&&offers.filter(o=>o.party.id===previous.supplier).sort((a,b)=>a.listing.price-b.listing.price||Number(b.allied)-Number(a.allied))[0];
+   if(previous?.deliveries&&previousParty&&!previousOffer&&budget.available>=Math.max(1,previous.lastPrice)){const book=islandDevelopment(previousParty.hero),permitted=source!=='allies'||alliedSupplyPermission({id:buyer.id,development:d},{id:previousParty.id,development:book},need.good,now),costly=book.market.listings.find(l=>l.good===need.good&&l.quantity>0&&l.createdAt<=now&&l.price>need.maxPrice);if(permitted&&(!costly||costly.price>previous.lastPrice))noteSupplyUnavailable(d,need.good,previous.supplier,!dock(book,previousParty.slot)?'Supplier Dock unavailable':book.economy.treasury>=4294967295?'Supplier treasury cannot receive payment':costly?'Supplier quote exceeds the price ceiling':'No eligible surplus above supplier reserves',now);}
+   offers.sort((a,b)=>a.listing.price-b.listing.price||Number(b.allied)-Number(a.allied)||Number(d.steward.contracts?.preferred?.some(p=>p.good===need.good&&p.supplier===b.party.id))-Number(d.steward.contracts?.preferred?.some(p=>p.good===need.good&&p.supplier===a.party.id))||supplyPreference(d,need.good,b.party.id,now)-supplyPreference(d,need.good,a.party.id,now)||tradePartnerTrust(d,b.party.id)-tradePartnerTrust(d,a.party.id)||supplySourceAffinity(b.book,need.good)-supplySourceAffinity(a.book,need.good)||specialistTradeInterest(b.book,need.good,now)-specialistTradeInterest(a.book,need.good,now)||Number(!!a.direct)-Number(!!b.direct)||a.listing.createdAt-b.listing.createdAt||a.party.id.localeCompare(b.party.id));
+   for(const offer of offers){
+    const supplierLabel=offer.book.visitorAccess.name==='Island Kingdom'?(offer.party.hero.name??'Supplier')+'’s Kingdom':offer.book.visitorAccess.name,route=offer.listing.price<=merchantTripBudget?merchantForOffer(d,offer.book,buyer.id,offer.party.id,supplierLabel,offer.source,now):undefined;
+    const quantity=Math.min(8,need.missing,offer.listing.quantity,Math.floor(Math.min(budget.available,route?.budget??Infinity)/offer.listing.price),Math.floor((4294967295-offer.book.economy.treasury)/offer.listing.price),capacity(d,need.good)-marketStock(buyer.hero,d,need.good));if(quantity<1)continue;
+    const gold=quantity*offer.listing.price,from=offer.source,to=target;
+    if(offer.allied||offer.direct)adjust(offer.party.hero,offer.book,need.good,-quantity);else{const listing=offer.book.market.listings.find(l=>l.id===offer.listing.id)!;listing.quantity-=quantity;offer.book.market.listings=offer.book.market.listings.filter(l=>l.quantity>0);}
+    offer.book.economy.treasury+=gold;offer.book.economy.ledger.push({at:now,kind:'contract-sale',amount:gold});offer.book.economy.ledger=offer.book.economy.ledger.slice(-96);d.economy.treasury-=gold;d.economy.ledger.push({at:now,kind:'contract-purchase',amount:gold});d.economy.ledger=d.economy.ledger.slice(-96);
+    c.spending=c.spending.filter(v=>v.at>now-3600000);c.spending.push({at:now,gold});c.sequence++;c.nextAt=now+contractInterval;
+    const supplierName=offer.book.visitorAccess.name==='Island Kingdom'?(offer.party.hero.name??'Supplier')+'’s Kingdom':offer.book.visitorAccess.name;
+    const productionRecipe=enterpriseRecipe(d);
+    c.cargo={...(need.workshop?{workshop:need.workshop}:{}),...(need.reason==='Furnish the residents square'?{workshop:'lumberyard' as const}:{}),...(offer.listing.maker?{maker:offer.listing.maker}:{}),...(productionRecipe&&need.reason==='Craft '+productionRecipe.name&&need.good in productionRecipe.cost?{workshop:productionRecipe.building}:{}),purpose:need.reason,...(d.supplyPartnerships?.links.some(l=>l.good===need.good&&l.supplier===offer.party.id&&l.deliveries>=2)?{regular:true as const}:{}),id:c.sequence,good:need.good,quantity,gold,supplier:offer.party.id,supplierName,departAt:now+dockLoadingDuration,arriveAt:now+dockLoadingDuration+Math.max(60000,Math.min(180000,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/4*1000))),from,to,state:'flying',...(offer.allied?{allied:true as const}:{})};
+    const reason=!previous?'First order · Best eligible price and resource fit':previous.supplier===offer.party.id?previous.deliveries>=2?'Repeat order from a proven material supplier':'Continuing the supplier trial':!previousParty?'Previous supplier temporarily unavailable':previousOffer&&offer.listing.price<previousOffer.listing.price?'Lower current price ('+previousOffer.listing.price+' → '+offer.listing.price+' gold each)':offer.allied&&previousOffer&&!previousOffer.allied?'Allied agreement at the same price':previousOffer?d.steward.contracts?.preferred?.some(p=>p.good===need.good&&p.supplier===offer.party.id)?'Your preferred supplier at the same eligible price':'Better delivery record or resource fit at the same price':'Previous supplier has no eligible surplus within current limits';
+    recordSupplyOrder(d,c.cargo,need.reason,reason,now);
+    if(route)merchantDispatch(d,route,c.cargo,now);else merchantReview(d,now,true);
+    c.status=(offer.allied?'Allied supply':offer.direct?'Public request':'Supply')+' airship inbound · '+quantity+' '+marketGoods.find(g=>g.id===need.good)!.name+' · '+gold+' treasury gold paid';
+    offer.book.market.receipts.push({at:now,side:'sale',good:need.good,...(offer.listing.maker?{maker:offer.listing.maker}:{}),quantity,gold,partner:buyer.hero.name??'Contract buyer',destination:d.visitorAccess.name==='Island Kingdom'?(buyer.hero.name??'Buyer')+'’s Kingdom':d.visitorAccess.name,kingdom:supplierName,source:offer.allied?'allied-contract':'contract'});offer.book.market.receipts=offer.book.market.receipts.slice(-16);
+    d.market.receipts.push({at:now,side:'buy',good:need.good,...(offer.listing.maker?{maker:offer.listing.maker}:{}),quantity,gold,partner:supplierName,kingdom:supplierName,source:offer.allied?'allied-contract':'contract'});d.market.receipts=d.market.receipts.slice(-16);store(buyer.hero,d);store(offer.party.hero,offer.book);return {changed:true,seller:offer.party};
+   }
+  }
+ }
+ merchantReview(d,now,needs.length>0);c.status=status;store(buyer.hero,d);return {changed:true};
+}
+/** Bounded authoritative transactions; both parties remain locked until their atomic save succeeds. */
+export async function runSupplyContracts(parties:ContractParty[],now:number,locks:Set<string>,save:(entries:[string,ContractHero][])=>Promise<unknown>,limit=8){
+ let processed=0,failed=0;
+ const due=parties.filter(p=>{if(locks.has(p.key))return false;const d=islandDevelopment(p.hero),c=d.steward.contracts;const visit=d.merchantRoute?.captain?.visit;return (visit?.outcome==='pending'&&visit.buyAt<=now)||c&&(c.cargo?c.cargo.arriveAt<=now:c.enabled&&d.steward.enabled&&c.nextAt<=now);});
+ for(const buyer of due){
+  if(processed>=limit)break;if(locks.has(buyer.key))continue;
+  const incoming=islandDevelopment(buyer.hero).steward.contracts?.cargo,supplier=incoming&&parties.find(p=>p.id===incoming.supplier&&p.key!==buyer.key);
+  // Delivery and the supplier's proof must commit together; retry when its owner lock is free.
+  if(supplier&&locks.has(supplier.key))continue;
+  processed++;
+  const staged=parties.filter(p=>!locks.has(p.key)).map(p=>({...p,hero:{combatLoot:p.hero.combatLoot,wood:p.hero.wood,name:p.hero.name}})),copy=staged.find(p=>p.key===buyer.key)!;
+  locks.add(buyer.key);let seller:ContractParty|undefined;
+  try{
+   const arrival=receiveContractCargo(copy.hero,now);const visitBook=islandDevelopment(copy.hero),visitChanged=advanceMerchantVisit(visitBook,now);if(visitChanged)store(copy.hero,visitBook);let changed=arrival||visitChanged;if(arrival&&incoming&&!islandDevelopment(copy.hero).steward.contracts?.cargo){const delivered=islandDevelopment(copy.hero);const routeChanged=merchantArrival(delivered,incoming,now),partnershipChanged=recordSupplyDelivery(delivered,incoming,now);if(routeChanged||partnershipChanged)store(copy.hero,delivered);}
+   if(arrival&&incoming&&!islandDevelopment(copy.hero).steward.contracts?.cargo&&supplier){
+    const draft=staged.find(p=>p.key===supplier.key)!,book=islandDevelopment(draft.hero);
+    const proof=recordTradeProof(book,incoming.good,incoming.quantity,now,true),buyerBook=islandDevelopment(copy.hero),name=(party:ContractParty,book:IslandDevelopment)=>book.visitorAccess.name==='Island Kingdom'?(party.hero.name??'Ruler')+'’s Kingdom':book.visitorAccess.name;
+    const supplierTrust=recordTradeTrust(book,buyer.id,name(buyer,buyerBook),now),buyerTrust=recordTradeTrust(buyerBook,draft.id,name(draft,book),now);
+    if(buyerTrust)store(copy.hero,buyerBook);if(proof||supplierTrust){store(draft.hero,book);seller=draft;}
+   }
+   if(!arrival&&!islandDevelopment(copy.hero).steward.contracts?.cargo){const result=prepareContract(copy,staged,now);seller=result.seller;changed=result.changed||changed;}
+   if(seller)locks.add(seller.key);
+   if(changed){
+    const updates=seller?[copy,seller]:[copy],entries:[string,ContractHero][]=updates.map(p=>{const actual=parties.find(v=>v.key===p.key)!;return [p.key,{...snapshotProfile(actual.hero),combatLoot:p.hero.combatLoot,wood:p.hero.wood,name:p.hero.name}];});
+    await save(entries);
+    for(const p of updates){const actual=parties.find(v=>v.key===p.key)!;actual.hero.combatLoot=p.hero.combatLoot;actual.hero.wood=p.hero.wood;}
+   }
+  }catch{failed++;}finally{locks.delete(buyer.key);if(seller)locks.delete(seller.key);}
+ }
+ return {processed,failed};
+}

@@ -1,0 +1,8 @@
+export type ShadowBond={name:string;xp:number;tier:number};
+export const bondMilestones={
+ boar:[{xp:5,name:'Trusted Guard',description:'Nearby protection rises from 20% to 25%.'},{xp:15,name:'Intercept',description:'While following, rush a nearby creature that hits your owner. One protecting strike gains +4 damage and draws creature attention for 2.5s. 12s cooldown.'},{xp:30,name:'Unbroken',description:'Protection rises to 30%. Maximum health rises from 80 to 100 on your next summon.'}],
+ wolf:[{xp:5,name:'Swift Pursuit',description:'Movement speed rises from 5.5 to 6.5 metres per second.'},{xp:15,name:'Pack Strike',description:'After your landed sword hit on its assigned creature, the next shadow strike within 1.6s gains +6 damage. 8s cooldown.'},{xp:30,name:'Veteran Hunter',description:'Attack damage rises from 12 to 14. Maximum health rises from 50 to 65 on your next summon.'}]
+} as const;
+export function cleanShadowName(value:unknown){return typeof value==='string'?value.normalize('NFC').replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,' ').slice(0,18):'';}
+export function readShadowBond(raw:any):ShadowBond{const xp=typeof raw?.xp==='number'&&Number.isFinite(raw.xp)?Math.max(0,Math.min(1e8,Math.floor(raw.xp))):0,tier=typeof raw?.tier==='number'&&Number.isFinite(raw.tier)?Math.max(0,Math.min(3,Math.floor(raw.tier))):0;return {name:cleanShadowName(raw?.name),xp,tier:Math.min(tier,xp>=30?3:xp>=15?2:xp>=5?1:0)};}
+export function bondedShadowStats(species:'boar'|'wolf',bond:ShadowBond){return species==='boar'?{health:bond.tier>=3?100:80,damage:8,speed:3.5,protection:bond.tier>=3?.3:bond.tier>=1?.25:.2}:{health:bond.tier>=3?65:50,damage:bond.tier>=3?14:12,speed:bond.tier>=1?6.5:5.5,protection:0};}

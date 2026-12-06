@@ -1,0 +1,23 @@
+import {catalogueItem} from './loot-catalogue';
+import type {ItemRarity} from './item-rarity';
+
+export type LootPlan={id:string;name:string;status:'planned';region:'First Isle'|'Later regions';equipmentChance:number;rarities:Record<ItemRarity,number>;items?:readonly {id:string;weight:number}[];guarantees:string[];rules:string[]};
+const tiers=(common=0,uncommon=0,rare=0,epic=0,legendary=0,mythic=0)=>({common,uncommon,rare,epic,legendary,mythic});
+/** Design tables, deliberately separate from active encounter rewards. No award handler calls these. */
+export const lootPlans:readonly LootPlan[]=[
+ {id:'ordinary',name:'Ordinary early enemy',status:'planned',region:'First Isle',equipmentChance:5,rarities:tiers(75,22,3),guarantees:['Source-appropriate materials when defined by that creature.'],rules:['One equipment check, then one rarity check.','A boar supplies animal resources; it does not carry random human weapons.']},
+ {id:'elite',name:'Early elite',status:'planned',region:'First Isle',equipmentChance:20,rarities:tiers(0,65,32,3),guarantees:['Source-specific resources.'],rules:['Personal rewards for eligible contributors.','No Legendary or Mythic equipment in early random tables.']},
+ {id:'encounter',name:'Early encounter completion',status:'planned',region:'First Isle',equipmentChance:100,rarities:tiers(0,55,40,5),guarantees:['Gold and encounter components.'],rules:['One equipment result per eligible player.','Leaving before completion or spectating does not earn a reward.']},
+ {id:'twinfang',name:'Expanded Twinfang pool',status:'planned',region:'First Isle',equipmentChance:100,rarities:tiers(0,55,40,5),items:[{id:'trial:blade',weight:30},{id:'trial:fieldcoat',weight:25},{id:'trial:cloak',weight:20},{id:'trial:buckler',weight:20},{id:'trial:insignia',weight:5}],guarantees:['20 gold per eligible full clear.','3 Twinfang Components per clear.','Twinfang Victory Trophy on first clear.'],rules:['This five-item expansion is proposed. The current playable pool is blade 60% / cloak 40%, plus components and a first-clear trophy.','Both kill orders use the same pool. Each player keeps their personal reward.','30 components should craft a chosen Rare reward: ten clears guarantee progress.','Duplicate equipment should be kept, traded or salvaged; protected items must never be sold automatically.','The five named weights replace a separate rarity roll; do not roll both.']},
+ {id:'late-boss',name:'Later dungeon boss',status:'planned',region:'Later regions',equipmentChance:100,rarities:tiers(0,0,70,29,1),guarantees:['Region-specific resources.'],rules:['Future regions only.','Legendary journeys are an additional acquisition route.','Mythic relics require authored journeys, not this random roll.']}
+];
+export function lootPlanErrors(plan:LootPlan){const errors:string[]=[];if(!Number.isFinite(plan.equipmentChance)||plan.equipmentChance<0||plan.equipmentChance>100)errors.push('Equipment chance must be between 0 and 100.');const values=Object.values(plan.rarities);if(values.some(n=>!Number.isFinite(n)||n<0)||Math.abs(values.reduce((a,b)=>a+b,0)-100)>.000001)errors.push('Rarity weights must total 100.');if(plan.region==='First Isle'&&(plan.rarities.legendary||plan.rarities.mythic))errors.push('First Isle random loot excludes Legendary and Mythic.');if(plan.items){const weights=plan.items.reduce((n,e)=>n+e.weight,0);if(weights!==100||plan.items.some(e=>!Number.isFinite(e.weight)||e.weight<=0))errors.push('Named item weights must total 100.');const total=tiers();for(const entry of plan.items){const item=catalogueItem(entry.id);if(!item){errors.push('Unknown item: '+entry.id);continue;}total[item.rarity]+=entry.weight;}for(const r of Object.keys(total) as ItemRarity[])if(total[r]!==plan.rarities[r])errors.push('Named pool and rarity totals disagree: '+r);}return errors;}
+/** A pure design preview. This never mutates a character, grants equipment or spends currency. */
+export function previewLootRoll(plan:LootPlan,equipmentRoll:number,resultRoll:number):{rarity:ItemRarity;item?:string}|undefined{
+ if(lootPlanErrors(plan).length)throw Error('Invalid loot plan.');
+ for(const roll of [equipmentRoll,resultRoll])if(!Number.isFinite(roll)||roll<0||roll>=1)throw Error('Preview rolls must be in [0, 1).');
+ if(equipmentRoll*100>=plan.equipmentChance)return;
+ let cursor=resultRoll*100;
+ if(plan.items){for(const entry of plan.items){if(cursor<entry.weight)return {rarity:catalogueItem(entry.id)!.rarity,item:entry.id};cursor-=entry.weight;}}
+ else for(const [rarity,weight] of Object.entries(plan.rarities) as [ItemRarity,number][]){if(cursor<weight)return {rarity};cursor-=weight;}
+}

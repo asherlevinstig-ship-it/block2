@@ -1,0 +1,8 @@
+import {readSupplyContracts,type SupplyContracts} from './kingdom-contracts-model';
+import {readEnterprise,type KingdomEnterprise} from './kingdom-enterprise-model';
+export const stewardFocuses=['balanced','growth','prosperity','comfort'] as const;
+export type StewardFocus=typeof stewardFocuses[number];
+export type KingdomSteward={contracts?:SupplyContracts;enterprise?:KingdomEnterprise;initializedAt:number;enabled:boolean;focus:StewardFocus;reserve:number;nextAt:number;locks:string[];status:string;events:{at:number;resident:string;job:string;reason:string}[]};
+const ids=['willow','meadow','sunrise','brook','cedar','fern','oak','starling'];
+const n=(v:unknown,max=Number.MAX_SAFE_INTEGER)=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):0;
+export function readKingdomSteward(raw:unknown):KingdomSteward{const r=raw as any;return {...(readSupplyContracts(r?.contracts)?{contracts:readSupplyContracts(r.contracts)}:{}),...(readEnterprise(r?.enterprise)?{enterprise:readEnterprise(r.enterprise)}:{}),initializedAt:n(r?.initializedAt),enabled:r?.enabled===true,focus:stewardFocuses.includes(r?.focus)?r.focus:'balanced',reserve:r?.reserve===undefined?20:n(r.reserve,100000),nextAt:n(r?.nextAt),locks:Array.isArray(r?.locks)?ids.filter(id=>r.locks.includes(id)):[],status:typeof r?.status==='string'?r.status.slice(0,220):'Automatic staffing is ready when you enable the Steward.',events:Array.isArray(r?.events)?r.events.filter((e:any)=>e&&ids.includes(e.resident)&&typeof e.reason==='string'&&typeof e.job==='string').slice(-8).map((e:any)=>({at:n(e.at),resident:e.resident,job:e.job.slice(0,30),reason:e.reason.slice(0,180)})):[]};}

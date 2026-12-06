@@ -1,0 +1,2 @@
+export type StormreachBook={surveyed:boolean;liftUsed:boolean;stormglass:number;summits:number;passes:number;readyAt:number;passReadyAt:number};
+export function readStormreach(raw?:Partial<StormreachBook>):StormreachBook{const n=(v:unknown,max:number)=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):0;return {surveyed:raw?.surveyed===true,liftUsed:raw?.liftUsed===true,stormglass:n(raw?.stormglass,999),summits:n(raw?.summits,1e8),passes:n(raw?.passes,1e8),readyAt:n(raw?.readyAt,1e15),passReadyAt:n(raw?.passReadyAt,1e15)};}

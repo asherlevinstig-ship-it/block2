@@ -1,0 +1,4 @@
+export type CombatLesson={active:boolean;completed:number;startedAt:number;cleared:number;opening:boolean;dodge:boolean;counter:boolean;cover:boolean;collected:boolean;skipped:number};
+export const newCombatLesson=():CombatLesson=>({active:false,completed:0,startedAt:0,cleared:0,opening:false,dodge:false,counter:false,cover:false,collected:false,skipped:0});
+export function readCombatLesson(raw:any):CombatLesson{const s=newCombatLesson();if(!raw||typeof raw!=='object')return s;for(const k of ['active','opening','dodge','counter','cover','collected'] as const)s[k]=raw[k]===true;for(const k of ['completed','startedAt'] as const)if(Number.isFinite(raw[k])&&raw[k]>=0)s[k]=Math.min(Number.MAX_SAFE_INTEGER,Math.floor(raw[k]));for(const k of ['cleared','skipped'] as const)if(Number.isInteger(raw[k]))s[k]=Math.max(0,Math.min(7,raw[k]));return s;}
+export function lessonStep(s:CombatLesson){return !(s.cleared&1)?0:!(s.cleared&2)?1:!(s.cleared&4)?2:3;}

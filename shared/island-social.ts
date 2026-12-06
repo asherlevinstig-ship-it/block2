@@ -1,0 +1,18 @@
+import {residentAccountLine} from './resident-accounts';
+import {residentSeatIndex,friendshipMessage} from './resident-friendships';
+import type {IslandDevelopment} from './island-development';
+import {islandHall,islandCottageSites,cottageBuilt} from './island-development';
+import {projectComplete,islandProjectEntrance,islandProjectBox} from './island-planning';
+import {personalIslandWalkable,islandHouse} from './personal-island';
+import {residentPersonalities} from './resident-profiles';
+import {residentRoutine} from './resident-schedules';
+export function socialPointSafe(d:IslandDevelopment,p:{x:number;z:number}){return personalIslandWalkable(p.x,p.z,d.resources??null)&&![islandHall,islandHouse,...islandCottageSites(d).filter((_,i)=>cottageBuilt(d.cottages[i])),...d.projects.map(islandProjectBox)].some(b=>Math.abs(p.x-b.x)<b.w/2+.5&&Math.abs(p.z-b.z)<b.d/2+.5);}
+export const tavernSite=(d:IslandDevelopment)=>d.projects.find(p=>p.id==='tavern'&&projectComplete(p));
+/** Eight fixed seats match the terrace benches. Rotations match the rendered building. */
+export function tavernSeat(d:IslandDevelopment,i:number){const p=tavernSite(d);if(!p||i<0||i>=8)return;const q=islandProjectEntrance(p),r=p.rotation*Math.PI/2,t=(i%4-1.5)*1.6,offset=i<4?2.5:5;const seat={x:q.x+Math.cos(r)*t-Math.sin(r)*offset,z:q.z+Math.sin(r)*t+Math.cos(r)*offset,heading:-p.rotation*90+(i<4?0:180)};return socialPointSafe(d,seat)?seat:undefined;}
+export function residentTavernSeat(d:IslandDevelopment,i:number){const slot=residentSeatIndex(d,i);return slot<0?undefined:tavernSeat(d,slot);}
+export function publicBenchSeats(d:IslandDevelopment){return d.decor.filter(p=>(p.kind==='bench'||p.kind==='heartwood-bench'||p.kind==='oak-bench'||p.kind==='royal-bench'||p.kind==='residents-square')).flatMap(p=>[-.45,.45].map(offset=>{const r=p.rotation*Math.PI/2;return {x:p.x+Math.cos(r)*offset,z:p.z+Math.sin(r)*offset,heading:-p.rotation*90};})).filter(p=>socialPointSafe(d,p));}
+export function communityComfort(d:IslandDevelopment,i:number){const sociable=residentPersonalities[i].sociability,bench=publicBenchSeats(d).length>0,seat=tavernSeat(d,i),food=d.projects.some(p=>p.id==='kitchen'&&projectComplete(p))&&d.meals>0&&d.visitors.shelves.kitchen.price<=7;return seat?(food?(sociable===2?4:2):1):bench?2:0;}
+export function householdSocialSeat(d:IslandDevelopment,i:number){const named=d.residents.filter((w,j)=>w.present&&cottageBuilt(d.cottages[j])).length;return tavernSeat(d,named+i);}
+/** A shared clock chooses one nearby speaker at a time; no AI calls or simulated chat messages. */
+export function residentSocialLine(d:IslandDevelopment,i:number,now:number){const people=d.residents.map((w,j)=>({w,j})).filter(({w,j})=>w.present&&cottageBuilt(d.cottages[j])&&residentRoutine(d,j,now).phase==='leisure'&&!!tavernSeat(d,j));if(!people.length||people[Math.floor(now/12000)%people.length].j!==i||now%12000>5000)return '';const greeting=friendshipMessage(d,i,now);if(greeting)return greeting;const w=d.residents[i],other=people.find(p=>p.j!==i);if(w.rest<20)return 'A quiet evening would do me good.';if(d.meals===0)return 'I hope the Kitchen has more food soon.';if(d.visitors.shelves.kitchen.price>7)return 'Food is getting too expensive.';const account=people.length>1&&Math.floor(now/12000)%3===1?residentAccountLine(d,i,now):'';if(account)return account;if(now%36000<12000)return 'The Kitchen is stocked. That is good to see.';if(other)return residentPersonalities[i].sociability===2?'Good food tastes better with company.':'It is good to sit down after work.';return 'A comfortable place to end the day.';}

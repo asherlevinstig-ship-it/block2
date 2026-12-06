@@ -1,0 +1,3 @@
+export const homeStorageCapacity=200;
+export const homeStorageIds=['wood','hide','meat','ore','relic','potion:healing','fish:silverfin','fish:reedperch','fish:moonscale','meal:grilled','meal:stew','meal:roast','loot:scrap','loot:leather','loot:sabre'] as const;
+export function readHomeStorage(raw:unknown){const r=raw as Record<string,unknown>|undefined,out:Record<string,number>={};let room=homeStorageCapacity;for(const id of homeStorageIds){const value=r?.[id];if(typeof value!=='number'||!Number.isFinite(value))continue;const n=Math.max(0,Math.min(room,Math.floor(value)));if(n){out[id]=n;room-=n;}}return out;}

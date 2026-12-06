@@ -1,0 +1,5 @@
+import type {CraftJob} from './resident-craft-model';
+export const commissionPaths={specialistcraft:{job:'smith',label:'Smith commissions',base:'travelTools',middle:'masterworkKits',advanced:'temperedKits',workshop:'Blacksmith'},tailorcraft:{job:'tailor',label:'Tailor commissions',base:'travelCloaks',middle:'heartweaveCloaks',advanced:'regalCloaks',workshop:'Tailor'},alchemistcraft:{job:'alchemist',label:'Alchemist commissions',base:'potions',middle:'restorativeTonics',advanced:'rejuvenationElixirs',workshop:'Potion Shop'},carpentercraft:{job:'carpenter',label:'Carpenter commissions',base:'oakBenches',middle:'fineBenches',advanced:'royalBenches',workshop:'Lumberyard'}} as const;
+export function commissionPath(kind:unknown){return typeof kind==='string'&&kind in commissionPaths?commissionPaths[kind as keyof typeof commissionPaths]:undefined;}
+export const commissionJob=(kind:unknown):CraftJob|undefined=>commissionPath(kind)?.job;
+export function commissionRequiredXP(good:string){return Object.values(commissionPaths).some(p=>p.advanced===good)?140:Object.values(commissionPaths).some(p=>p.middle===good)?60:0;}

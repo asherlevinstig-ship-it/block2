@@ -1,0 +1,6 @@
+node_modules/
+apps/server/dist/
+.local-data/
+.colyseus-cloud.json
+.env
+*.log

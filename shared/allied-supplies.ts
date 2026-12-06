@@ -1,0 +1,8 @@
+import type {IslandDevelopment} from './island-development';
+import {mutuallyAllied} from './kingdom-alliance-model';
+import {alliedSupplyGoods,type AlliedSupplyGood} from './allied-supplies-model';
+import {marketStock,marketReserve} from './kingdom-market';
+import {kingdomPopulation} from './kingdom-population';
+import {enterpriseReserve} from './kingdom-enterprise';
+export function alliedExportOffer(h:{wood:number},d:IslandDevelopment,good:AlliedSupplyGood){const terms=d.alliances.supplies?.goods[good],residentFood=good==='meals'?kingdomPopulation(d).foodPerBreak*2:0,reserve=Math.max(terms?.reserve??0,marketReserve(d,good),enterpriseReserve(d,good),residentFood),stock=marketStock(h,d,good);return {good,reserve,stock,spare:Math.max(0,stock-reserve),price:terms?.price??alliedSupplyGoods.find(g=>g.id===good)!.price,enabled:d.alliances.supplies?.enabled===true&&terms?.sell===true};}
+export function alliedSupplyPermission(buyer:{id:string;development:IslandDevelopment},seller:{id:string;development:IslandDevelopment},good:string,now:number){if(!alliedSupplyGoods.some(g=>g.id===good)||!mutuallyAllied({id:buyer.id,alliances:buyer.development.alliances},{id:seller.id,alliances:seller.development.alliances}))return false;const a=buyer.development.alliances.supplies,b=seller.development.alliances.supplies,ally=buyer.development.alliances.allies.find(v=>v.id===seller.id)!;return !!a?.enabled&&!!b?.enabled&&a.changedAt<=now&&b.changedAt<=now&&a.goods[good as AlliedSupplyGood].buy&&b.goods[good as AlliedSupplyGood].sell&&a.partners.some(p=>p.id===seller.id&&p.token===ally.token&&p.buy)&&b.partners.some(p=>p.id===buyer.id&&p.token===ally.token&&p.sell);}

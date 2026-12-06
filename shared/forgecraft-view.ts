@@ -1,0 +1,9 @@
+import type {IslandDevelopment} from './island-development';
+import {projectComplete} from './island-planning';
+import {residentTarget} from './resident-jobs';
+import {residentPresent} from './kingdom';
+import {residentOnDuty,residentRoutine} from './resident-schedules';
+import {residentMealBreak} from './island-food';
+/** Pure views of saved stocks, extraction receipts and reserved smithing work. */
+export function miningHaul(d:IslandDevelopment,i:number,now:number){const w=d.residents[i];if(!w||w.job!=='stone'||!residentPresent(d,i))return;const event=d.survey.events.find(e=>e.site==='quarry'&&e.resident===w.id&&e.at===w.lastAt&&/stone/.test(e.text));if(!event||now<event.at||now-event.at>=30000)return;const age=now-event.at;return {at:event.at,target:residentTarget(d,i,'stone'),returning:age<6000,carrying:age<6000,moving:age<14000,progress:age<6000?age/6000:Math.min(1,(age-6000)/8000)};}
+export function forgecraftView(d:IslandDevelopment,now:number){const specialist=!!d.resources&&(d.resources.biome==='highland'||d.resources.stone>=75),forge=d.projects.find(p=>p.id==='blacksmith'&&projectComplete(p)),stoneworks=d.projects.find(p=>p.id==='stoneworks'&&projectComplete(p)),smith=d.residents.findIndex((w,i)=>w.job==='smith'&&residentPresent(d,i)),order=d.smithOrder,active=!!forge&&!!order&&now>=order.placedAt&&smith>=0&&residentOnDuty(d,smith,now)&&!residentMealBreak(d,smith,now)&&now-Math.max(d.residents[smith].assignedAt,order.placedAt)>=8000&&now-residentRoutine(d,smith,now).since>=20000&&(!d.residents[smith].migration||now-d.residents[smith].migrationAt>=30000);return {specialist,forge,stoneworks,quarry:specialist&&d.survey.found.includes('quarry'),oreStacks:Math.min(8,Math.ceil(d.survey.iron/3)),stoneStacks:Math.min(8,Math.ceil(d.stone/12)),kits:Math.min(3,d.industry.masterworkKits),active,workpiece:active?Math.min(3,1+(order?.work??0)):0};}

@@ -1,0 +1,2 @@
+/** Rendering budgets never change authoritative population, transactions or skill progress. */
+export function npcPopulationBudget(cores=8,memory=4,small=false){const low=small||cores<=4||memory<=2,high=!low&&cores>=12&&memory>=8;return {tier:low?'low':high?'high':'balanced',named:8,visitors:low?2:high?6:4,householdActors:low?2:high?8:4,range:low?48:high?78:64,updateMs:low?100:high?50:67,distantActors:0,distantIslands:low?2:high?8:4};}

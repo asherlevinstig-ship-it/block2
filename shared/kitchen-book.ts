@@ -1,0 +1,31 @@
+import {readHomeStorage} from './home-storage-model';
+import {inFlightBounds} from './world-extents';
+import {readOath,type Oath} from './allegiance-model';
+import {readKindness,type KindnessBook} from './kindness-model';
+import {outfitSets,type OutfitSet} from './outfits';
+import {readSmith,type SmithBook} from './smith-model';
+import {readBond,type DragonBond} from './dragon-bond-model';
+import {readFirstFlight,type FirstFlightLesson} from './first-flight-model';
+import {furniture} from './furniture-catalogue';
+export const recipes=[{id:'grilled',name:'Grilled Silverfin',fish:1,meat:0,heal:25,skill:0,description:'One Silverfin, grilled over the hearth.'},{id:'stew',name:'Fish Stew',fish:2,meat:0,heal:50,skill:5,description:'Two Silverfin simmered into a hearty stew.'},{id:'roast',name:'Trail Roast',fish:0,meat:1,heal:35,skill:0,description:'Wild game roasted over a warm fire.'}] as const;
+export type MealId=typeof recipes[number]['id'];
+export type KitchenEvent={id:string;at:number;kind:'cook'|'eat';meal:MealId;heal:number;skill:number};
+export type BedRestState={kind?:'chair';bed:number;cell:number;rotation:number;at:number;x:number;z:number;standX:number;standZ:number;hitAt:number;swingAt:number};
+export type KitchenBook={homeStorage?:Record<string,number>;skyLookout?:boolean;wildheartCache?:boolean;parachute?:boolean;oath?:Oath;kindness?:KindnessBook;wardrobe:OutfitSet[];smith?:SmithBook;dragon?:{babyFollowing?:boolean;bond?:DragonBond;lesson?:FirstFlightLesson;name:string;giftAt?:number;summonAt?:number;summoned?:{x:number;z:number}};adventure?:'choose'|'later'|'fishing'|'dragon'|'sword'|'done';rest?:BedRestState;homeSetup?:'craft'|'place'|'done';templates:string[];skill:number;hunting:number;rawMeat:number;hide:number;hunt?:{id:string;at:number;meat:number;hide:number;gain:number};meals:Record<MealId,number>;eatReadyAt:number;work?:{at:number;recipe:MealId;duration?:number};last?:KitchenEvent};
+const count=(v:unknown,max=65535)=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):0;
+export function readKitchen(raw?:unknown):KitchenBook{const r=raw as any,b:KitchenBook={wardrobe:outfitSets.filter(o=>o.price>0&&Array.isArray(r?.wardrobe)&&r.wardrobe.includes(o.id)).map(o=>o.id),templates:furniture.filter(f=>Array.isArray(r?.templates)&&r.templates.includes(f.id)).map(f=>f.id),skill:count(r?.skill,4294967295),hunting:count(r?.hunting,4294967295),rawMeat:count(r?.rawMeat),hide:count(r?.hide),meals:{grilled:count(r?.meals?.grilled),stew:count(r?.meals?.stew),roast:count(r?.meals?.roast)},eatReadyAt:count(r?.eatReadyAt,Number.MAX_SAFE_INTEGER)};
+ const stored=readHomeStorage(r?.homeStorage);if(Object.keys(stored).length)b.homeStorage=stored;
+ if(r?.parachute===true)b.parachute=true;
+ if(r?.skyLookout===true)b.skyLookout=true;
+ if(r?.wildheartCache===true)b.wildheartCache=true;
+ const oath=readOath(r?.oath);if(oath)b.oath=oath;
+ if(r?.kindness)b.kindness=readKindness(r.kindness);
+ if(r?.smith)b.smith=readSmith(r.smith);
+ if(r?.dragon&&typeof r.dragon.name==='string'){const name=r.dragon.name.normalize('NFKC').trim().replace(/\s+/g,' ');if(name.length>=2&&name.length<=20&&/^[\p{L}\p{N} '\-]+$/u.test(name)&&/[\p{L}\p{N}]/u.test(name)){b.dragon={name,bond:readBond(r.dragon.bond)};b.dragon.lesson=readFirstFlight(r.dragon.lesson);if(typeof r.dragon.babyFollowing==='boolean')b.dragon.babyFollowing=r.dragon.babyFollowing;for(const key of ['giftAt','summonAt'] as const)if(typeof r.dragon[key]==='number'&&Number.isFinite(r.dragon[key])&&r.dragon[key]>0)b.dragon[key]=Math.floor(r.dragon[key]);const s=r.dragon.summoned;if(s&&typeof s.x==='number'&&typeof s.z==='number'&&Number.isFinite(s.x)&&Number.isFinite(s.z)&&inFlightBounds(s.x,s.z))b.dragon.summoned={x:s.x,z:s.z};}}
+ if(r?.rest&&Number.isInteger(r.rest.bed)&&r.rest.bed>0&&Number.isInteger(r.rest.cell)&&r.rest.cell>=0&&r.rest.cell<16&&Number.isInteger(r.rest.rotation)&&r.rest.rotation>=0&&r.rest.rotation<4&&['at','x','z','standX','standZ','hitAt','swingAt'].every(k=>typeof r.rest[k]==='number'&&Number.isFinite(r.rest[k]))&&r.rest.at>0)b.rest={...(r.rest.kind==='chair'?{kind:'chair' as const}:{}),bed:r.rest.bed,cell:r.rest.cell,rotation:r.rest.rotation,at:r.rest.at,x:r.rest.x,z:r.rest.z,standX:r.rest.standX,standZ:r.rest.standZ,hitAt:r.rest.hitAt,swingAt:r.rest.swingAt};
+ if(['choose','later','fishing','dragon','sword','done'].includes(r?.adventure))b.adventure=r.adventure;
+ if(['craft','place','done'].includes(r?.homeSetup))b.homeSetup=r.homeSetup;
+ if(r?.hunt&&typeof r.hunt.id==='string'&&count(r.hunt.at,Number.MAX_SAFE_INTEGER)>0)b.hunt={id:r.hunt.id.slice(0,100),at:count(r.hunt.at,Number.MAX_SAFE_INTEGER),meat:count(r.hunt.meat,1),hide:count(r.hunt.hide,1),gain:count(r.hunt.gain,1)};
+ if(r?.work&&count(r.work.at,Number.MAX_SAFE_INTEGER)>0&&recipes.some(p=>p.id===r.work.recipe))b.work={at:count(r.work.at,Number.MAX_SAFE_INTEGER),recipe:r.work.recipe,...(r.work.duration===2000||r.work.duration===3000?{duration:r.work.duration}:{})};
+ if(r?.last&&typeof r.last.id==='string'&&r.last.id.length<=100&&count(r.last.at,Number.MAX_SAFE_INTEGER)>0&&['cook','eat'].includes(r.last.kind)&&recipes.some(p=>p.id===r.last.meal))b.last={id:r.last.id,at:count(r.last.at,Number.MAX_SAFE_INTEGER),kind:r.last.kind,meal:r.last.meal,heal:count(r.last.heal,100),skill:count(r.last.skill,1)};
+ return b;}

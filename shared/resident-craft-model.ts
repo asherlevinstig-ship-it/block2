@@ -1,0 +1,11 @@
+export const craftJobs=['smith','tailor','alchemist','carpenter'] as const;
+export type CraftJob=typeof craftJobs[number];
+export type CraftCareer=Partial<Record<CraftJob,{made:number;proofs:number;lastWindow:number;lastAt:number;lastGood:string}>>;
+export type MakerMark={uid:string;name:string;kingdom:string;job:CraftJob;rank:number;at:number;good:string};
+const text=(v:unknown,n=80)=>typeof v==='string'?v.slice(0,n):'',num=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:0;
+const goods=['travelTools','masterworkKits','temperedKits','fineBenches','heartweaveCloaks','restorativeTonics','residentTools','workwear','furniture','potions','travelCloaks','regalCloaks','rejuvenationElixirs','oakBenches','royalBenches'];
+const makerRole=(good:string)=>['travelTools','masterworkKits','temperedKits','residentTools'].includes(good)?'smith':['travelCloaks','heartweaveCloaks','regalCloaks','workwear'].includes(good)?'tailor':['oakBenches','fineBenches','royalBenches','furniture'].includes(good)?'carpenter':'alchemist';
+export function readMakerMark(raw:unknown,good?:string):MakerMark|undefined{const r=raw as any;if(!r||!text(r.uid)||!text(r.name)||!craftJobs.includes(r.job)||!goods.includes(r.good)||makerRole(r.good)!==r.job||good&&r.good!==good||!num(r.at)||!Number.isInteger(r.rank)||r.rank<1||r.rank>5)return;return {uid:text(r.uid,160),name:text(r.name,30),kingdom:text(r.kingdom,60),job:r.job,rank:r.rank,at:r.at,good:r.good};}
+export function readCraftCareer(raw:unknown):CraftCareer|undefined{if(!raw||typeof raw!=='object')return;const r=raw as any;return Object.fromEntries(craftJobs.flatMap(job=>{const t=r[job];return t&&num(t.made)&&num(t.lastAt)&&goods.includes(t.lastGood)&&makerRole(t.lastGood)===job&&Number.isSafeInteger(t.lastWindow)&&t.lastWindow>=0?[[job,{made:Math.min(1000000,num(t.made)),proofs:Math.min(num(t.made),num(t.proofs),1000000),lastWindow:t.lastWindow,lastAt:t.lastAt,lastGood:t.lastGood}]]:[];}));}
+const ranks=['Learner','Practised','Skilled','Expert','Master'];
+export function makerText(m:MakerMark){return (m.job==='smith'?'Forged':m.job==='alchemist'?'Brewed':m.job==='tailor'?'Sewn':'Crafted')+' by '+m.name+', '+ranks[m.rank-1]+' '+({smith:'Smith',tailor:'Tailor',alchemist:'Alchemist',carpenter:'Carpenter'}[m.job])+(m.kingdom?' of '+m.kingdom:'');}

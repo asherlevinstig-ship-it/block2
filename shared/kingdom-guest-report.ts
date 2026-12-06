@@ -1,0 +1,28 @@
+import type {IslandDevelopment} from './island-development';
+import {visitorGoods,visitorDemand} from './capital-visitors';
+import {visitReasonText} from './visitor-intentions';
+import {residentProduct} from './shop-products-model';
+import {householdGuestNames,householdVisitStatus} from './household-settlement';
+import {merchantVisitStatus} from './kingdom-merchant-visit';
+
+export type KingdomGuestEntry={at:number;name:string;kind:string;status:string;detail:string;spent:number};
+/** A read-only view of real visits. Household purchases and player trades are not tourism. */
+export function kingdomGuestReport(d:IslandDevelopment,now:number){
+ const recent=(at:number)=>at<=now&&now-at<=1800000;
+ const entries:KingdomGuestEntry[]=d.visitors.receipts.filter(r=>recent(r.at)&&(r.source==='capital'||r.source==='resident')).map(r=>({
+  at:r.at,name:r.name,kind:r.source==='resident'?'Travelling resident':'Capital shopper',
+  status:r.outcome==='bought'?'Bought '+(residentProduct(r.good)?.name??visitorGoods.find(g=>g.id===r.store)!.name):({empty:'Left empty-handed: sold out',expensive:'Left: price over budget',closed:'Left: shop closed',unreachable:'Left: walking route blocked',full:'Sale paused: income storage full',pending:'Browsing'}[r.outcome]),
+  detail:[r.note??(r.reason?visitReasonText[r.reason]:''),r.maker?'Made by '+r.maker.name:'',r.settlement?({considering:'Considering a move',stayed:'Staying in their home kingdom',moving:'Travelling here to settle',arrived:'Settled here'}[r.settlement]+(r.settlementReason?': '+r.settlementReason:'')):''].filter(Boolean).join(' · '),spent:r.outcome==='bought'?r.gold:0
+ }));
+ for(const e of d.population.events)if(recent(e.at)&&['arrival','departure','declined'].includes(e.kind))entries.push({at:e.at,name:e.guests?.join(' & ')??'A household',kind:'Settlement',status:e.kind==='arrival'?'Chose to settle · +'+e.people+' residents':e.kind==='declined'?'Declined to settle':'Left the kingdom',detail:e.reason,spent:0});
+ const here:KingdomGuestEntry[]=d.visitors.active.filter(v=>v.arrivalAt<=now&&now<v.endAt).map(v=>({at:v.arrivalAt,name:v.name,kind:'Capital shopper',status:v.outcome==='pending'?(now<v.buyAt?'Walking to shop and browsing':'Browsing; awaiting checkout'):v.outcome==='bought'?'Enjoying the visit, then returning to the dock':'Returning to the dock',detail:v.reason?visitReasonText[v.reason]:'Visiting the shops',spent:v.paid}));
+ const visit=d.population.leaving&&now>=d.population.leaving.startAt&&now<d.population.leaving.endAt?d.population.leaving:d.population.visit;
+ if(visit&&now>=visit.startAt&&now<visit.endAt){here.push({at:visit.startAt,name:householdGuestNames(visit).join(' & '),kind:'Prospective household',status:householdVisitStatus(visit,now),detail:visit.reason,spent:0});}
+ const route=d.merchantRoute,captain=route?.captain,trip=captain?.visit;
+ if(route&&trip&&now>=trip.startedAt&&now<trip.endAt)here.push({at:trip.startedAt,name:route.name,kind:'Visiting trader',status:merchantVisitStatus(captain,now),detail:'Personal shopping uses the captain’s own purse.',spent:trip.paid});
+ // The captain's current durable receipt is separate from capital/resident receipts.
+ if(route&&trip&&trip.outcome!=='pending'&&recent(trip.buyAt))entries.push({at:trip.buyAt,name:route.name,kind:'Visiting trader',status:trip.outcome==='bought'?'Bought '+visitorGoods.find(g=>g.id===trip.store)!.name:'No purchase: '+trip.outcome,detail:trip.reason,spent:trip.paid});
+ entries.sort((a,b)=>b.at-a.at||a.name.localeCompare(b.name));
+ const demand=visitorDemand(d,now);
+ return {here,entries:entries.slice(0,8),spent:entries.reduce((n,e)=>n+e.spent,0),nextWaveAt:d.visitors.nextWaveAt,expected:demand.size,blocker:demand.reason};
+}

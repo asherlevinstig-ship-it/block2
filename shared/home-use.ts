@@ -1,0 +1,2 @@
+import {home,inHome} from './world';import {readHome,cellPosition,type HomeOwner} from './housing';
+export function nearestHomeUse(h:Pick<HomeOwner,'x'|'z'|'homeItems'>){if(!inHome(h.x,h.z))return;return readHome(h.homeItems).filter(i=>['bed','chair','chest'].includes(i.kind)&&i.cell>=0&&i.cell<16).map(item=>{const p=cellPosition(item.cell);return {item,distance:Math.hypot(h.x-home.x-p.x,h.z-home.z-p.z)};}).filter(v=>v.distance<=(v.item.kind==='bed'?2.8:2.4)).sort((a,b)=>a.distance-b.distance||a.item.id-b.item.id)[0]?.item;}

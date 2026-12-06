@@ -1,0 +1,43 @@
+import {specialistHarvestWanted} from './kingdom-enterprise-model';
+import {residentTavernSeat} from './island-social';
+import {residentJobPerks} from './resident-job-skills';
+import {discoveredDeposit,recordExtraction} from './island-deposits';
+import {resourceHarvest} from './island-resources';
+import {residentRestRate} from './resident-schedules';
+import {residentWorkBonus} from './resident-profiles';
+import {residentPresent} from './kingdom';
+import {personalIslandRegion} from './personal-island';
+import {cottageBuilt,islandDevelopment,type IslandDevelopment} from './island-development';
+import {projectComplete,islandProjectEntrance,hasIslandBuilding} from './island-planning';
+export const mealInterval=300000,mealBreakDuration=30000;
+export function foodWorkPoint(d:IslandDevelopment,job:'farmer'|'cook'){
+ const id=job==='farmer'?'vegetable-patch':'kitchen',p=d.projects.find(p=>p.id===id&&projectComplete(p));if(!p)return;
+ const q=islandProjectEntrance(p),r=p.rotation*Math.PI/2;return {x:q.x+Math.cos(r)*2-(job==='cook'?Math.sin(r)*1.5:0),z:q.z+Math.sin(r)*2+(job==='cook'?Math.cos(r)*1.5:0),id};
+}
+export function kitchenSite(d:IslandDevelopment){return d.projects.find(p=>p.id==='kitchen'&&projectComplete(p));}
+/** Shared break seats stay outside the kitchen collision footprint. */
+export function mealSeat(d:IslandDevelopment,i:number){const social=residentTavernSeat(d,i);if(social)return social;const p=kitchenSite(d);if(!p)return;const q=islandProjectEntrance(p),r=p.rotation*Math.PI/2,t=i<3?(i-1)*1.8:(i-3-2)*1.4,offset=i<3?2.5:5;return {x:q.x+Math.cos(r)*t-Math.sin(r)*offset,z:q.z+Math.sin(r)*t+Math.cos(r)*offset,heading:-p.rotation*90+(i<3?0:180)};}
+export function residentMealBreak(d:IslandDevelopment,i:number,now:number){const w=d.residents[i];return !!kitchenSite(d)&&w.mealAt>0&&now>=w.mealAt&&now<w.mealAt+mealBreakDuration;}
+/** Advance needs on the same chronological clock as production, including resting residents. */
+export function advanceResidentFood(d:IslandDevelopment,i:number,at:number){
+ const kitchen=kitchenSite(d);if(!kitchen||!residentPresent(d,i))return false;const w=d.residents[i],origin=kitchen.builtAt;
+ if(!w.foodAt)w.foodAt=Math.max(origin,d.cottages[i].builtAt);
+ const due=origin+Math.floor((at-origin)/mealInterval)*mealInterval;
+ if(due<=w.foodAt||due<=origin)return false;
+ if(w.fedUntil>due){w.foodAt=due;return true;}
+ const missed=Math.floor((due-w.foodAt)/mealInterval)||1;w.foodAt=due;w.hunger=Math.max(0,w.hunger-20*missed);w.mealAt=due;
+ if(d.meals>0){d.meals--;w.hunger=Math.min(100,w.hunger+60);w.fedUntil=due+mealInterval;}return true;
+}
+export function residentWorkRate(d:IslandDevelopment,i:number,at:number){const w=d.residents[i],base=!kitchenSite(d)?1:w.fedUntil>at?1.1:w.hunger<=20?.75:1;return residentRestRate(d,i)*base*(w.goods.blacksmith>=3?1.15:w.goods.blacksmith>=2?1.1:w.goods.blacksmith?1.05:1)*(1+residentWorkBonus(d,i)/100);}
+export function foodCondition(d:IslandDevelopment,i:number,now=Date.now()){const w=d.residents[i];if(!kitchenSite(d))return 'Food needs begin when your Kitchen is complete';return 'Hunger '+w.hunger+'/100 · '+(residentMealBreak(d,i,now)?'Meal break':w.fedUntil>now?'Well fed · +10% work':w.hunger<=20?'Hungry · 75% work speed':'Normal work speed');}
+export function advanceFoodWork(d:IslandDevelopment,i:number,at=Date.now()){const w=d.residents[i],job=w.job;if(job!=='farmer'&&job!=='cook')return false;const id=job==='farmer'?'vegetable-patch':'kitchen';if(!hasIslandBuilding(d,id)&&!discoveredDeposit(d,job)||d.residents.findIndex((v,j)=>v.job===job&&residentPresent(d,j))!==i)return false;
+ if(job==='farmer'){if(d.vegetables>=vegetableCapacity(d)&&!(discoveredDeposit(d,'farmer')?.special&&specialistHarvestWanted(d,'grain',at)))return false;if(++d.cropGrowth>=3){d.cropGrowth=0;const amount=Math.max(0,Math.min(vegetableCapacity(d)-d.vegetables,resourceHarvest(d.resources,'fertility',3)));d.vegetables+=amount;d.cropHarvestAt=at;d.cropHarvestAmount=amount;const deposit=discoveredDeposit(d,'farmer'),grain=deposit?.special?Math.max(1,Math.floor(resourceHarvest(d.resources,'fertility',3)/2)):0;d.survey.grain=Math.min(4294967295,d.survey.grain+grain);if(deposit)recordExtraction(d,'soil',w.id,at,'+'+amount+' vegetables'+(grain?' / +'+grain+' meadow grain':''));}}
+ else {if(d.meals>=mealCapacity(d)||d.vegetables<2){d.cookWork=0;return false;}if(++d.cookWork>=2){d.cookWork=0;d.vegetables-=2;const amount=Math.min(mealCapacity(d)-d.meals,residentJobPerks(d,i).meals);d.meals+=amount;d.mealCookedAt=at;d.mealCookedAmount=amount;}}
+ return true;
+}
+export function foodWorkStatus(d:IslandDevelopment,job:'farmer'|'cook',at=Date.now()){if(job==='farmer')return !hasIslandBuilding(d,'vegetable-patch')&&!discoveredDeposit(d,'farmer')?'Waiting · Build a Vegetable Patch':d.vegetables>=vegetableCapacity(d)&&discoveredDeposit(d,'farmer')?.special&&specialistHarvestWanted(d,'grain',at)?'Gathering meadow grain · '+d.cropGrowth+'/3 cycles · Vegetable store full':d.vegetables>=vegetableCapacity(d)?'Waiting · Vegetable store full ('+d.vegetables+'/'+vegetableCapacity(d)+')':'Farming · Crops growing '+d.cropGrowth+'/3 cycles / '+resourceHarvest(d.resources,'fertility',3)+' per harvest';return !kitchenSite(d)?'Waiting · Build a Kitchen':d.meals>=mealCapacity(d)?'Waiting · Meal store full ('+d.meals+'/'+mealCapacity(d)+')':d.vegetables<2?'Waiting · Needs 2 vegetables':'Cooking · '+d.cookWork+'/2 cycles · '+d.meals+'/'+mealCapacity(d)+' meals';}
+
+export function nearFoodWork(h:{x:number;z:number;combatLoot?:string}){if(!personalIslandRegion(h.x,h.z))return false;const d=islandDevelopment(h);return d.projects.some(p=>['vegetable-patch','kitchen'].includes(p.id)&&projectComplete(p)&&Math.hypot(h.x-islandProjectEntrance(p).x,h.z-islandProjectEntrance(p).z)<=4);}
+
+export const vegetableCapacity=(d:IslandDevelopment)=>hasIslandBuilding(d,'granary')?60:30;
+export const mealCapacity=(d:IslandDevelopment)=>hasIslandBuilding(d,'granary')?24:12;

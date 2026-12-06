@@ -1,0 +1,22 @@
+import type {CombatHero,Goblin} from './combat';
+import {readPowers} from './powers';
+import {prismHeld,weaverState} from './lightweaver-progression';
+import {allegiance} from './allegiance';
+import {clearFootpath} from './camp-footwork';
+import {standingHeight} from './world';
+import {segmentDistance} from './camp-layout';
+const eligible=(g:Goblin)=>['sky-raider','sky-slinger','goblin','patrol','lookout','boar','wolf','weaver-scout','weaver-guard'].includes(g.kind);
+const attacking=(g:Goblin)=>['tell','charge','lunge'].includes(g.phase);
+export class PrismaticLures{
+ private sight=new Map<string,{at:number;x:number;z:number;clear:boolean}>();private sweptAt=0;
+ private owners:ReadonlyMap<string,CombatHero>=new Map();private proxies=new Map<string,CombatHero>();private choices=new Map<number,string>();private marks=new Map<number,{id:string;at:number;attackAt:number}>();
+ sync(players:ReadonlyMap<string,CombatHero>,now:number){if(now-this.sweptAt>=1000){this.sweptAt=now;for(const [key,v] of this.sight)if(now-v.at>1000)this.sight.delete(key);}this.owners=players;const live=new Set<string>();for(const [id,h] of players){const w=weaverState(h),p=w.prism;if(!p||!prismHeld(w,now)||now-p.at<2600||h.health<=0||h.rideMode!=='off'||allegiance(h).side!=='light'||Math.hypot(h.x-p.x,h.z-p.z)>18)continue;const key='$prism:'+id;live.add(key);let proxy=this.proxies.get(key);if(!proxy){proxy={...h};this.proxies.set(key,proxy);}Object.assign(proxy,{x:p.x,z:p.z,health:p.health,heading:0,rideMode:'off',moving:false,castAt:0,woodcutTree:'',swordDrawn:false,sneaking:false,powers:'',fishCollection:'',combatLoot:'',hitAt:0,dodgeAt:0,swingAt:0,pvpAt:0,pvpShieldUntil:0});}for(const key of this.proxies.keys())if(!live.has(key))this.proxies.delete(key);for(const [index,mark] of this.marks)if(!this.proxies.has(mark.id))this.marks.delete(index);for(const [index,key] of this.choices)if(!this.proxies.has(key))this.choices.delete(index);}
+ opponents(players:ReadonlyMap<string,CombatHero>,g:Goblin,index:number,now:number,ownerOnly?:string){if(!eligible(g)||!this.proxies.size)return players;
+  const old=this.choices.get(index),proxy=old?this.proxies.get(old):undefined;if(attacking(g)&&proxy){const owner=this.owners.get(old!.slice(7)),p=owner?weaverState(owner).prism:undefined;if(p&&!this.marks.has(index)&&segmentDistance(p.x,p.z,g,{x:g.aimX,z:g.aimZ})<1.1)this.marks.set(index,{id:old!,at:p.at,attackAt:g.changedAt});}else if(!attacking(g))this.marks.delete(index);
+  const result=new Map(players);let nearest:string|undefined,gap=Infinity;for(const [key,h] of this.proxies){if(ownerOnly&&key!=='$prism:'+ownerOnly)continue;const d=Math.hypot(h.x-g.x,h.z-g.z);if(d>8||Math.abs(standingHeight(h.x,h.z)-standingHeight(g.x,g.z))>1.5)continue;const cacheKey=index+':'+key,oldSight=this.sight.get(cacheKey);let clear=oldSight?.clear;if(!oldSight||now-oldSight.at>=250||Math.hypot(g.x-oldSight.x,g.z-oldSight.z)>.6){clear=clearFootpath(g,h);this.sight.set(cacheKey,{at:now,x:g.x,z:g.z,clear});}if(!clear)continue;result.set(key,h);if(d<gap){nearest=key;gap=d;}}
+  if(!attacking(g)){if(nearest)this.choices.set(index,nearest);else this.choices.delete(index);}return result;
+ }
+ focus(index:number,g:Goblin){if(!eligible(g)||attacking(g))return;const id=this.choices.get(index),hero=id?this.proxies.get(id):undefined;if(id&&hero&&hero.health>0&&Math.hypot(g.x-hero.x,g.z-hero.z)<=8)return {id,hero};}
+ hit(id:string,amount:number,now:number){const owner=this.owners.get(id.slice(7));if(!owner)return;const b=readPowers(owner.powers??''),p=b.weaver.prism;if(!p||!prismHeld(b.weaver,now)||now-p.at<2600)return;const removed=Math.min(p.health,Math.max(0,amount));p.health-=removed;const proxy=this.proxies.get(id);if(proxy)proxy.health=p.health;owner.powers=JSON.stringify(b);return {owner,point:{x:p.x,z:p.z},removed,broken:p.health===0};}
+ evaded(h:CombatHero,index:number,g:Goblin,now:number){if(!eligible(g)||h.health<=0)return false;const mark=this.marks.get(index);if(!mark||this.owners.get(mark.id.slice(7))!==h)return false;const b=readPowers(h.powers??''),p=b.weaver.prism;if(!p||!prismHeld(b.weaver,now)||p.at!==mark.at||Math.hypot(h.x-p.x,h.z-p.z)>6||allegiance(h).side!=='light')return false;const proof=mark.at+':'+index+':'+mark.attackAt;if(b.weaver.prismProofs.includes(proof))return false;b.weaver.prismProofs=[...b.weaver.prismProofs,proof].slice(-32);b.weaver.prismMasteryAt=now;b.weaver.prismEvades=Math.min(1e8,b.weaver.prismEvades+1);h.powers=JSON.stringify(b);return true;}
+}

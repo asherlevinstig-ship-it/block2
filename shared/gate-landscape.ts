@@ -1,0 +1,5 @@
+const smooth=(v:number)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);};
+export function gateLandscapeWeight(x:number,z:number){return smooth((x+23)/9)*smooth((34-x)/9)*smooth((z-15)/7)*smooth((55-z)/10);}
+/** Small verge banks, never beneath roads, the timber grove or the lake approach. */
+export function gateVergeRelief(x:number,z:number,road:number){const weight=gateLandscapeWeight(x,z)*smooth((road-3.8)/3)*smooth((Math.hypot(x-18,z-31)-9)/4);if(!weight)return 0;return weight*(1.45*Math.exp(-(((x-11)/6)**2+((z-43)/9)**2))+1.15*Math.exp(-(((x+8)/5)**2+((z-23)/7)**2))+.8*Math.exp(-(((x-27)/7)**2+((z-47)/8)**2)));}
+export function gateGroundColour(x:number,z:number,road:number,base:number[]){const weight=gateLandscapeWeight(x,z);if(!weight)return base;const noise=Math.sin(x*.17+Math.sin(z*.14)*1.5)*.55+Math.cos(z*.24-x*.11)*.3+Math.sin(x*.57+z*.31)*.15;const turf=[30+noise*9,66+noise*13,25+noise*6],earth=[112+noise*8,92+noise*6,58+noise*5],wear=1-smooth((road-1.35-noise*.25)/1.55),colour=turf.map((c,i)=>c+(earth[i]-c)*wear);return base.map((c,i)=>c+(colour[i]-c)*weight);}

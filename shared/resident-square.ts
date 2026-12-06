@@ -1,0 +1,12 @@
+import type {IslandDevelopment} from './island-development';
+import {hasIslandBuilding} from './island-planning';
+import {finishInitiative} from './resident-initiatives-model';
+import {recordResidentCraft} from './resident-craft';
+import {builderAllowance} from './resident-workwear';
+export function squareProject(d:IslandDevelopment){const a=d.initiatives?.active;return a?.kind==='square'&&a.square&&a.state==='building'&&d.decor.some(p=>p.id===a.square!.site&&p.kind==='square-site')?{a,s:a.square,p:d.decor.find(p=>p.id===a.square!.site)!}:undefined;}
+export function fundSquare(d:IslandDevelopment,at:number){const p=squareProject(d);if(!p||p.a.escrow!==15||d.economy.treasury>4294967295-15)return false;d.economy.treasury+=15;d.economy.ledger.push({at,kind:'deposit',amount:15,payer:p.a.name+' sponsored the residents square'});d.economy.ledger=d.economy.ledger.slice(-96);p.a.escrow=0;p.a.paidAt=at;return true;}
+export function squareCanWork(d:IslandDevelopment,wood:number){const p=squareProject(d);return !!p&&p.a.escrow===0&&(p.s.wood<6&&wood>0||p.s.stone<4&&d.stone>0||p.s.wood===6&&p.s.stone===4&&(p.s.bench||d.industry.fineBenches>0));}
+export function squareBenchNeeded(d:IslandDevelopment){const p=squareProject(d);return !!p&&p.a.escrow===0&&!p.s.bench&&d.industry.fineBenches<1;}
+export function squareBenchCanCraft(d:IslandDevelopment){return squareBenchNeeded(d)&&hasIslandBuilding(d,'lumberyard')&&d.industry.heartwood>=4&&d.survey.iron>=2;}
+export function advanceSquareBench(d:IslandDevelopment,i:number,at:number){if(!squareBenchCanCraft(d)||d.residents[i].job!=='carpenter')return false;const p=squareProject(d)!;p.s.benchWork++;if(p.s.benchWork===3){d.industry.heartwood-=4;d.survey.iron-=2;p.s.bench=true;recordResidentCraft(d,i,'carpenter','fineBenches',at);}return true;}
+export function advanceSquareBuilder(h:{wood:number},d:IslandDevelopment,i:number,key:string,at:number){if(key!=='resident-square')return false;const p=squareProject(d);if(!p||!squareCanWork(d,h.wood))return true;const allowance=builderAllowance(d,i),wood=Math.min(h.wood,6-p.s.wood,allowance.wood),stone=Math.min(d.stone,4-p.s.stone,allowance.stone);h.wood-=wood;d.stone-=stone;p.s.wood+=wood;p.s.stone+=stone;if(wood||stone)return true;if(!p.s.bench&&d.industry.fineBenches){d.industry.fineBenches--;p.s.bench=true;return true;}if(p.s.bench&&++p.s.work>=2){p.p.kind='residents-square';finishInitiative(d,'completed',at);}return true;}
