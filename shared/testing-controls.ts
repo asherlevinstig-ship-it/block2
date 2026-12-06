@@ -11,7 +11,7 @@ import {readKitchen} from './kitchen-book';
 import {allegiance} from './allegiance';
 import {abilitySlots,unlockedAbilities} from './ability-loadout';
 import {perceptionLevel} from './perception-model';
-export const localTestingAllowed=(env:{NODE_ENV?:string;HOST?:string})=>env.NODE_ENV!=='production'&&['127.0.0.1','localhost','::1'].includes(env.HOST??'127.0.0.1');
+export const localTestingAllowed=(env:{NODE_ENV?:string;HOST?:string;COLYSEUS_CLOUD?:string})=>env.COLYSEUS_CLOUD===undefined&&env.NODE_ENV!=='production'&&['127.0.0.1','localhost','::1'].includes(env.HOST??'127.0.0.1');
 export function testPlayerAction(h:PowerOwner,payload:unknown,allowed:boolean,now=Date.now()):{ok:boolean;message:string}{
  if(!allowed)return {ok:false,message:'Test player controls are unavailable on this server.'};
  const option=payload as any;if(option?.action==='finish-construction')return finishTestingConstruction(h,true,now,option.id);
