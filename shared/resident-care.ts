@@ -1,3 +1,4 @@
+import {residentEmotionalOutlook} from './resident-emotions';
 import {foreignShoppingAway} from './resident-travel-shopping-model';
 import {residentGoalJobBonus} from './resident-goals-model';
 import type {IslandDevelopment} from './island-development';
@@ -14,7 +15,7 @@ export function advanceResidentCare(d:IslandDevelopment,i:number,at:number){cons
  if(residentMealBreak(d,i,at))return changed;
  if(w.restBreak&&at<w.restBreak.until){w.rest=Math.min(100,w.rest+4);return true;}
  const busy=w.shopping&&at<w.shopping.endAt||w.furnishing?.trip&&at<w.furnishing.trip.endAt;
- const actions:NpcOpportunity<'eat'|'rest'|'work'>[]=[{key:'work',value:'work',base:42+Math.min(4,residentGoalJobBonus(w,w.job)),skill:Math.min(6,Math.log2(1+(w.jobXP[w.job]??0))*.5),need:Math.max(0,5-w.savings),weights:{diligence:10,ambition:5,generosity:3},reason:'Keeping my assigned responsibilities',duration:30000},
+ const actions:NpcOpportunity<'eat'|'rest'|'work'>[]=[{key:'work',value:'work',base:42+residentEmotionalOutlook(d,i,at).work+Math.min(4,residentGoalJobBonus(w,w.job)),skill:Math.min(6,Math.log2(1+(w.jobXP[w.job]??0))*.5),need:Math.max(0,5-w.savings),weights:{diligence:10,ambition:5,generosity:3},reason:'Keeping my assigned responsibilities',duration:30000},
  {key:'eat',value:'eat',base:0,need:(100-w.hunger)*.9,weights:{caution:8,diligence:-4},available:!!kitchenSite(d)&&w.hunger<=55&&d.meals>0&&w.fedUntil<=at&&!residentMealBreak(d,i,at)&&!busy,urgent:w.hunger<=20,reason:'Hungry / Taking an available meal',duration:30000},
  {key:'rest',value:'rest',base:0,need:(100-w.rest)*.9,weights:{caution:10,diligence:-8,ambition:-4},available:w.rest<40&&(!w.restedAt||at-w.restedAt>=300000)&&w.job!=='guard'&&w.job!=='courier'&&!busy&&residentRoutine(d,i,at).phase!=='sleep',urgent:w.rest<20,reason:'Tired / Recovering before more work',duration:residentNapDuration}];
  const selected=chooseNpcAction(w.personality,actions,at,w.mind.care);

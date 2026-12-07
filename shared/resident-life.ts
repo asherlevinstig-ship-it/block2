@@ -1,3 +1,4 @@
+import {residentPersonalAffinity} from './resident-emotions';
 import {foreignShoppingAway} from './resident-travel-shopping-model';
 import {residentGoalLeisureBonus} from './resident-goals-model';
 import {chooseNpcAction,type NpcOpportunity,type NpcDecision} from './npc-decisions';
@@ -29,9 +30,10 @@ function freePlan(d:IslandDevelopment,i:number,at:number):LifeChoice{const w=d.r
  const garden=choose(d.decor.filter(p=>p.kind==='garden'||p.kind==='tree').flatMap(p=>{const a=(i%4)*Math.PI/2;const point={x:p.x+Math.cos(a)*2,z:p.z+Math.sin(a)*2};return residentLifeTargetSafe(d,point)?[point]:[]}));
  const workshop=choose(d.projects.filter(p=>['blacksmith','tailor','stoneworks'].includes(p.id)&&projectComplete(p)).flatMap(p=>{const q=islandProjectEntrance(p),r=p.rotation*Math.PI/2,point={x:q.x+Math.cos(r)*(i%2?-2:2)-Math.sin(r)*2,z:q.z+Math.sin(r)*(i%2?-2:2)+Math.cos(r)*2};return residentLifeTargetSafe(d,point)?[point]:[]}));
  const market=choose(d.projects.filter(p=>['tailor','potions','blacksmith'].includes(p.id)&&projectComplete(p)).flatMap(p=>{const q=islandProjectEntrance(p),r=p.rotation*Math.PI/2,point={x:q.x+Math.cos(r)*(i%2?2.5:-2.5)-Math.sin(r)*2,z:q.z+Math.sin(r)*(i%2?2.5:-2.5)+Math.cos(r)*2};return residentLifeTargetSafe(d,point)?[point]:[]}));
- const social=choose(leisure.filter(j=>j!==i).sort((a,b)=>(b===friend?.index?1:0)-(a===friend?.index?1:0)).flatMap(j=>{const p=islandCottageDoor(islandCottageSites(d)[j]),point={x:p.x+1.8,z:p.z+1};return residentLifeTargetSafe(d,point)?[point]:[]}));
+ const neighbours=leisure.filter(j=>j!==i).flatMap(j=>{const door=islandCottageDoor(islandCottageSites(d)[j]),point={x:door.x+1.8,z:door.z+1};return residentLifeTargetSafe(d,point)?[{j,point,affinity:residentPersonalAffinity(d,i,j,at)}]:[];});
+ const preferred=neighbours.slice().sort((a,b)=>b.affinity-a.affinity||a.j-b.j).find(n=>n.affinity>=1.5),neighbour=preferred??choose(neighbours.sort((a,b)=>(b.j===friend?.index?1:0)-(a.j===friend?.index?1:0))),social=neighbour?.point;
  const low=w.happiness<50;
- if(social)offer(result('socialise',social,low?'Low spirits / Visiting a neighbour':'Seeking company / Visiting a neighbour'),low?100:36,{sociability:24,generosity:8},friend?12:0);
+ if(social)offer(result('socialise',social,preferred?'Seeking '+(d.residents[preferred.j].citizen?.name??islandCottages[preferred.j].resident)+'’s company / Remembers their kindness':low?'Low spirits / Visiting a neighbour':'Seeking company / Visiting a neighbour'),low?100:36,{sociability:24,generosity:8},(friend?12:0)+(preferred?.affinity??0));
  if(bench)offer(result(low?'socialise':'bench',bench,low?'Low spirits / Taking a break in the square':'Resting on a public bench',true,bench.heading),low?110:30,{caution:10,sociability:4},friend&&residentPersonality(d,friend.index).sociability<35?8:0);
  if(garden)offer(result('garden',garden,'Enjoying a quiet green space'),40,{caution:12,curiosity:8,sociability:-12});
  if(workshop)offer(result('workshop',workshop,'Curious about the makers and their work'),40,{curiosity:18,ambition:8,diligence:6});

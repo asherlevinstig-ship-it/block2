@@ -1,3 +1,4 @@
+import {noteResidentEmotionalEncounter} from './resident-emotions';
 import {foreignShoppingAway} from './resident-travel-shopping-model';
 import {exchangeResidentAccounts,rememberResidentContacts} from './resident-accounts';
 import {noteResidentCompany} from './resident-fulfilment';
@@ -25,7 +26,7 @@ export function advanceFriendships(d:IslandDevelopment,now:number){const f=d.fri
   for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){
    let bond=f.bonds.find(b=>b.a===ids[i]&&b.b===ids[j]);const a=d.residents[i],b=d.residents[j],together=!foreignShoppingAway(a,at)&&!foreignShoppingAway(b,at)&&residentPresent(d,i)&&residentPresent(d,j)&&(!a.migration||at-a.migrationAt>=60000)&&(!b.migration||at-b.migrationAt>=60000);
    if(bond&&bond.score>=friendThreshold){if(together&&bond.apartSince){bond.apartSince=0;record(d,bond,at,'reunion');}else if(!together&&(residentPresent(d,i)||residentPresent(d,j))&&!bond.apartSince){bond.apartSince=at;record(d,bond,at,'missed');}}
-   if(!together)continue;let gain=0;const meal=a.mealAt===b.mealAt?a.mealAt:0,newMeal=meal>f.startedAt&&meal>(bond?.lastMeal??0)&&meal>=at-friendshipInterval&&meal<=at&&a.fedUntil>meal&&b.fedUntil>meal;if(newMeal)gain++;
+   if(!together)continue;let gain=0;const meal=a.mealAt===b.mealAt?a.mealAt:0,newMeal=meal>f.startedAt&&meal>(bond?.lastMeal??0)&&meal>=at-friendshipInterval&&meal<=at&&a.fedUntil>meal&&b.fedUntil>meal;if(newMeal){gain++;noteResidentEmotionalEncounter(d,i,j,'shared-meal',at);noteResidentEmotionalEncounter(d,j,i,'shared-meal',at);}
    const x=plans[i],y=plans[j],social=['tavern','bench','socialise','garden'];if(x&&y&&social.includes(x.activity)&&social.includes(y.activity)&&!x.inside&&!y.inside&&a.rest>=20&&b.rest>=20&&a.hunger>35&&b.hunger>35&&at-x.startedAt>=residentLifeWalkTime&&at-y.startedAt>=residentLifeWalkTime&&Math.hypot(x.target.x-y.target.x,x.target.z-y.target.z)<=3.2)gain++;
    if(!gain)continue;exchangeResidentAccounts(d,i,j,at);noteResidentCompany(d,i,at);noteResidentCompany(d,j,at);if(!bond){bond={a:ids[i],b:ids[j],score:0,lastMeal:0,apartSince:0};f.bonds.push(bond);}const before=bond.score;bond.score=Math.min(100,bond.score+gain);rememberResidentContacts(d,i,j,bond.score,at);if(newMeal)bond.lastMeal=meal;if(before<friendThreshold&&bond.score>=friendThreshold)record(d,bond,at,'friends');if(before<closeFriendThreshold&&bond.score>=closeFriendThreshold)record(d,bond,at,'close');
   }
