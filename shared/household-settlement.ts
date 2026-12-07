@@ -21,7 +21,7 @@ export function settlerStage(d:IslandDevelopment,v:HouseholdVisit,now:number){co
 }
 export function settlerAirship(v:HouseholdVisit,now:number){if(now<v.startAt||now>=v.endAt)return;let progress=0;if(v.outcome==='leaving')progress=Math.max(0,(now-v.startAt-80000)/20000);else if(now<v.startAt+20000)progress=1-(now-v.startAt)/20000;else if(v.outcome==='accepted'&&now>=v.decideAt){if(now>=v.decideAt+20000)return;progress=(now-v.decideAt)/20000;}else if(v.outcome==='declined')progress=Math.max(0,(now-v.decideAt-65000)/20000);return {offset:progress*75,height:progress*24,departing:v.outcome==='leaving'||v.outcome==='accepted'&&now>=v.decideAt||v.outcome==='declined'&&now>=v.decideAt+65000};}
 
-export function readHouseholdGuests(raw:unknown):string[]|undefined{return Array.isArray(raw)&&raw.length===2&&raw.every(n=>typeof n==='string'&&n.trim().length>0)?raw.map(n=>n.trim().slice(0,30)):undefined;}
+export function readHouseholdGuests(raw:unknown):string[]|undefined{return Array.isArray(raw)&&raw.length>=1&&raw.length<=2&&raw.every(n=>typeof n==='string'&&n.trim().length>0)?raw.map(n=>n.trim().slice(0,30)):undefined;}
 export function newHouseholdGuests(home:string,at:number){const pairs=[['Mira','Ellis'],['Sera','Wren'],['Hollis','Pip'],['Tessa','Rowan'],['Ivo','Cora'],['Bryn','Kit'],['Alba','Finn'],['Rhea','Sol']];let seed=Math.floor(at/300000);for(const c of home)seed+=c.charCodeAt(0);return [...pairs[Math.abs(seed)%pairs.length]];}
 export function householdGuestNames(v:HouseholdVisit){return v.guests??['Prospective household'];}
 

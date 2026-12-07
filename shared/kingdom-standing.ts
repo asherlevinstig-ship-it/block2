@@ -14,7 +14,7 @@ export function visitorExperience(d:IslandDevelopment,at=Date.now()){
  return {count:reviews.length,satisfied,failed:reviews.length-satisfied,score:reviews.length?clamp(satisfied/reviews.length*100):undefined};
 }
 export function reputationOutlook(d:IslandDevelopment,q:{appeal:number;happiness:number;safety:number},at=Date.now()){
- const experience=visitorExperience(d,at),people=d.residents.filter((w,i)=>w.present&&d.cottages[i].builtAt>0&&d.cottages[i].wood>=20).length,households=Math.min(d.population.households,people),happiness=people?Math.round((q.happiness*people+d.population.happiness*households*2)/(people+households*2)):q.happiness;
+ const experience=visitorExperience(d,at),people=d.residents.filter((w,i)=>w.present&&d.cottages[i].builtAt>0&&d.cottages[i].wood>=20).length,households=Math.min(d.population.households,people),general=d.population.citizens?d.population.citizens.filter(c=>d.residents.some((w,i)=>w.id===c.home&&w.present&&d.cottages[i].builtAt>0&&d.cottages[i].wood>=20)).length:households*2,happiness=people?Math.round((q.happiness*people+d.population.happiness*general)/(people+general)):q.happiness;
  const target=clamp(q.appeal*.5+happiness*.35+(experience.score??q.appeal)*.15-Math.max(0,100-q.safety)*.2),difference=target-d.kingdom.reputation;
  return {target,happiness,experience,trend:difference>0?'rising' as const:difference<0?'falling' as const:'steady' as const};
 }
