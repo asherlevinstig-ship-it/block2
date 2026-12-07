@@ -1,5 +1,6 @@
+import {residentHomeId} from './citizen-residence';
 import type {IslandDevelopment} from './island-development';
-import {islandCottages,cottageBuilt} from './island-development';
+import {islandCottages,islandCottageSites,cottageBuilt} from './island-development';
 import {residentTalent} from './resident-profiles';
 import {newAdultLife} from './citizen-life-model';
 /** Server-side initialization only: no resources, skills, relationships or invented past events. */
@@ -11,4 +12,5 @@ export function ensureResidentLife(d:IslandDevelopment,i:number,at:number){const
 }
 export function ensureCitizenLives(d:IslandDevelopment,at:number){let changed=false;for(let i=0;i<d.residents.length;i++)changed=ensureResidentLife(d,i,at)||changed;for(const c of [...(d.population.citizens??[]),...(d.population.departedCitizens??[])])if(!c.life){c.life=newAdultLife(c.id,at);changed=true;}return changed;}
 /** Everyone listed here shares an address, not necessarily a family. */
-export function citizenHomeMembers(d:IslandDevelopment,home:string){const i=d.residents.findIndex(w=>w.id===home),w=d.residents[i];return [...(w?.present&&cottageBuilt(d.cottages[i])?[{id:w.citizen?.uid??w.id,name:w.citizen?.name??islandCottages[i].resident,life:w.citizen?.life}]:[]),...(d.population.citizens??[]).filter(c=>c.home===home).map(c=>({id:c.id,name:c.name,life:c.life}))];}
+export function residentHomeSite(d:IslandDevelopment,i:number){return islandCottageSites(d).find(c=>c.id===residentHomeId(d,i))??islandCottageSites(d)[i];}
+export function citizenHomeMembers(d:IslandDevelopment,home:string){return [...d.residents.flatMap((w,i)=>w.present&&cottageBuilt(d.cottages[i])&&residentHomeId(d,i)===home?[{id:w.citizen?.uid??w.id,name:w.citizen?.name??islandCottages[i].resident,life:w.citizen?.life}]:[]),...(d.population.citizens??[]).filter(c=>c.home===home).map(c=>({id:c.id,name:c.name,life:c.life}))];}
