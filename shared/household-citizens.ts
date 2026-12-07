@@ -1,0 +1,33 @@
+import {residentPath,pointOnResidentPath} from './resident-navigation';
+import {islandCottageSites,islandCottageDoor,type IslandDevelopment} from './island-development';
+import {residentPresent} from './kingdom';
+import {householdTraits,citizenHash,type HouseholdCitizen} from './household-citizens-model';
+import {worldDayProgress,worldDayDurationMs} from './day-night';
+import {residentLifeTargetSafe} from './resident-life';
+import {publicBenchSeats} from './island-social';
+import {islandProjectEntrance,projectComplete} from './island-planning';
+import {visitorShopPoint} from './capital-visitors';
+type Point={x:number;z:number};
+const firstNames=['Mira','Ellis','Sera','Wren','Hollis','Pip','Tessa','Rowan','Ivo','Cora','Bryn','Kit','Alba','Finn','Rhea','Sol','Nessa','Arlo','Mae','Ember','Alden','Faye','Orin','Lina'];
+/** Reconciles actual households only. No population, resources, purchases or worker jobs are granted. */
+export function syncHouseholdCitizens(d:IslandDevelopment,arrival?:{home:string;names?:string[];at:number}){const p=d.population,homes=islandCottageSites(d).filter((_,i)=>residentPresent(d,i)),count=Math.min(p.households,homes.length),old=p.citizens??[],next:HouseholdCitizen[]=[],used=new Set<string>();
+ const familyHomes=[...new Set(old.filter(c=>homes.some(h=>h.id===c.home)).map(c=>c.home))].slice(0,count);for(const c of old){if(next.length>=count*2)break;if(familyHomes.includes(c.home)&&next.filter(v=>v.home===c.home).length<2){next.push(c);used.add(c.home);}}
+ let serial=Math.max(p.nextCitizen??0,...old.map(c=>Number(c.id.split(':').at(-1))||0));for(const home of [...homes].sort((a,b)=>Number(b.id===arrival?.home)-Number(a.id===arrival?.home))){if(next.length>=count*2)break;if(used.has(home.id)&&next.filter(c=>c.home===home.id).length>=2)continue;for(let member=next.filter(c=>c.home===home.id).length;member<2&&next.length<count*2;member++){const id='hh:'+String(d.worldSlot??'local')+':'+(p.startedAt||d.kingdom.startedAt||d.hall.builtAt||1)+':'+(++serial),seed=citizenHash(id),name=arrival?.home===home.id&&arrival.names?.[member]||firstNames[seed%firstNames.length];next.push({id,name,home:home.id,appearance:citizenHash(name)%256,personality:householdTraits[seed%householdTraits.length],joinedAt:arrival?.home===home.id?arrival.at:p.startedAt||d.kingdom.startedAt||d.hall.builtAt||1});}used.add(home.id);}
+ const changed=JSON.stringify(old)!==JSON.stringify(next);if(changed){p.citizens=next;p.nextCitizen=serial;}return changed;
+}
+export function citizenRoster(d:IslandDevelopment){return d.population.citizens??[];}
+function destination(d:IslandDevelopment,c:HouseholdCitizen,slot:number,index:number){const choices={sociable:['square','market','tavern','bench'],industrious:['workshop','market','garden','square'],quiet:['garden','bench','home','market'],curious:['market','workshop','square','garden']}[c.personality],kind=choices[(slot+c.appearance)%choices.length],site=islandCottageSites(d).find(h=>h.id===c.home)!,home=islandCottageDoor(site),seats=publicBenchSeats(d),seat=kind==='bench'?seats[d.residents.filter((_,i)=>residentPresent(d,i)).length+index]:undefined;
+ if(kind==='home')return {point:home,activity:'Resting at home',inside:true,seated:false,heading:180};
+ if(seat)return {point:seat,activity:'Taking a break',inside:false,seated:true,heading:seat.heading};
+ const shop=kind==='market'?visitorShopPoint(d,c.appearance%2?'tailor':'kitchen'):undefined,p=d.projects.find(p=>projectComplete(p)&&(kind==='workshop'?['lumberyard','blacksmith','stoneworks','tailor'].includes(p.id):kind==='tavern'?p.id==='tavern':kind==='garden'?['herb-garden','vegetable-patch'].includes(p.id):false)),base=shop??(p?islandProjectEntrance(p):undefined)??{x:-12+(index%4)*4,z:710+Math.floor(index/4)*3},point=[{x:base.x+(index%3-1)*1.5,z:base.z+1.8},{x:base.x+2,z:base.z+2},{x:base.x-2,z:base.z+2},{x:-12+(index%4)*4,z:714+Math.floor(index/4)*2},home].find(v=>residentLifeTargetSafe(d,v))??home;
+ return {point,activity:shop?'Browsing the market':p?kind==='workshop'?'Visiting the workshop':kind==='garden'?'Enjoying the garden':'Visiting the tavern':kind==='square'?'Meeting neighbours':'Walking through town',inside:false,seated:false,heading:180};
+}
+/** Shared-time intentions are independent of camera position, rendering budgets and client frame rate. */
+export function householdCitizenPlan(d:IslandDevelopment,c:HouseholdCitizen,index:number,now:number,ignoreTrip=false){const site=islandCottageSites(d).find(h=>h.id===c.home);if(!site)return;const home=islandCottageDoor(site),trip=d.population.shopping.trip,leader=citizenRoster(d).find(v=>v.home===c.home)?.id===c.id;if(!ignoreTrip&&leader&&trip?.home===c.home&&now>=trip.startAt&&now<trip.endAt){const shop=visitorShopPoint(d,trip.store);if(shop){const returning=now>=trip.buyAt;return {key:'shopping:'+trip.id+':'+returning,from:returning?shop:trip.origin??home,to:returning?home:shop,startedAt:returning?trip.buyAt:trip.startAt,moveUntil:returning?trip.endAt:trip.buyAt-5000,activity:returning?'Bringing shopping home':'Shopping for the household',inside:false,seated:false,heading:180,bag:returning&&trip.outcome==='bought'};}}const phase=worldDayProgress(now),dayStart=now-phase*worldDayDurationMs,wake=Math.max(dayStart+worldDayDurationMs*.07+(c.appearance%6)*1800,c.joinedAt+60000,leader&&trip?.home===c.home&&now>=trip.endAt?trip.endAt:0),curfew=dayStart+worldDayDurationMs*.72,session=180000;
+ if(now<wake||phase>=.78||wake>=curfew)return {key:'sleep:'+dayStart,from:home,to:home,startedAt:dayStart,moveUntil:dayStart,activity:'Sleeping at home',inside:true,seated:false,heading:180,bag:false};
+ if(now>=curfew){const last=Math.floor((curfew-wake-1)/session),from=destination(d,c,last,index).point;return {key:'return:'+dayStart,from,to:home,startedAt:curfew,moveUntil:curfew+45000,activity:'Returning home',inside:true,seated:false,heading:180,bag:false};}
+ const slot=Math.max(0,Math.floor((now-wake)/session)),startedAt=wake+slot*session,previous=slot?destination(d,c,slot-1,index).point:home,target=destination(d,c,slot,index);
+ return {key:dayStart+':'+slot+':'+c.id,from:previous,to:target.point,startedAt,moveUntil:startedAt+(Math.hypot(previous.x-target.point.x,previous.z-target.point.z)<.1?0:45000),activity:target.activity,inside:target.inside,seated:target.seated,heading:target.heading,bag:false};
+}
+
+export function householdCitizenPosition(d:IslandDevelopment,c:HouseholdCitizen,i:number,at:number){const p=householdCitizenPlan(d,c,i,at,true);if(!p)return;const route=residentPath(d,p.from,p.to);if(route.length<2)return p.from;const pose=pointOnResidentPath([...route,p.to],Math.max(0,Math.min(1,(at-p.startedAt)/Math.max(1,p.moveUntil-p.startedAt))));return {x:pose.x,z:pose.z};}
