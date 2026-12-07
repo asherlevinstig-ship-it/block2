@@ -1,1 +1,1 @@
-module.exports={apps:[{name:'blockcraft-mp',script:'apps/server/dist/index.js',instances:1,exec_mode:'fork',watch:false,time:true,wait_ready:true,listen_timeout:30000,kill_timeout:15000,env_production:{NODE_ENV:'production',HOST:'0.0.0.0',SKYREACH_BUILD:'building-layout-20261207'}}]};
+module.exports={apps:[{name:'blockcraft-mp',script:'apps/server/dist/index.js',instances:1,exec_mode:'fork',watch:false,time:true,wait_ready:true,listen_timeout:30000,kill_timeout:15000,env_production:{NODE_ENV:'production',HOST:'0.0.0.0',SKYREACH_BUILD:'auto-paths-20261207'}}]};
