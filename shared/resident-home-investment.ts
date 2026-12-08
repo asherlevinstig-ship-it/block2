@@ -1,3 +1,4 @@
+import {residentHomeId} from './citizen-residence';
 import {noteResidentSpend} from './resident-spending-model';
 import {residentHearth} from './resident-home-investment-model';
 import {islandCottages,islandCottageSites,islandCottageDoor,hallBuilt,type IslandDevelopment} from './island-development';
@@ -13,7 +14,7 @@ import {builderAllowance} from './resident-workwear';
 export function advanceHomeInvestment(d:IslandDevelopment,at:number){
  if(!hallBuilt(d)||!d.economy.startedAt||at<d.economy.startedAt||d.hall.tier<2||at<(d.homeInvestmentNextAt??0))return false;d.homeInvestmentNextAt=at+300000;
  for(const [i,w]of d.residents.entries()){
-  const f=w.furnishing;if(!residentPresent(d,i)||foreignShoppingAway(w,at)||w.movePlan||w.migration||!(cottageComfort(d,i)&1)||!f?.lampAt||!f.personal||f.trip&&f.trip.endAt>at||w.shopping&&w.shopping.endAt>at||w.hunger<50||w.rest<30||cottageComfort(d,i)&2||d.homeInvestments?.some(o=>o.home===w.id))continue;
+  const f=w.furnishing;if(residentHomeId(d,i)!==w.id||!residentPresent(d,i)||foreignShoppingAway(w,at)||w.movePlan||w.migration||!(cottageComfort(d,i)&1)||!f?.lampAt||!f.personal||f.trip&&f.trip.endAt>at||w.shopping&&w.shopping.endAt>at||w.hunger<50||w.rest<30||cottageComfort(d,i)&2||d.homeInvestments?.some(o=>o.home===w.id))continue;
   if(w.savings<residentHearth.gold+Math.max(5,residentGoalSavings(w)))continue;
   const name=residentName(d,i,islandCottages[i].resident);w.citizen??={uid:(d.kingdom.publicId??'local-'+(d.worldSlot??0))+'/'+w.id+'/'+d.cottages[i].builtAt,name,talent:residentPersonalities[i].strength,settledAt:d.cottages[i].builtAt,origin:d.kingdom.publicId??'local'};
   w.savings-=residentHearth.gold;noteResidentSpend(d,i,'home','Commissioned cottage hearth',residentHearth.gold,at);d.homeInvestments=[...(d.homeInvestments??[]),{home:w.id,owner:w.citizen.uid,ownerName:name,at,wood:0,stone:0,work:0,escrow:residentHearth.gold,completedAt:0}];f.decision='I saved 25 gold for a hearth. A builder will install it after essential kingdom work.';

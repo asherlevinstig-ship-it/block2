@@ -1,3 +1,4 @@
+import {citizenLivingBusy,citizenFurnitureKey,citizenLivingBenefit} from './citizen-living-model';
 import {citizenCareerBusy} from './citizen-career-model';
 import {noteHouseholdBudget} from './household-budget-model';
 import {livingCostInfluence} from './household-budget';
@@ -37,7 +38,7 @@ const country=(p:MigrationParty,d:IslandDevelopment)=>d.visitorAccess.name==='Is
 const mobility=(c:HouseholdCitizen):CitizenWorldMobility=>c.mobility??={goods:{blacksmith:0,tailor:0,potions:0},fedUntil:0};
 const write=(p:MigrationParty,d:IslandDevelopment)=>({...p.hero,combatLoot:JSON.stringify({...readCombatLoot(p.hero.combatLoot),island:d})});
 const adults=(d:IslandDevelopment,at:number)=>d.population.citizens?.filter(c=>!c.life||citizenAge(c.life,at)>=18)??[];
-function localCommitment(d:IslandDevelopment,c:HouseholdCitizen,at:number){return citizenCareerBusy(c,at)||!!c.work?.task||!!activeHomeMove(d,c.id)||!!activeChildCare(d,c.id,at)||d.population.shopping.trip?.home===c.home&&at<d.population.shopping.trip.endAt;}
+function localCommitment(d:IslandDevelopment,c:HouseholdCitizen,at:number){return citizenLivingBusy(c,at)||citizenCareerBusy(c,at)||!!c.work?.task||!!activeHomeMove(d,c.id)||!!activeChildCare(d,c.id,at)||d.population.shopping.trip?.home===c.home&&at<d.population.shopping.trip.endAt;}
 function available(d:IslandDevelopment,c:HouseholdCitizen,at:number){return (!c.life||citizenAge(c.life,at)>=18)&&citizenHomeBuilt(d,c.home)&&!citizenSettlingIn(c,at)&&!localCommitment(d,c,at)&&!citizenWorldAway(c,at);}
 function event(d:IslandDevelopment,at:number,kind:'arrival'|'departure'|'warning',reason:string,people=0){d.population.events.push({at,kind,reason:reason.slice(0,160),people});d.population.events=d.population.events.slice(-6);}
 function recount(d:IslandDevelopment){d.population.households=new Set((d.population.citizens??[]).filter(c=>c.mobility?.move?.phase!=='journey').map(c=>c.home||'unhoused:'+c.id)).size;}
@@ -88,7 +89,7 @@ function migrationHome(d:IslandDevelopment,uid:string){
 }
 export function householdKingdomFit(source:IslandDevelopment,c:HouseholdCitizen,target:IslandDevelopment,at:number,promised?:CitizenJob){
  const p=c.personalityProfile??seededNpcPersonality(c.id),q=kingdomQuality(target,at),food=householdFoodReliability(target,at),job=householdWorkOffer(target,c,at,source===target,promised);
- return {score:livingCostInfluence(target,at,job?2.5:0)+food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.'};
+ return {score:(source===target?Math.min(5,citizenLivingBenefit(c)):0)+livingCostInfluence(target,at,job?2.5:0)+food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.'};
 }
 export function householdMigrationReadiness(d:IslandDevelopment,c:HouseholdCitizen,at:number){
  if((c.mobility?.nextReviewAt??0)>at)return 'Reviewing the previous decision before considering another move.';
