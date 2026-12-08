@@ -1,0 +1,6 @@
+export type CitizenHouse={id:string;x:number;z:number;rotation:number;wood:number;stone:number;builtAt:number;placedAt:number};
+export type CitizenHousing={sequence:number;homes:CitizenHouse[]};
+export const citizenHouseWood=30,citizenHouseStone=10,citizenHouseLimit=32;
+export const citizenHouseId=(id:unknown):id is string=>typeof id==='string'&&/^home:[1-9][0-9]{0,5}$/.test(id);
+export const citizenHouseComplete=(h:CitizenHouse)=>h.wood>=citizenHouseWood&&h.stone>=citizenHouseStone&&h.builtAt>0;
+export function readCitizenHousing(raw:unknown):CitizenHousing|undefined{const r=raw as any;if(!r||!Array.isArray(r.homes))return;const seen=new Set<string>(),n=(v:unknown,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&Number(v)>=0?Math.min(max,Number(v)):0;const homes=r.homes.slice(0,citizenHouseLimit).flatMap((h:any)=>{if(!citizenHouseId(h?.id)||seen.has(h.id)||!Number.isInteger(h.x)||Math.abs(h.x)>82||!Number.isInteger(h.z)||h.z<628||h.z>772||![0,1,2,3].includes(h.rotation)||!n(h.placedAt))return [];seen.add(h.id);return [{id:h.id,x:h.x,z:h.z,rotation:h.rotation,wood:n(h.wood,citizenHouseWood),stone:n(h.stone,citizenHouseStone),builtAt:n(h.builtAt),placedAt:n(h.placedAt)}];});return {sequence:Math.max(n(r.sequence,999999),...homes.map((h:CitizenHouse)=>Number(h.id.slice(5)))),homes};}

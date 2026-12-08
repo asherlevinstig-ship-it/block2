@@ -1,10 +1,11 @@
+import {citizenHomeSites} from './citizen-housing';
 import {islandHall,islandCottageSites,cottageBuilt,type IslandDevelopment} from './island-development';
 import {islandProjectBox} from './island-planning';
 import {personalIslandWalkable} from './personal-island';
 import {waterContains} from './island-resources';
 import {islandRoadKeys} from './island-paths';
 export function residentPath(d:IslandDevelopment,start:{x:number;z:number},end:{x:number;z:number}){
- const buildings=[islandHall,...islandCottageSites(d).filter(c=>cottageBuilt(d.cottages.find(v=>v.id===c.id)!)),...d.projects.map(islandProjectBox)];const open=(x:number,z:number)=>personalIslandWalkable(x,z,d.resources??null)&&!d.shields.pillars.some(p=>Math.hypot(x-p.x,z-p.z)<1.3)&&!waterContains(d.resources,x,z,.6)&&!buildings.some(b=>Math.abs(x-b.x)<b.w/2+.6&&Math.abs(z-b.z)<b.d/2+.6);
+ const buildings=[...citizenHomeSites(d).filter(h=>h.id.startsWith('home:')),islandHall,...islandCottageSites(d).filter(c=>cottageBuilt(d.cottages.find(v=>v.id===c.id)!)),...d.projects.map(islandProjectBox)];const open=(x:number,z:number)=>personalIslandWalkable(x,z,d.resources??null)&&!d.shields.pillars.some(p=>Math.hypot(x-p.x,z-p.z)<1.3)&&!waterContains(d.resources,x,z,.6)&&!buildings.some(b=>Math.abs(x-b.x)<b.w/2+.6&&Math.abs(z-b.z)<b.d/2+.6);
  const key=(x:number,z:number)=>x+','+z,sx=Math.round(start.x),sz=Math.round(start.z),roads=islandRoadKeys(d),seen=new Map<string,{x:number;z:number}|null>([[key(sx,sz),null]]),cost=new Map<string,number>([[key(sx,sz),0]]),heap:{x:number;z:number;cost:number}[]=[];
  function push(p:{x:number;z:number;cost:number}){heap.push(p);let i=heap.length-1;while(i>0){const parent=(i-1)>>1;if(heap[parent].cost<=p.cost)break;heap[i]=heap[parent];i=parent;}heap[i]=p;}
  function pop(){const first=heap[0],last=heap.pop()!;if(heap.length){let i=0;while(i*2+1<heap.length){let j=i*2+1;if(j+1<heap.length&&heap[j+1].cost<heap[j].cost)j++;if(heap[j].cost>=last.cost)break;heap[i]=heap[j];i=j;}heap[i]=last;}return first;}

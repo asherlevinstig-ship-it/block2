@@ -1,3 +1,4 @@
+import {citizenHomeSites} from './citizen-housing';
 import {activeChildCare} from './citizen-families-model';
 import {activeHomeMove} from './citizen-residence';
 import {residentHomeSite} from './citizen-lives';
@@ -19,7 +20,7 @@ import {mealSeat,kitchenSite} from './island-food';
 import {personalIslandWalkable,islandHouse} from './personal-island';
 export const residentLeisureInterval=120000,residentLifeWalkTime=18000,residentDoorTime=2500;
 export type ResidentActivity=HomeLeisureActivity|'sleep'|'nap'|'meal-wait'|'garden'|'workshop'|'shopping-street'|'tavern'|'socialise'|'bench'|'stroll'|'moving-home'|'child-care';
-export function residentLifeTargetSafe(d:IslandDevelopment,p:{x:number;z:number}){return personalIslandWalkable(p.x,p.z,d.resources??null)&&![islandHall,islandHouse,...islandCottageSites(d).filter((_,i)=>cottageBuilt(d.cottages[i])),...d.projects.map(islandProjectBox)].some(b=>Math.abs(p.x-b.x)<b.w/2+.5&&Math.abs(p.z-b.z)<b.d/2+.5);}
+export function residentLifeTargetSafe(d:IslandDevelopment,p:{x:number;z:number}){return personalIslandWalkable(p.x,p.z,d.resources??null)&&![...citizenHomeSites(d).filter(h=>h.id.startsWith('home:')),islandHall,islandHouse,...islandCottageSites(d).filter((_,i)=>cottageBuilt(d.cottages[i])),...d.projects.map(islandProjectBox)].some(b=>Math.abs(p.x-b.x)<b.w/2+.5&&Math.abs(p.z-b.z)<b.d/2+.5);}
 type LifeChoice={moveUntil?:number;activity:ResidentActivity;target:{x:number;z:number};reason:string;seated:boolean;heading:number;inside:boolean;choice?:NpcDecision};
 function freePlan(d:IslandDevelopment,i:number,at:number):LifeChoice{const w=d.residents[i],home=islandCottageDoor(residentHomeSite(d,i)),routine=residentRoutine(d,i,at),slot=Math.max(0,Math.floor((at-routine.since)/residentLeisureInterval)),choose=<T>(values:T[])=>values.length?values[(i+slot)%values.length]:undefined;
  const result=(activity:ResidentActivity,target:{x:number;z:number},reason:string,seated=false,heading=180,inside=false)=>({activity,target,reason,seated,heading,inside});

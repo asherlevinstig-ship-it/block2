@@ -4,7 +4,7 @@ import {islandRoadKeys,pathGrid,pathTileReason,islandPathLimit} from './island-p
 import {readCombatLoot} from './combat-loot';
 import {personalIslandRegion} from './personal-island';
 type Point={x:number;z:number};
-export function roadSite(d:IslandDevelopment,id:string){const c=id.startsWith('cottage:')?islandCottageSites(d).find(c=>'cottage:'+c.id===id):undefined,p=d.projects.find(p=>p.id===id);if(c)return {signature:[c.x,c.z,c.rotation].join('/'),entrance:islandCottageDoor(c)};if(p)return {signature:[p.x,p.z,p.rotation,p.placedAt].join('/'),entrance:islandProjectEntrance(p)};}
+export function roadSite(d:IslandDevelopment,id:string){const c=id.startsWith('cottage:')?islandCottageSites(d).find(c=>'cottage:'+c.id===id):undefined,p=d.projects.find(p=>p.id===id)??d.population.housing?.homes.find(p=>p.id===id);if(c)return {signature:[c.x,c.z,c.rotation].join('/'),entrance:islandCottageDoor(c)};if(p)return {signature:[p.x,p.z,p.rotation,p.placedAt].join('/'),entrance:islandProjectEntrance(p)};}
 /** Uses the same two-metre tiles and obstacle checks as manual road placement. */
 export function constructionRoadRoute(d:IslandDevelopment,id:string){const site=roadSite(d,id);if(!site)return;const start={x:pathGrid(site.entrance.x),z:pathGrid(site.entrance.z)},key=(p:Point)=>p.x+','+p.z,roads=islandRoadKeys(d),queue=[start],prev=new Map<string,Point|null>([[key(start),null]]);let end:Point|undefined;
  const blocked=(p:Point)=>!!pathTileReason(d,p)||d.decor.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<2.6);if(blocked(start))return;

@@ -1,3 +1,4 @@
+import {validCitizenHome} from './household-citizens-model';
 /** Lifecycle time is independent of the forty-minute visual day. Family decisions handle births; mortality is not enabled. */
 export const citizenYearMs=2*24*60*60*1000;
 export const citizenLifeStages=['Infancy','Childhood','Adolescence','Young adulthood','Adulthood','Maturity','Old age'] as const;
@@ -6,7 +7,7 @@ const hash=(s:string)=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCo
 export function newAdultLife(id:string,at:number):CitizenLife{return {id,startedAt:Math.max(1,Math.floor(at)),ageAtStart:20+hash(id+':age')%26,parents:[],guardians:[],partners:[],children:[]};}
 export function readCitizenLife(raw:unknown,identity?:string):CitizenLife|undefined{const r=raw as any;if(!r||typeof r.id!=='string'||!r.id||r.id.length>160||identity&&r.id!==identity||!Number.isSafeInteger(r.startedAt)||r.startedAt<=0||typeof r.ageAtStart!=='number'||!Number.isFinite(r.ageAtStart)||r.ageAtStart<0||r.ageAtStart>120)return;
  const refs=(v:unknown,max:number)=>Array.isArray(v)?[...new Set(v.filter((id:unknown):id is string=>typeof id==='string'&&id.length>0&&id.length<=160&&id!==r.id))].slice(0,max):[];
- return {...(['willow','meadow','sunrise','brook','cedar','fern','oak','starling'].includes(r.home)?{home:r.home}:{}),...(Number.isSafeInteger(r.movedAt)&&r.movedAt>0?{movedAt:r.movedAt}:{}),id:r.id,startedAt:r.startedAt,ageAtStart:Math.floor(r.ageAtStart),parents:refs(r.parents,2),guardians:refs(r.guardians,4),partners:refs(r.partners,4),children:refs(r.children,16)};
+ return {...(validCitizenHome(r.home)&&!!r.home?{home:r.home}:{}),...(Number.isSafeInteger(r.movedAt)&&r.movedAt>0?{movedAt:r.movedAt}:{}),id:r.id,startedAt:r.startedAt,ageAtStart:Math.floor(r.ageAtStart),parents:refs(r.parents,2),guardians:refs(r.guardians,4),partners:refs(r.partners,4),children:refs(r.children,16)};
 }
 export function citizenAge(life:CitizenLife,at:number){return Math.floor(life.ageAtStart+Math.max(0,Number.isFinite(at)?at-life.startedAt:0)/citizenYearMs);}
 export function citizenLifeStage(age:number):typeof citizenLifeStages[number]{return age<4?'Infancy':age<13?'Childhood':age<18?'Adolescence':age<30?'Young adulthood':age<50?'Adulthood':age<65?'Maturity':'Old age';}

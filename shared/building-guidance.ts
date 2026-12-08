@@ -1,3 +1,4 @@
+import {citizenHomeSites} from './citizen-housing';
 import {cottageAvailableSites,islandHall,islandCottages,type IslandDevelopment} from './island-development';
 import {islandProjectBox} from './island-planning';
 import {islandHouse,islandTrees,islandStoneNodes} from './personal-island';
@@ -14,7 +15,7 @@ export function buildingAccess(d:IslandDevelopment,id:string,x:number,z:number,r
  const entrance={x:x-Math.sin(r)*(base.d/2+(cottage?1.6:1.5)),z:z+Math.cos(r)*(base.d/2+(cottage?1.6:1.5))};
  const clearance={x:entrance.x,z:entrance.z,w:rotation%2?3:3.4,d:rotation%2?3.4:3};
  if(!findRoute||![x,z,rotation].every(Number.isFinite)||!Number.isInteger(rotation)||rotation<0||rotation>3)return {entrance,clearance,route:[] as Point[]};
- const boxes=[islandHall,islandHouse,...cottageAvailableSites(d).filter(c=>'cottage:'+c.id!==id),...d.projects.filter(p=>p.id!==id).map(islandProjectBox),box];
+ const boxes=[...citizenHomeSites(d).filter(h=>h.id.startsWith('home:')&&h.id!==id),islandHall,islandHouse,...cottageAvailableSites(d).filter(c=>'cottage:'+c.id!==id),...d.projects.filter(p=>p.id!==id).map(islandProjectBox),box];
  const open=(p:Point)=>ownedLandEdge(d,p.x,p.z)<.86&&!waterContains(d.resources,p.x,p.z,.6)&&!boxes.some(b=>Math.abs(p.x-b.x)<b.w/2+.6&&Math.abs(p.z-b.z)<b.d/2+.6)&&!d.shields.pillars.some(b=>Math.hypot(p.x-b.x,p.z-b.z)<1.4)&&!islandTrees.some(b=>Math.hypot(p.x-b.x,p.z-b.z)<1)&&!islandStoneNodes.some(b=>Math.hypot(p.x-b.x,p.z-b.z)<1.5);
  const start={x:Math.round(entrance.x),z:Math.round(entrance.z)},key=(p:Point)=>p.x+','+p.z,roads=islandRoadKeys(d),queue=[start],previous=new Map<string,Point|null>([[key(start),null]]);let end:Point|undefined;
  if(!open(start))return {entrance,clearance,route:[] as Point[]};
