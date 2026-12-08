@@ -1,3 +1,4 @@
+import {renameKingdom} from '../shared/kingdom-visits';
 import {citizenWorkforceAction} from '../shared/citizen-workforce';
 import {autoPathSetting} from '../shared/construction-roads';
 import {buildingLayoutAction} from '../shared/building-layout';
@@ -255,8 +256,8 @@ class SkyreachRoom extends Room {
     this.onMessage('kingdom-list',client=>client.send('kingdom-list',[...kingdomHosts].filter(([,v])=>islandDevelopment(v.hero).visitorAccess.open&&v.room.clients.length<v.room.maxClients).map(([id,v])=>{const d=islandDevelopment(v.hero),q=kingdomQuality(d);return {id,name:d.visitorAccess.name,owner:v.hero.name,appeal:q.appeal,population:q.population,online:true};}).sort((a,b)=>b.appeal-a.appeal).slice(0,100)));
     this.onMessage('kingdom-access',async(client,payload:unknown)=>{
       const h=this.state.players.get(client.sessionId),key=this.homeKeys.get(client.sessionId);if(!h||!key||key!==this.islandOwner)return;
-      if(Math.hypot(h.x-8,h.z-704)>3.2||h.health<=0||h.rideMode!=='off')return client.send('kingdom-result',{ok:false,message:'Manage visitor access at your Town Hall.'});
-      kingdomLocks.add(key);const before=h.combatLoot;try{const r=kingdomAccessAction(h,payload);if(r.ok&&!await this.persist(client.sessionId,h)){h.combatLoot=before;client.send('kingdom-result',{ok:false,message:'Access changes could not be saved. Please retry.'});}else client.send('kingdom-result',r);}finally{kingdomLocks.delete(key);this.syncKingdomHost();}
+      if(h.health<=0||h.rideMode!=='off')return client.send('kingdom-result',{ok:false,message:'Rename your island while on foot.'});
+      kingdomLocks.add(key);const before=h.combatLoot;try{const r=typeof (payload as any)?.open==='boolean'?kingdomAccessAction(h,payload):renameKingdom(h,payload);if(r.ok&&!await this.persist(client.sessionId,h)){h.combatLoot=before;client.send('kingdom-result',{ok:false,message:'Access changes could not be saved. Please retry.'});}else client.send('kingdom-result',r);}finally{kingdomLocks.delete(key);this.syncKingdomHost();}
     });
     this.onMessage('kingdom-give',async(client,payload:unknown)=>{const h=this.state.players.get(client.sessionId),key=this.homeKeys.get(client.sessionId);if(!h||!key||key!==this.islandOwner)return;kingdomLocks.add(key);const before=h.combatLoot;try{const r=giveTravelGoods(h,payload);if(r.ok&&!await this.persist(client.sessionId,h)){h.combatLoot=before;client.send('kingdom-result',{ok:false,message:'Supplies could not be saved. Items restored.'});}else client.send('kingdom-result',r);}finally{kingdomLocks.delete(key);}});
     this.onMessage('kingdom-visit',async(client,id:unknown)=>{
@@ -592,7 +593,7 @@ class SkyreachRoom extends Room {
   }
 }
 
-const server = new Server({ transport: new WebSocketTransport(), greet: false, express:app=>{app.get('/health',(_req:unknown,res:{json(value:unknown):void})=>res.json({ok:true,service:'skyreach-server',build:process.env.SKYREACH_BUILD??'household-coordination-20261208'}));} });
+const server = new Server({ transport: new WebSocketTransport(), greet: false, express:app=>{app.get('/health',(_req:unknown,res:{json(value:unknown):void})=>res.json({ok:true,service:'skyreach-server',build:process.env.SKYREACH_BUILD??'home-start-20261208'}));} });
 server.define('kingdom-dungeon',SkyreachRoom).filterBy(['dungeonRun']);server.define(kingdomWorldRoom,SkyreachRoom);server.define('guild-hall',SkyreachRoom).filterBy(['guildId']);
 await server.listen(Number(process.env.PORT ?? 2567), process.env.HOST ?? (process.env.NODE_ENV==='production'?'0.0.0.0':'127.0.0.1'));
 

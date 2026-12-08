@@ -51,3 +51,5 @@ export function giveTravelGoods(h:{x:number;z:number;health:number;rideMode:stri
  const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);
  return {ok:true,message:islandCottages[i].resident+' received '+(tools?'travel tools · +5% work speed.':'a travel cloak · +4 happiness target.')};
 }
+
+export function renameKingdom(h:{combatLoot?:string},payload:unknown){const p=payload as {name?:unknown};if(typeof p?.name!=='string')return {ok:false,message:'Enter a name for your island.'};const name=p.name.normalize('NFKC').replace(/[^\p{L}\p{N} _’'-]/gu,'').replace(/\s+/g,' ').trim();if(!name||[...name].length>30)return {ok:false,message:'Choose an island name from 1 to 30 letters, numbers or spaces.'};const b=readCombatLoot(h.combatLoot),d=islandDevelopment(h);d.visitorAccess.name=name;d.kingdom.publicName=name;b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,renamed:true,message:'Island renamed to '+name+'.'};}
