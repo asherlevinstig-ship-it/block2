@@ -23,3 +23,7 @@ export function readCitizenWorldArrivals(raw:unknown):CitizenWorldArrival[]{
  const seen=new Set<string>();return (Array.isArray(raw)?raw.slice(0,256):[]).flatMap(r=>{if(!r||!text(r.uid,96)||seen.has(r.uid)||!text(r.source)||!home(r.home)||!time(r.startedAt)||!citizenJobs.includes(r.job)||r.job==='rest')return [];seen.add(r.uid);return [{uid:r.uid,source:r.source,home:r.home,startedAt:r.startedAt,job:r.job,...(validOfferFunding(r.funding)?{funding:validOfferFunding(r.funding)}:{})}];});
 }
 export function citizenWorldAway(c:{mobility?:CitizenWorldMobility},at:number){return c.mobility?.move?.phase==='journey'||foreignShoppingAway({travelShopping:c.mobility?.shopping},at);}
+
+/** Arrival is already saved by the completed move; returning travellers keep their older joinedAt. */
+export const citizenArrivalDuration=60000;
+export function citizenSettlingIn(c:{joinedAt:number;mobility?:CitizenWorldMobility},at:number){return c.mobility?.lastMoveAt===c.joinedAt&&at>=c.joinedAt&&at<c.joinedAt+citizenArrivalDuration;}

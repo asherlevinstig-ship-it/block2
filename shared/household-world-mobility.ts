@@ -9,7 +9,7 @@ import {homeOccupants,reservedHomeSpaces,activeHomeMove} from './citizen-residen
 import {activeChildCare,dependentChildren} from './citizen-families-model';
 import {citizenAge} from './citizen-life-model';
 import {citizenRosterLimit,type HouseholdCitizen} from './household-citizens-model';
-import {citizenWorldAway,type CitizenWorldMobility} from './citizen-world-mobility-model';
+import {citizenWorldAway,citizenSettlingIn,type CitizenWorldMobility} from './citizen-world-mobility-model';
 import {worldDayDurationMs,worldDayProgress} from './day-night';
 import {kingdomQuality,departureGrace} from './kingdom';
 import {kingdomSafety} from './kingdom-standing';
@@ -34,7 +34,7 @@ const mobility=(c:HouseholdCitizen):CitizenWorldMobility=>c.mobility??={goods:{b
 const write=(p:MigrationParty,d:IslandDevelopment)=>({...p.hero,combatLoot:JSON.stringify({...readCombatLoot(p.hero.combatLoot),island:d})});
 const adults=(d:IslandDevelopment,at:number)=>d.population.citizens?.filter(c=>!c.life||citizenAge(c.life,at)>=18)??[];
 function localCommitment(d:IslandDevelopment,c:HouseholdCitizen,at:number){return !!c.work?.task||!!activeHomeMove(d,c.id)||!!activeChildCare(d,c.id,at)||d.population.shopping.trip?.home===c.home&&at<d.population.shopping.trip.endAt;}
-function available(d:IslandDevelopment,c:HouseholdCitizen,at:number){return (!c.life||citizenAge(c.life,at)>=18)&&citizenHomeBuilt(d,c.home)&&!localCommitment(d,c,at)&&!citizenWorldAway(c,at);}
+function available(d:IslandDevelopment,c:HouseholdCitizen,at:number){return (!c.life||citizenAge(c.life,at)>=18)&&citizenHomeBuilt(d,c.home)&&!citizenSettlingIn(c,at)&&!localCommitment(d,c,at)&&!citizenWorldAway(c,at);}
 function event(d:IslandDevelopment,at:number,kind:'arrival'|'departure'|'warning',reason:string,people=0){d.population.events.push({at,kind,reason:reason.slice(0,160),people});d.population.events=d.population.events.slice(-6);}
 function recount(d:IslandDevelopment){d.population.households=new Set((d.population.citizens??[]).filter(c=>c.mobility?.move?.phase!=='journey').map(c=>c.home||'unhoused:'+c.id)).size;}
 function orderedCitizens(d:IslandDevelopment,at:number,kind:'shopping'|'move'){
