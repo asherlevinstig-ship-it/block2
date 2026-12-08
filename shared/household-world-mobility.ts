@@ -89,7 +89,7 @@ function migrationHome(d:IslandDevelopment,uid:string){
 }
 export function householdKingdomFit(source:IslandDevelopment,c:HouseholdCitizen,target:IslandDevelopment,at:number,promised?:CitizenJob){
  const p=c.personalityProfile??seededNpcPersonality(c.id),q=kingdomQuality(target,at),food=householdFoodReliability(target,at),job=householdWorkOffer(target,c,at,source===target,promised);
- return {score:(source===target?Math.min(5,citizenLivingBenefit(c)):0)+livingCostInfluence(target,at,job?2.5:0)+food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.'};
+ return {score:(source===target?Math.min(5,citizenLivingBenefit(c,source,at)):0)+livingCostInfluence(target,at,job?2.5:0)+food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.'};
 }
 export function householdMigrationReadiness(d:IslandDevelopment,c:HouseholdCitizen,at:number){
  if((c.mobility?.nextReviewAt??0)>at)return 'Reviewing the previous decision before considering another move.';

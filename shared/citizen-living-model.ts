@@ -1,3 +1,4 @@
+import {householdSharedComfort} from './household-purchase-plans';
 import type {IslandDevelopment} from './island-development';
 import type {HouseholdCitizen} from './household-citizens-model';
 import {residentFurniture,type ResidentFurnishing} from './resident-furnishing-model';
@@ -10,7 +11,7 @@ export function citizenLivingBusy(c:{living?:CitizenLiving},at:number){return !!
 export const citizenFurnitureKey=(id:string)=>'citizen:'+id;
 export function citizenFurnitureBuyer(d:IslandDevelopment,key:string){return key.startsWith('citizen:')?d.population.citizens?.find(c=>citizenFurnitureKey(c.id)===key):undefined;}
 export function personalHomeComfort(f:ResidentFurnishing|undefined){return (f?.bedAt?2:0)+(f?.lampAt?1:0)+(f?.personal?3:0);}
-export function citizenLivingBenefit(c:Pick<HouseholdCitizen,'furnishing'|'mobility'>){return Math.min(8,personalHomeComfort(c.furnishing)+Math.min(3,c.mobility?.goods.tailor??0)+(c.mobility?.goods.blacksmith?1:0));}
-export function citizenLivingComfort(d:IslandDevelopment,at:number){const citizens=(d.population.citizens??[]).filter(c=>c.home&&c.mobility?.move?.phase!=='journey');return citizens.length?Math.round(citizens.reduce((n,c)=>n+citizenLivingBenefit(c),0)/citizens.length):0;}
+export function citizenLivingBenefit(c:Pick<HouseholdCitizen,'furnishing'|'mobility'>&{id?:string},d?:IslandDevelopment,at=Date.now()){const shared=d&&c.id?householdSharedComfort(d,'citizen:'+c.id,at):0;return Math.min(8,(c.furnishing?.bedAt?2:0)+Math.max(shared,(c.furnishing?.lampAt?1:0)+(c.furnishing?.personal?3:0))+Math.min(3,c.mobility?.goods.tailor??0)+(c.mobility?.goods.blacksmith?1:0));}
+export function citizenLivingComfort(d:IslandDevelopment,at:number){const citizens=(d.population.citizens??[]).filter(c=>c.home&&c.mobility?.move?.phase!=='journey');return citizens.length?Math.round(citizens.reduce((n,c)=>n+citizenLivingBenefit(c,d,at),0)/citizens.length):0;}
 
 export function citizenLivingItemName(id:string){return residentFurniture.find(f=>f.id===id)?.name??residentProduct(id)?.name??({blacksmith:'Work tools',tailor:'Travel clothing',potions:'Medical supplies',kitchen:'Packed meal'} as Record<string,string>)[id]??id;}
