@@ -1,3 +1,4 @@
+import {citizenCareerBusy} from './citizen-career-model';
 import {noteHouseholdBudget} from './household-budget-model';
 import {livingCostInfluence} from './household-budget';
 import {shopPreference,rememberShopExperience} from './shop-loyalty-model';
@@ -36,7 +37,7 @@ const country=(p:MigrationParty,d:IslandDevelopment)=>d.visitorAccess.name==='Is
 const mobility=(c:HouseholdCitizen):CitizenWorldMobility=>c.mobility??={goods:{blacksmith:0,tailor:0,potions:0},fedUntil:0};
 const write=(p:MigrationParty,d:IslandDevelopment)=>({...p.hero,combatLoot:JSON.stringify({...readCombatLoot(p.hero.combatLoot),island:d})});
 const adults=(d:IslandDevelopment,at:number)=>d.population.citizens?.filter(c=>!c.life||citizenAge(c.life,at)>=18)??[];
-function localCommitment(d:IslandDevelopment,c:HouseholdCitizen,at:number){return !!c.work?.task||!!activeHomeMove(d,c.id)||!!activeChildCare(d,c.id,at)||d.population.shopping.trip?.home===c.home&&at<d.population.shopping.trip.endAt;}
+function localCommitment(d:IslandDevelopment,c:HouseholdCitizen,at:number){return citizenCareerBusy(c,at)||!!c.work?.task||!!activeHomeMove(d,c.id)||!!activeChildCare(d,c.id,at)||d.population.shopping.trip?.home===c.home&&at<d.population.shopping.trip.endAt;}
 function available(d:IslandDevelopment,c:HouseholdCitizen,at:number){return (!c.life||citizenAge(c.life,at)>=18)&&citizenHomeBuilt(d,c.home)&&!citizenSettlingIn(c,at)&&!localCommitment(d,c,at)&&!citizenWorldAway(c,at);}
 function event(d:IslandDevelopment,at:number,kind:'arrival'|'departure'|'warning',reason:string,people=0){d.population.events.push({at,kind,reason:reason.slice(0,160),people});d.population.events=d.population.events.slice(-6);}
 function recount(d:IslandDevelopment){d.population.households=new Set((d.population.citizens??[]).filter(c=>c.mobility?.move?.phase!=='journey').map(c=>c.home||'unhoused:'+c.id)).size;}
