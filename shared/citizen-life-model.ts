@@ -1,4 +1,4 @@
-/** Lifecycle time is independent of the forty-minute visual day. Births and mortality are not enabled. */
+/** Lifecycle time is independent of the forty-minute visual day. Family decisions handle births; mortality is not enabled. */
 export const citizenYearMs=2*24*60*60*1000;
 export const citizenLifeStages=['Infancy','Childhood','Adolescence','Young adulthood','Adulthood','Maturity','Old age'] as const;
 export type CitizenLife={home?:string;movedAt?:number;id:string;startedAt:number;ageAtStart:number;parents:string[];guardians:string[];partners:string[];children:string[]};
