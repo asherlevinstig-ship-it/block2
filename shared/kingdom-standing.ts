@@ -1,3 +1,4 @@
+import {businessProsperity} from './business-trading-model';
 /** Lightweight shared rules: no world/profile imports, usable on the chronological server clock. */
 import type {IslandDevelopment} from './island-development';
 import {siegePhase} from './kingdom-siege-model';
@@ -22,5 +23,5 @@ export const merchantStanding=(d:IslandDevelopment)=>d.kingdom.reputation>=80?{n
 const retail=[{id:'blacksmith',price:14},{id:'tailor',price:18},{id:'potions',price:12},{id:'kitchen',price:5}] as const;
 export function kingdomVisitorAppeal(d:IslandDevelopment,base:number,at=Date.now()){
  const shops=retail.filter(g=>{const t=islandBuildingTypes.find(t=>t.id===g.id)!;return d.projects.some(p=>p.id===g.id&&p.builtAt>0&&p.builtAt<=at&&p.wood>=t.wood&&p.stone>=t.stone);}),stocked=shops.filter(g=>d.visitors.shelves[g.id].stock>0&&d.visitors.shelves[g.id].stockedAt<=at).length,fair=shops.filter(g=>d.visitors.shelves[g.id].price<=g.price).length;
- return {score:clamp(base*.65+(shops.length?stocked/shops.length*20+fair/shops.length*10:0)+kingdomSafety(d,at)*.05),shops:shops.length,stocked,fair};
+ return {businessConfidence:businessProsperity(d,at).confidence,score:clamp(businessProsperity(d,at).confidence+base*.65+(shops.length?stocked/shops.length*20+fair/shops.length*10:0)+kingdomSafety(d,at)*.05),shops:shops.length,stocked,fair};
 }
