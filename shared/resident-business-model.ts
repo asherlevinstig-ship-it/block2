@@ -1,3 +1,5 @@
+import {noteRetailDemand} from './retail-stock-model';
+import {residentProduct} from './shop-products-model';
 import {readBusinessExpansion,type BusinessExpansion} from './business-expansion-model';
 import {recordSpecialitySale} from './kingdom-craft-specialities-model';
 import type {IslandDevelopment,ResidentWork} from './island-development';
@@ -16,8 +18,8 @@ export function businessOwnedSale(d:IslandDevelopment,store:BusinessStore){const
 export function businessCanSell(d:IslandDevelopment,store:BusinessStore,price:number){const b=businessOwnedSale(d,store);return !b||b.capital+price-Math.ceil(price*businessTaxPercent/100)<=businessCapitalLimit;}
 /** Called before shelf decrement. Municipal goods sell first, so existing public stock never becomes private profit. */
 export function businessSale(d:IslandDevelopment,store:BusinessStore,price:number,at:number){
- const b=businessOwnedSale(d,store);if(!b){if(price>0)recordSpecialitySale(d,store,at);return price;}
- b.ownedStock--;return businessRevenue(d,b,price,at);
+ const b=businessOwnedSale(d,store);if(!b){if(price>0){recordSpecialitySale(d,store,at);noteRetailDemand(d,store,at,'sale');}return price;}
+ b.ownedStock--;const income=businessRevenue(d,b,price,at);if(price>0)noteRetailDemand(d,store,at,'sale');return income;
 }
 export function businessRevenue(d:IslandDevelopment,b:ResidentBusiness,price:number,at:number){const tax=Math.ceil(price*businessTaxPercent/100),share=price-tax;if(b.capital+share>businessCapitalLimit)throw Error('Business account is full');
  b.capital+=share;b.sales=Math.min(1000000000,b.sales+1);b.gross=Math.min(1000000000,b.gross+price);b.tax=Math.min(1000000000,b.tax+tax);
@@ -26,4 +28,4 @@ export function businessRevenue(d:IslandDevelopment,b:ResidentBusiness,price:num
 }
 
 export function businessListingCanSell(d:IslandDevelopment,item:{business?:string},price:number){if(!item.business)return true;const b=d.businesses?.find(b=>b.owner===item.business&&b.expansion?.state==='complete');return !!b&&b.capital+price-Math.ceil(price*.2)<=businessCapitalLimit;}
-export function businessListingRevenue(d:IslandDevelopment,item:{business?:string},price:number,at:number){if(!item.business)return price;const b=d.businesses?.find(b=>b.owner===item.business&&b.expansion?.state==='complete');if(!b||!businessListingCanSell(d,item,price))throw Error('Private business account unavailable');return businessRevenue(d,b,price,at);}
+export function businessListingRevenue(d:IslandDevelopment,item:{business?:string;good?:string;price?:number},price:number,at:number){const product=residentProduct(item.good);const record=()=>{if(product&&price>0)noteRetailDemand(d,product.store,at,'sale',product.id,Math.max(1,Math.floor(price/(item.price??price))));};if(!item.business){record();return price;}const b=d.businesses?.find(b=>b.owner===item.business&&b.expansion?.state==='complete');if(!b||!businessListingCanSell(d,item,price))throw Error('Private business account unavailable');const income=businessRevenue(d,b,price,at);record();return income;}

@@ -1,3 +1,4 @@
+import {availableShelfStock} from './retail-stock-model';
 import {businessSale,businessCanSell} from './resident-business-model';
 import {recordTradeProof} from './kingdom-trade-reputation';
 import type {PublicTradeReputation} from './kingdom-trade-reputation';
@@ -29,7 +30,7 @@ export function buyKingdomGoods(buyer:{x:number;z:number;gold:number;health:numb
  const project=d.projects.find(p=>p.id===g.id&&hasIslandBuilding(d,g.id));if(!project)return fail('This shop is not complete.');
  const q=islandProjectEntrance(project);
  if(Math.hypot(buyer.x-q.x,buyer.z-q.z)>5||buyer.health<=0||buyer.rideMode!=='off'||buyer.castAt||buyer.woodcutTree)return fail('Approach the host shop on foot to buy.');
- const shelf=d.visitors.shelves[g.id];if(!shelf.stock)return fail('This shop is sold out.');if(buyer.gold<shelf.price)return fail('You need '+shelf.price+' gold.');
+ const shelf=d.visitors.shelves[g.id];if(!availableShelfStock(d,g.id,now))return fail('This shop is sold out or its remaining goods are reserved for arriving customers.');if(buyer.gold<shelf.price)return fail('You need '+shelf.price+' gold.');
  if(d.economy.treasury+shelf.price>4294967295||!businessCanSell(d,g.id,shelf.price))return fail('The host treasury is full.');
  const own=readCombatLoot(buyer.combatLoot),inventory=islandDevelopment(buyer);
  if(g.id==='potions'&&inventory.potions>=999||g.id==='blacksmith'&&inventory.travelTools>=999||g.id==='tailor'&&inventory.travelCloaks>=999)return fail('Your purchased supplies are full.');

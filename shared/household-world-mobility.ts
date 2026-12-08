@@ -1,3 +1,4 @@
+import {availableShelfStock,availableListingStock,reserveShopStock,releaseShopStock,noteRetailDemand} from './retail-stock-model';
 import {islandDevelopment,islandCottageDoor,hallBuilt,type IslandDevelopment} from './island-development';
 import type {MigrationParty} from './resident-migration';
 import {readCombatLoot} from './combat-loot';
@@ -119,10 +120,10 @@ export async function advanceHouseholdTravelShopping(parties:MigrationParty[],lo
    if(host&&locks.has(host.key))continue;locks.add(source.key);if(host)locks.add(host.key);processed++;
    try{
     const a=islandDevelopment(source.hero),c=a.population.citizens!.find(c=>c.id===old.id)!,m=mobility(c),b=host?islandDevelopment(host.hero):undefined;
-    if(selected)m.shopping=selected;
+    if(selected){if(!b||!reserveShopStock(b,{id:selected.id,source:source.id,store:selected.store,createdAt:at,expiresAt:selected.endAt,...(selected.good?{good:selected.good,listing:selected.listing}:{})}))continue;m.shopping=selected;}
     else if(m.shopping){const t=m.shopping;
      if(t.outcome==='pending'&&at>=t.buyAt){
-      const listing=t.good?b?.market.listings.find(l=>l.id===t.listing&&l.good===t.good):undefined,shelf=b?.visitors.shelves[t.store],price=t.good?listing?.price??t.priceLimit:shelf?.price??t.priceLimit,stock=t.good?!!listing&&listing.quantity>0&&listing.createdAt<=at:!!shelf&&shelf.stock>0&&shelf.stockedAt<=at,shop=b&&visitorShopPoint(b,t.store);
+      const listing=t.good?b?.market.listings.find(l=>l.id===t.listing&&l.good===t.good):undefined,shelf=b?.visitors.shelves[t.store],price=t.good?listing?.price??t.priceLimit:shelf?.price??t.priceLimit,stock=t.good?!!b&&!!listing&&availableListingStock(b,listing,at,t.id)>0:!!b&&availableShelfStock(b,t.store,at,t.id)>0,shop=b&&visitorShopPoint(b,t.store);
       let outcome:ResidentTravelShopping['outcome']='bought';
       if(!b||!host)outcome='cancelled';else if(!hasIslandBuilding(b,t.store))outcome='closed';else if(kingdomSafety(b,at)<65||!shop||Math.hypot(shop.x-t.shop.x,shop.z-t.shop.z)>2||!residentStreetReachable(b,t.hostMooring,shop)||!residentStreetReachable(b,shop,t.hostMooring))outcome='unreachable';else if(!stock)outcome='empty';else if(price>t.priceLimit||(c.work?.savings??0)-price<t.reserve)outcome='expensive';else if(b.economy.treasury+price>4294967295||(t.good?!businessListingCanSell(b,listing!,price):!businessCanSell(b,t.store,price)))outcome='full';
       if(outcome==='bought'){
@@ -130,7 +131,7 @@ export async function advanceHouseholdTravelShopping(parties:MigrationParty[],lo
        if(t.good){listing!.quantity--;b!.market.listings=b!.market.listings.filter(l=>l.quantity>0);if(listing!.maker)t.maker=listing!.maker;b!.market.receipts=[...b!.market.receipts,{at,side:'sale' as const,good:t.good,quantity:1,gold:price,partner:c.name,kingdom:country(source,a),source:'npc' as const,...(t.maker?{maker:t.maker}:{})}].slice(-16);}else shelf!.stock--;
        b!.economy.ledger=[...b!.economy.ledger,{at,kind:'foreign-resident-sale' as const,payer:c.name+' from '+country(source,a),amount:income,store:t.store}].slice(-96);
       }
-      t.outcome=outcome;if(b&&outcome!=='cancelled')b.visitors.receipts=[...b.visitors.receipts,{at,name:c.name,store:t.store,outcome,gold:t.paid,source:'resident' as const,trip:t.id,note:t.reason,...(t.good?{good:t.good}:{})}].slice(-12);
+      t.outcome=outcome;if(b){releaseShopStock(b,t.id);if(outcome==='empty')noteRetailDemand(b,t.store,at,'missed',t.good);}if(b&&outcome!=='cancelled')b.visitors.receipts=[...b.visitors.receipts,{at,name:c.name,store:t.store,outcome,gold:t.paid,source:'resident' as const,trip:t.id,note:t.reason,...(t.good?{good:t.good}:{})}].slice(-12);
      }
      if(at>=t.endAt&&t.outcome!=='pending'){
       if(t.outcome==='bought'){if(t.store==='kitchen'){m.fedUntil=at+300000;a.population.shopping.packedMeals++;}else m.goods[t.store]=Math.max(m.goods[t.store],t.good?kitQuality(t.good):1);}

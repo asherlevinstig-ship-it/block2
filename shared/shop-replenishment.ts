@@ -1,0 +1,17 @@
+import type {IslandDevelopment} from './island-development';
+import type {VisitorStore} from './capital-visitors';
+import {retailDemandTarget,activeShopHolds,retailAutomatic} from './retail-stock-model';
+import {kingdomPopulation} from './kingdom-population';
+import {hasIslandBuilding} from './island-planning';
+import {mealCapacity} from './island-food';
+
+export function shopReplenishment(d:IslandDevelopment,store:VisitorStore,at:number){
+ const shelf=d.visitors.shelves[store],target=retailDemandTarget(d,store,at),missing=Math.max(0,target-shelf.stock),reserved=activeShopHolds(d,at).filter(h=>h.store===store&&!h.good).length;
+ const threshold=Math.min(target,Math.max(1,Math.ceil(target*.6))),priority=missing?Math.min(99,70+Math.min(20,missing*3)+(shelf.stock<=reserved?9:0)):0;
+ return {store,target,missing,reserved,available:Math.max(0,shelf.stock-reserved),reorder:!!target&&shelf.stock<target&&(shelf.stock<=threshold||reserved>0),priority,automatic:retailAutomatic(shelf)};
+}
+/** Paid recipes still consume physical inputs; these are only bounded planning targets. */
+export function retailProductionTargets(d:IslandDevelopment,at:number){
+ const potion=hasIslandBuilding(d,'potions')?shopReplenishment(d,'potions',at):undefined,kitchen=hasIslandBuilding(d,'kitchen')?shopReplenishment(d,'kitchen',at):undefined;
+ return {potions:Math.min(999,d.potionTarget+(potion?.missing??0)),herbs:Math.min(30,Math.max(d.trade.reserves.herbs,(potion?.missing??0)*2)),meals:Math.min(mealCapacity(d),kingdomPopulation(d).foodPerBreak*2+(kitchen?.missing??0))};
+}

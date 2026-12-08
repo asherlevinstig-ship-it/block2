@@ -1,3 +1,5 @@
+import {retailProductionTargets} from './shop-replenishment';
+import {availableListingStock} from './retail-stock-model';
 import {workshopSupplyNeeds} from './workshop-supplies';
 import type {SupplyWorkshop} from './kingdom-contracts-model';
 import {squareBenchNeeded} from './resident-square';
@@ -29,9 +31,10 @@ export function contractNeeds(h:{wood:number},d:IslandDevelopment,at=Date.now())
  if(forgeUpgradeNeed(d,'ironOre')>0&&!localSpecialistJob(d.resources,'ironOre'))add('ironOre',forgeUpgradeNeed(d,'ironOre'),'Upgrade the Master Forge');
  if(squareBenchNeeded(d))for(const [good,target]of [['heartwood',4],['ironOre',2]] as const)if(!localSpecialistJob(d.resources,good))add(good,target,'Furnish the residents square');
  const r=enterpriseRecipe(d);
- if(enterpriseActive(d)&&r&&d.hall.tier>=2&&hasIslandBuilding(d,r.building)&&marketStock(h,d,r.id)<enterpriseStockTarget(d))for(const g of Object.keys(r.cost) as ContractGood[])if(!localSpecialistJob(d.resources,g))add(g,enterpriseReserve(d,g),'Craft '+r.name);
+ if(enterpriseActive(d)&&r&&d.hall.tier>=2&&hasIslandBuilding(d,r.building)&&marketStock(h,d,r.id)+d.market.listings.filter(l=>l.good===r.id&&!l.business).reduce((n,l)=>n+l.quantity,0)<enterpriseStockTarget(d,at))for(const g of Object.keys(r.cost) as ContractGood[])if(!localSpecialistJob(d.resources,g))add(g,enterpriseReserve(d,g),'Craft '+r.name);
  const sites=builderSites(d);
  for(const [good,field,limit]of [['wood','needWood',60],['stone','needStone',30]] as const){const stockField=good==='wood'?'wood':'stone',needed=sites.filter(s=>s[field]>s[stockField]);add(good,Math.min(limit,needed.reduce((n,s)=>n+s[field]-s[stockField],0)),needed.length?'Build '+needed.slice(0,2).map(s=>s.name).join(' / '):'No unfinished blueprint');}
+ const retail=retailProductionTargets(d,at);if(hasIslandBuilding(d,'potions')&&d.potions<retail.potions&&retail.herbs>d.herbs&&!localSpecialistJob(d.resources,'medicinal'))add('herbs',retail.herbs,'Replenish Potion Shop ingredients','potions');
  for(const need of workshopSupplyNeeds(d,at))add(need.good,need.target,need.reason,need.workshop);
  if(d.alliances.supplies?.enabled)for(const g of alliedSupplyGoods){const t=d.alliances.supplies.goods[g.id];if(t.buy)add(g.id,Math.min(t.target,capacity(d,g.id)),'Maintain agreed allied supplies');}
  return (d.steward.contracts?.source==='allies'?result.filter(v=>alliedSupplyGoods.some(g=>g.id===v.good)&&d.alliances.supplies?.goods[v.good as AlliedSupplyGood].buy):result).filter(v=>v.missing>0);
@@ -54,7 +57,7 @@ export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],no
    const offers=suppliers.filter(p=>p.id!==buyer.id&&p.key!==buyer.key).flatMap(p=>{
     const book=islandDevelopment(p.hero),from=dock(book,p.slot);if(!from||book.economy.treasury>=4294967295)return [];
     const offers:{party:ContractParty;book:IslandDevelopment;source:{x:number;z:number};allied:boolean;direct?:boolean;listing:{maker?:MakerMark;id:number;good:ContractGood;quantity:number;price:number;createdAt:number}}[]=[];
-    if(source!=='allies')for(const l of book.market.listings)if(!l.business&&l.good===need.good&&l.createdAt<=now&&l.quantity>0&&l.price<=need.maxPrice)offers.push({party:p,book,source:from,allied:false,listing:{...l,good:need.good}});
+    if(source!=='allies')for(const l of book.market.listings)if(!l.business&&l.good===need.good&&availableListingStock(book,l,now)>0&&l.price<=need.maxPrice)offers.push({party:p,book,source:from,allied:false,listing:{...l,quantity:availableListingStock(book,l,now),good:need.good}});
     if(source!=='allies'&&enterpriseActive(book)&&now>=(book.steward.enterprise?.startedAt??Infinity)&&!book.market.listings.some(l=>!l.business&&l.good===need.good)){
      const spare=Math.max(0,marketStock(p.hero,book,need.good)-marketReserve(book,need.good)),price=marketGoods.find(g=>g.id===need.good)!.npcBudget;
      if(spare>0&&price<=need.maxPrice)offers.push({party:p,book,source:from,allied:false,direct:true,listing:{id:0,good:need.good,quantity:spare,price,createdAt:now}});

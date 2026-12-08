@@ -26,7 +26,7 @@ export function islandShopAction(h:IslandCustomer,payload:unknown,now=Date.now()
  if(p.shop==='resident-schedule')return residentScheduleAction(h,payload);
  if(p.shop==='public-decor')return publicDecorAction(h,payload,now);
  if(p.shop==='treasury')return treasuryAction(h,payload,now);
- if(p.shop==='visitor-commerce'&&['shopkeeper-target','shopkeeper-assign'].includes(String(p.action)))return shopkeeperAction(h,payload,now);
+ if(p.shop==='visitor-commerce'&&['shopkeeper-target','shopkeeper-assign','shopkeeper-auto'].includes(String(p.action)))return shopkeeperAction(h,payload,now);
  if(p.shop==='visitor-commerce')return visitorCommerceAction(h,payload,now);
  if(p.shop==='merchant')return islandTradeAction(h,payload,now);
  if(p.shop==='potions'&&['assign-gardener','assign-alchemist','assign-farmer','assign-cook','set-potion-target'].includes(String(p.action)))return islandProductionAction(h,payload,now);
