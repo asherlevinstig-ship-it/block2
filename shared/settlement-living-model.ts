@@ -1,0 +1,6 @@
+import type {IslandDevelopment} from './island-development';
+export type SettlementLivingSample={at:number;food:number;happiness:number};
+export const settlementLivingWindow=1200000;
+export function readSettlementLiving(raw:unknown):SettlementLivingSample[]{let previous=0;return (Array.isArray(raw)?raw.slice(-8):[]).flatMap(r=>{if(!r||!Number.isSafeInteger(r.at)||r.at<=previous||!Number.isFinite(r.food)||!Number.isFinite(r.happiness))return [];previous=r.at;return [{at:r.at,food:Math.max(0,Math.min(100,Math.round(r.food))),happiness:Math.max(0,Math.min(100,Math.round(r.happiness)))}];});}
+export function observeSettlementLiving(d:IslandDevelopment,at:number,food:number){const samples=d.population.living??=[];if(samples.some(s=>s.at>=at))return false;samples.push({at,food:Math.max(0,Math.min(100,Math.round(food))),happiness:d.population.happiness});d.population.living=samples.filter(s=>s.at>at-settlementLivingWindow).slice(-8);return true;}
+export function settlementLivingView(d:IslandDevelopment,at:number,fallbackFood:number){const samples=(d.population.living??[]).filter(s=>s.at<=at&&s.at>at-settlementLivingWindow).slice(-4);return {food:samples.length?samples.reduce((n,s)=>n+s.food,0)/samples.length:fallbackFood,happiness:samples.length?samples.reduce((n,s)=>n+s.happiness,0)/samples.length:d.population.happiness,samples:samples.length};}

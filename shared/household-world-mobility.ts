@@ -1,3 +1,5 @@
+import {householdOfferWages,settlementEmploymentDuration,refundOfferFunding} from './settlement-offer-model';
+import {settlementLivingView} from './settlement-living-model';
 import {availableShelfStock,availableListingStock,reserveShopStock,releaseShopStock,noteRetailDemand} from './retail-stock-model';
 import {islandDevelopment,islandCottageDoor,hallBuilt,type IslandDevelopment} from './island-development';
 import type {MigrationParty} from './resident-migration';
@@ -40,7 +42,7 @@ function orderedCitizens(d:IslandDevelopment,at:number,kind:'shopping'|'move'){
  // Finish paid trips and already reserved moves before considering new candidates.
  return rotated.sort((a,b)=>Number(!!b.mobility?.[kind])-Number(!!a.mobility?.[kind]));
 }
-export function householdFoodReliability(d:IslandDevelopment,at:number){const stocked=Math.min(100,d.meals/Math.max(1,kingdomPopulation(d).foodPerBreak)*100),recent=d.population.lastFedAt&&d.population.lastFedAt<=at&&at-d.population.lastFedAt<=330000?70:0;return hasIslandBuilding(d,'kitchen')?Math.max(stocked,recent):0;}
+export function householdFoodReliability(d:IslandDevelopment,at:number){const stocked=Math.min(100,d.meals/Math.max(1,kingdomPopulation(d).foodPerBreak)*100),recent=d.population.lastFedAt&&d.population.lastFedAt<=at&&at-d.population.lastFedAt<=330000?70:0;return hasIslandBuilding(d,'kitchen')?settlementLivingView(d,at,Math.max(stocked,recent)).food:0;}
 function enoughFood(d:IslandDevelopment){return d.meals>=Math.max(1,kingdomPopulation(d).foodPerBreak);}
 
 /** A reset source must not leave another kingdom's cottage reserved forever.
@@ -56,7 +58,7 @@ export async function reconcileCitizenReservations(parties:MigrationParty[],lock
    if(move&&move.destination===target.id&&move.targetHome===entry.home&&(move.phase==='notice'||move.phase==='journey')&&!move.returning)continue;
    locks.add(source.key);locks.add(target.key);processed++;
    try{
-    const b=islandDevelopment(target.hero);if(entry.index>=0)delete b.residents[entry.index].incoming;else b.population.worldArrivals=b.population.worldArrivals?.filter(r=>r.uid!==entry.uid||r.source!==entry.source);
+    const b=islandDevelopment(target.hero);if(entry.index>=0){const incoming=b.residents[entry.index].incoming;if(incoming&&!refundOfferFunding(b,incoming))continue;delete b.residents[entry.index].incoming;}else{const incoming=b.population.worldArrivals?.find(r=>r.uid===entry.uid&&r.source===entry.source);if(incoming&&!refundOfferFunding(b,incoming))continue;b.population.worldArrivals=b.population.worldArrivals?.filter(r=>r.uid!==entry.uid||r.source!==entry.source);}
     const next=write(target,b);await save([[target.key,next]]);target.hero.combatLoot=next.combatLoot;
    }catch{failed++;}finally{locks.delete(source.key);locks.delete(target.key);}
   }
@@ -64,13 +66,14 @@ export async function reconcileCitizenReservations(parties:MigrationParty[],lock
 }
 
 /** Common eligibility diagnostics for household workers: real work, wages and a physical address. */
+export function householdWorkplace(d:IslandDevelopment,job:CitizenJob){return job==='cook'?hasIslandBuilding(d,'kitchen'):job==='farmer'?hasIslandBuilding(d,'vegetable-patch'):job==='wood'?hasIslandBuilding(d,'lumberyard')&&islandTrees.length>0:job==='stone'?hasIslandBuilding(d,'stoneworks'):job==='build'?!!d.population.housing?.homes.some(h=>!citizenHomeBuilt(d,h.id)):false;}
 export function householdWorkOffer(d:IslandDevelopment,c:HouseholdCitizen,at:number,own=false,promised?:CitizenJob):CitizenJob|undefined{
- if(!d.population.workforce?.enabled||!d.steward.enabled||!d.economy.startedAt)return;
+ if(!d.population.workforce?.enabled||!d.steward.enabled||!d.economy.startedAt)return;const reservedOffer=d.population.worldArrivals?.find(r=>r.uid===c.id&&(r.funding??0)>=householdOfferWages&&(!promised||r.job===promised));if(reservedOffer&&householdWorkplace(d,reservedOffer.job))return reservedOffer.job;if(own){const job=c.work?.settlement&&at<c.work.settlement.until?c.work.settlement.job:c.work?.job;if(job&&job!=='rest'&&householdWorkplace(d,job as CitizenJob)&&((c.work?.settlement?.credit??0)>0||d.economy.treasury>d.steward.reserve+4))return job as CitizenJob;}
  const payroll=d.residents.reduce((n,w)=>n+w.arrears+Math.ceil(w.wageAccrued),0),active=adults(d,at).filter(c=>c.work?.task).length,reserved=d.population.worldArrivals?.length??0;
  if(d.economy.treasury-d.steward.reserve-payroll<(active+reserved+2)*2)return;
  const preferred=promised??c.work?.manual??(c.work?.job!=='rest'?c.work?.job:undefined),choices:CitizenJob[]=promised?[promised]:[...(preferred?[preferred]:[]),'cook','farmer','wood','stone','build'];
  for(const job of [...new Set(choices)]){
-  const taken=adults(d,at).filter(v=>(!own||v.id!==c.id)&&v.work?.job===job&&!citizenWorldAway(v,at)).length+(d.population.worldArrivals??[]).filter(r=>r.uid!==c.id&&r.job===job).length;
+  const taken=adults(d,at).filter(v=>(!own||v.id!==c.id)&&(v.work?.job===job||v.work?.settlement?.job===job&&at<v.work.settlement.until)&&!citizenWorldAway(v,at)).length+(d.population.worldArrivals??[]).filter(r=>r.uid!==c.id&&r.job===job).length;
   if(taken>=(job==='cook'?2+(d.hall.tier>=3?2:0)+(hasIslandBuilding(d,'granary')?2:0):4))continue;
   if(job==='cook'&&hasIslandBuilding(d,'kitchen')&&d.vegetables>=2||job==='farmer'&&hasIslandBuilding(d,'vegetable-patch')||job==='wood'&&hasIslandBuilding(d,'lumberyard')&&islandTrees.length||job==='stone'&&hasIslandBuilding(d,'stoneworks')||job==='build'&&d.population.housing?.homes.some(h=>!citizenHomeBuilt(d,h.id)))return job;
  }
@@ -79,8 +82,8 @@ function migrationHome(d:IslandDevelopment,uid:string){
  if((d.population.citizens?.length??0)>=citizenRosterLimit)return;
  return citizenHomeSites(d).find(h=>citizenHomeBuilt(d,h.id)&&homeOccupants(d,h.id)+reservedHomeSpaces(d,h.id,uid)<3&&residentStreetReachable(d,mooring,islandCottageDoor(h)));
 }
-export function householdKingdomFit(source:IslandDevelopment,c:HouseholdCitizen,target:IslandDevelopment,at:number){
- const p=c.personalityProfile??seededNpcPersonality(c.id),q=kingdomQuality(target,at),food=householdFoodReliability(target,at),job=householdWorkOffer(target,c,at,source===target);
+export function householdKingdomFit(source:IslandDevelopment,c:HouseholdCitizen,target:IslandDevelopment,at:number,promised?:CitizenJob){
+ const p=c.personalityProfile??seededNpcPersonality(c.id),q=kingdomQuality(target,at),food=householdFoodReliability(target,at),job=householdWorkOffer(target,c,at,source===target,promised);
  return {score:food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.'};
 }
 export function householdMigrationReadiness(d:IslandDevelopment,c:HouseholdCitizen,at:number){
@@ -162,25 +165,29 @@ export async function advanceHouseholdMigration(parties:MigrationParty[],locks:S
    if(!destination||locks.has(destination.key))continue;locks.add(source.key);locks.add(destination.key);processed++;
    try{
     const a=islandDevelopment(source.hero),b=islandDevelopment(destination.hero),c=a.population.citizens!.find(c=>c.id===old.id)!,m=mobility(c);let changed=false;
-    const clearReservation=()=>{b.population.worldArrivals=(b.population.worldArrivals??[]).filter(r=>r.uid!==c.id||r.source!==source.id);};
+    const clearReservation=(refund=true)=>{const offer=b.population.worldArrivals?.find(r=>r.uid===c.id&&r.source===source.id);if(refund&&offer&&!refundOfferFunding(b,offer))return false;b.population.worldArrivals=(b.population.worldArrivals??[]).filter(r=>r.uid!==c.id||r.source!==source.id);return true;};const decision=(text:string)=>{m.decision={at,text:text.slice(0,240)};};
     if(selected){
+     if(b.economy.treasury-b.steward.reserve<householdOfferWages)continue;b.economy.treasury-=householdOfferWages;
      m.move={phase:'notice',destination:destination.id,destinationName:country(destination,b),targetHome:selected.home,startedAt:at,leavesAt:at+departureGrace,arrivesAt:at+departureGrace,reason:selected.reason,job:selected.job};
-     b.population.worldArrivals=[...(b.population.worldArrivals??[]),{uid:c.id,source:source.id,home:selected.home,startedAt:at,job:selected.job}];event(a,at,'warning',c.name+' is considering '+country(destination,b)+': '+selected.reason);changed=true;
+     b.population.worldArrivals=[...(b.population.worldArrivals??[]),{uid:c.id,source:source.id,home:selected.home,startedAt:at,job:selected.job,funding:householdOfferWages}];decision('Considering '+country(destination,b)+' for '+selected.job+' work; a home and the first '+householdOfferWages+' productive wages are reserved.');event(a,at,'warning',c.name+' is considering '+country(destination,b)+': '+selected.reason);changed=true;
     }else if(m.move){const move=m.move,reservation=b.population.worldArrivals?.find(r=>r.uid===c.id&&r.source===source.id&&r.home===move.targetHome),room=!!reservation&&citizenHomeBuilt(b,move.targetHome)&&homeOccupants(b,move.targetHome)+reservedHomeSpaces(b,move.targetHome,c.id)<3&&(b.population.citizens?.length??0)<citizenRosterLimit;
      if(move.phase==='notice'){
-      const own=householdKingdomFit(a,c,a,at),fit=householdKingdomFit(a,c,b,at),attachment=8+Math.min(8,(at-c.joinedAt)/worldDayDurationMs);
-      if(!room||householdWorkOffer(b,c,at,false,move.job)!==move.job||fit.food<70||fit.score<own.score+attachment+8||dependentChildren(a,c.id,at).length){clearReservation();delete m.move;m.nextReviewAt=at+600000;event(a,at,'warning',c.name+' decided to stay: housing, meals or funded work changed.');changed=true;}
-      else if(at>=move.leavesAt&&!localCommitment(a,c,at)){
+      const own=householdKingdomFit(a,c,a,at),fit=householdKingdomFit(a,c,b,at,move.job),attachment=8+Math.min(8,(at-c.joinedAt)/worldDayDurationMs);
+      const structural=!room?'The reserved home is no longer available.':!householdWorkOffer(b,c,at,false,move.job)?'The promised workplace closed or employment was paused.':dependentChildren(a,c.id,at).length?'My dependent children need me at home.':'';
+      const reconsider=fit.food<40?'The destination has had unreliable meal service.':fit.score<own.score+attachment+8?'Food, work or connections at home now make staying a better choice.':'';
+      if(!structural&&reconsider){if(!move.reconsiderAt){move.reconsiderAt=at;move.reconsiderReason=reconsider;decision('Reviewing my move: '+reconsider);changed=true;}}else if(!reconsider&&move.reconsiderAt){delete move.reconsiderAt;delete move.reconsiderReason;changed=true;}
+      if(structural||reconsider&&move.reconsiderAt&&at-move.reconsiderAt>=180000){if(!clearReservation())continue;delete m.move;m.nextReviewAt=at+600000;const reason=structural||reconsider;decision('Decided to stay. '+reason);event(a,at,'warning',c.name+' decided to stay: '+reason);changed=true;}
+      else if(!reconsider&&at>=move.leavesAt&&!localCommitment(a,c,at)){
        const home=citizenHomeSites(a).find(h=>h.id===c.home),legs=planCitizenFerryJourney(routes,source.id,destination.id,at+60000);
-       if(home&&residentStreetReachable(a,islandCottageDoor(home),mooring)&&legs){move.phase='journey';move.leavesAt=at;move.legs=legs;move.arrivesAt=legs.at(-1)!.arrivalAt;if(c.work){delete c.work.task;c.work.job='rest';c.work.lastAt=at;c.work.status='Moving to '+move.destinationName;}event(a,at,'departure',c.name+' is travelling to '+move.destinationName+'.',1);recount(a);changed=true;}
+       if(home&&residentStreetReachable(a,islandCottageDoor(home),mooring)&&legs){move.phase='journey';move.leavesAt=at;move.legs=legs;move.arrivesAt=legs.at(-1)!.arrivalAt;if(c.work){delete c.work.task;c.work.job='rest';c.work.lastAt=at;c.work.status='Moving to '+move.destinationName;}decision('Moving to '+move.destinationName+' for reserved '+move.job+' work. '+move.reason);event(a,at,'departure',c.name+' is travelling to '+move.destinationName+'.',1);recount(a);changed=true;}
       }
      }else if(at>=move.arrivesAt){
-      if(move.returning){clearReservation();delete m.move;m.lastMoveAt=at;if(c.work)c.work.lastAt=at;event(a,at,'arrival',c.name+' returned home: the destination could no longer honour the move.',1);recount(a);changed=true;}
-      else if(room&&householdWorkOffer(b,c,at,false,move.job)===move.job&&householdFoodReliability(b,at)>=70&&b.meals>0&&!b.population.citizens?.some(v=>v.id===c.id)&&!b.residents.some(w=>w.present&&w.citizen?.uid===c.id)){
-       clearReservation();const incoming=structuredClone(c);incoming.home=move.targetHome;incoming.joinedAt=at;if(incoming.life){incoming.life.home=incoming.home;incoming.life.movedAt=at;}incoming.mobility!.lastMoveAt=at;delete incoming.mobility!.move;delete incoming.mobility!.shopping;if(incoming.work){delete incoming.work.manual;delete incoming.work.task;incoming.work.job=move.job;incoming.work.lastAt=at;incoming.work.status='Settling in; funded '+move.job+' work.';}
-       b.population.citizens=[...(b.population.citizens??[]),incoming];a.population.citizens=a.population.citizens!.filter(v=>v.id!==c.id);event(b,at,'arrival',c.name+' moved from '+country(source,a)+'.',1);recount(a);recount(b);changed=true;
+      if(move.returning){if(!clearReservation())continue;delete m.move;m.lastMoveAt=at;if(c.work)c.work.lastAt=at;event(a,at,'arrival',c.name+' returned home: the destination could no longer honour the move.',1);recount(a);changed=true;}
+      else if(room&&householdWorkOffer(b,c,at,false,move.job)===move.job&&householdFoodReliability(b,at)>=40&&!b.population.citizens?.some(v=>v.id===c.id)&&!b.residents.some(w=>w.present&&w.citizen?.uid===c.id)){
+       const funding=reservation?.funding??0;if(!clearReservation(false))continue;const incoming=structuredClone(c);incoming.home=move.targetHome;incoming.joinedAt=at;if(incoming.life){incoming.life.home=incoming.home;incoming.life.movedAt=at;}incoming.mobility!.lastMoveAt=at;delete incoming.mobility!.move;delete incoming.mobility!.shopping;incoming.work??={job:'rest',lastAt:at,savings:0,xp:0,completed:0,status:'Arriving'};if(incoming.work){delete incoming.work.manual;delete incoming.work.task;incoming.work.job=move.job;incoming.work.lastAt=at;incoming.work.status='Settling in; funded '+move.job+' work.';incoming.work.settlement={job:move.job,until:at+settlementEmploymentDuration,credit:funding};}
+       incoming.mobility!.decision={at,text:'Moved to '+move.destinationName+' for '+move.job+' work. Starting wages were reserved by this kingdom.'};b.population.citizens=[...(b.population.citizens??[]),incoming];a.population.citizens=a.population.citizens!.filter(v=>v.id!==c.id);event(b,at,'arrival',c.name+' moved from '+country(source,a)+'.',1);recount(a);recount(b);changed=true;
       }else{
-       const legs=planCitizenFerryJourney(routes,destination.id,source.id,at+60000);if(legs){clearReservation();move.returning=true;move.legs=legs;move.arrivesAt=legs.at(-1)!.arrivalAt;event(a,at,'warning',c.name+' is returning: the reserved home or funded work is unavailable.');changed=true;}
+       const legs=planCitizenFerryJourney(routes,destination.id,source.id,at+60000);if(legs){if(!clearReservation())continue;move.returning=true;decision('Returning home: the promised home or workplace became unavailable.');move.legs=legs;move.arrivesAt=legs.at(-1)!.arrivalAt;event(a,at,'warning',c.name+' is returning: the reserved home or funded work is unavailable.');changed=true;}
       }
      }
     }
