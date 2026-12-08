@@ -1,3 +1,4 @@
+import {travelShoppingStatus} from './resident-travel-shopping-view';
 import {citizenHomeSites,citizenHomeBuilt} from './citizen-housing';
 import {islandCottages,islandCottageSites,cottageBuilt,type IslandDevelopment,type ResidentJob} from './island-development';
 import {residentHomeId} from './citizen-residence';
@@ -11,7 +12,7 @@ export type RegisteredCitizen={id:string;name:string;home:string;address:string;
 export function kingdomCitizenRegister(d:IslandDevelopment,at:number):RegisteredCitizen[]{const homes=new Map<string,string>(citizenHomeSites(d).filter(h=>citizenHomeBuilt(d,h.id)).map(h=>[h.id,h.name])),seen=new Set<string>(),out:RegisteredCitizen[]=[];
  const add=(c:Omit<RegisteredCitizen,'address'|'housed'|'age'>)=>{if(seen.has(c.id))return;seen.add(c.id);const address=homes.get(c.home),housed=!!address;out.push({...c,address:address??'Needs housing',housed,...(c.life?{age:citizenAge(c.life,at)}:{}),status:housed?c.status:'Needs housing'});};
  for(const [i,w]of d.residents.entries())if(w.present&&(cottageBuilt(d.cottages[i])||w.citizen)){const life=w.citizen?.life;add({id:w.citizen?.uid??'pending:'+w.id,name:w.citizen?.name??islandCottages[i].resident,home:residentHomeId(d,i),life,traits:residentPersonality(d,i),role:'worker',job:w.job,workSlot:w.id,status:w.migration==='arriving'?'Arriving':w.job==='rest'?'Available for work':w.job});}
- for(const c of d.population.citizens??[])add({id:c.id,name:c.name,home:c.home,life:c.life,traits:c.personalityProfile??seededNpcPersonality(c.id),role:'citizen',...(c.work?{job:c.work.job}:{}),status:c.work?.status??'Household citizen'});
+ for(const c of d.population.citizens??[])add({id:c.id,name:c.name,home:c.home,life:c.life,traits:c.personalityProfile??seededNpcPersonality(c.id),role:'citizen',...(c.work?{job:c.work.job}:{}),status:c.mobility?.move?(c.mobility.move.returning?'Returning home':c.mobility.move.phase==='notice'?'Considering a move to ':'Moving to ')+c.mobility.move.destinationName:c.mobility?.shopping&&!c.mobility.shopping.returnedAt?travelShoppingStatus(c.mobility.shopping,at):c.work?.status??'Household citizen'});
  for(const c of activeFamilyChildren(d))add({id:c.id,name:c.name,home:c.home,life:c.life,traits:c.personality,role:'child',status:'Dependent child'});
  return out;
 }

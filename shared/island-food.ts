@@ -1,3 +1,4 @@
+import {foodStorageCapacity} from './food-storage-model';
 import {citizenHouseComplete} from './citizen-housing-model';
 import {specialistHarvestWanted} from './kingdom-enterprise-model';
 import {residentTavernSeat} from './island-social';
@@ -40,5 +41,5 @@ export function foodWorkStatus(d:IslandDevelopment,job:'farmer'|'cook',at=Date.n
 
 export function nearFoodWork(h:{x:number;z:number;combatLoot?:string}){if(!personalIslandRegion(h.x,h.z))return false;const d=islandDevelopment(h);return d.projects.some(p=>['vegetable-patch','kitchen'].includes(p.id)&&projectComplete(p)&&Math.hypot(h.x-islandProjectEntrance(p).x,h.z-islandProjectEntrance(p).z)<=4);}
 
-export const vegetableCapacity=(d:IslandDevelopment)=>(hasIslandBuilding(d,'granary')?60:30)+(d.population.housing?.homes.filter(citizenHouseComplete).length??0)*6;
-export const mealCapacity=(d:IslandDevelopment)=>(hasIslandBuilding(d,'granary')?24:12)+(d.population.housing?.homes.filter(citizenHouseComplete).length??0)*3;
+export const vegetableCapacity=(d:IslandDevelopment)=>foodStorageCapacity(d.cottages.filter(cottageBuilt).length,d.population.housing?.homes.filter(citizenHouseComplete).length??0,hasIslandBuilding(d,'granary')).vegetables;
+export const mealCapacity=(d:IslandDevelopment)=>foodStorageCapacity(d.cottages.filter(cottageBuilt).length,d.population.housing?.homes.filter(citizenHouseComplete).length??0,hasIslandBuilding(d,'granary')).meals;
