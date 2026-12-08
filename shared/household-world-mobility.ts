@@ -1,3 +1,5 @@
+import {noteHouseholdBudget} from './household-budget-model';
+import {livingCostInfluence} from './household-budget';
 import {shopPreference,rememberShopExperience} from './shop-loyalty-model';
 import {householdOfferWages,settlementEmploymentDuration,refundOfferFunding} from './settlement-offer-model';
 import {settlementLivingView} from './settlement-living-model';
@@ -85,7 +87,7 @@ function migrationHome(d:IslandDevelopment,uid:string){
 }
 export function householdKingdomFit(source:IslandDevelopment,c:HouseholdCitizen,target:IslandDevelopment,at:number,promised?:CitizenJob){
  const p=c.personalityProfile??seededNpcPersonality(c.id),q=kingdomQuality(target,at),food=householdFoodReliability(target,at),job=householdWorkOffer(target,c,at,source===target,promised);
- return {score:food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.'};
+ return {score:livingCostInfluence(target,at,job?2.5:0)+food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.'};
 }
 export function householdMigrationReadiness(d:IslandDevelopment,c:HouseholdCitizen,at:number){
  if((c.mobility?.nextReviewAt??0)>at)return 'Reviewing the previous decision before considering another move.';
@@ -133,7 +135,7 @@ export async function advanceHouseholdTravelShopping(parties:MigrationParty[],lo
       let outcome:ResidentTravelShopping['outcome']='bought';
       if(!b||!host)outcome='cancelled';else if(!hasIslandBuilding(b,t.store))outcome='closed';else if(kingdomSafety(b,at)<65||!shop||Math.hypot(shop.x-t.shop.x,shop.z-t.shop.z)>2||!residentStreetReachable(b,t.hostMooring,shop)||!residentStreetReachable(b,shop,t.hostMooring))outcome='unreachable';else if(!stock)outcome='empty';else if(price>t.priceLimit||(c.work?.savings??0)-price<t.reserve)outcome='expensive';else if(b.economy.treasury+price>4294967295||(t.good?!businessListingCanSell(b,listing!,price):!businessCanSell(b,t.store,price)))outcome='full';
       if(outcome==='bought'){
-       c.work!.savings-=price;t.paid=price;const income=t.good?businessListingRevenue(b!,listing!,price,at):businessSale(b!,t.store,price,at);b!.economy.treasury+=income;b!.economy.localSales++;recordTradeProof(b!,t.good??t.store,1,at);
+       c.work!.savings-=price;noteHouseholdBudget(a,at,t.store==='kitchen'||t.store==='potions'?'essentials':t.store==='blacksmith'?'investment':'comforts',price);t.paid=price;const income=t.good?businessListingRevenue(b!,listing!,price,at):businessSale(b!,t.store,price,at);b!.economy.treasury+=income;b!.economy.localSales++;recordTradeProof(b!,t.good??t.store,1,at);
        if(t.good){listing!.quantity--;b!.market.listings=b!.market.listings.filter(l=>l.quantity>0);if(listing!.maker)t.maker=listing!.maker;b!.market.receipts=[...b!.market.receipts,{at,side:'sale' as const,good:t.good,quantity:1,gold:price,partner:c.name,kingdom:country(source,a),source:'npc' as const,...(t.maker?{maker:t.maker}:{})}].slice(-16);}else shelf!.stock--;
        b!.economy.ledger=[...b!.economy.ledger,{at,kind:'foreign-resident-sale' as const,payer:c.name+' from '+country(source,a),amount:income,store:t.store}].slice(-96);
       }

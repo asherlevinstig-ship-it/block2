@@ -1,3 +1,4 @@
+import {noteHouseholdBudget} from './household-budget-model';
 import {noteRetailDemand} from './retail-stock-model';
 import {residentProduct} from './shop-products-model';
 import {readBusinessExpansion,type BusinessExpansion} from './business-expansion-model';
@@ -23,7 +24,7 @@ export function businessSale(d:IslandDevelopment,store:BusinessStore,price:numbe
 }
 export function businessRevenue(d:IslandDevelopment,b:ResidentBusiness,price:number,at:number){const tax=Math.ceil(price*businessTaxPercent/100),share=price-tax;if(b.capital+share>businessCapitalLimit)throw Error('Business account is full');
  b.capital+=share;b.sales=Math.min(1000000000,b.sales+1);b.gross=Math.min(1000000000,b.gross+price);b.tax=Math.min(1000000000,b.tax+tax);
- const i=businessOwnerIndex(d,b);if(i>=0){const w=d.residents[i],payment=Math.min(Math.max(0,b.capital-(b.expansion&&['building','complete'].includes(b.expansion.state)?80:businessFloat)),Math.max(0,1000000-w.savings));w.savings+=payment;if(payment>0){if(w.furnishing&&(!w.furnishing.trip||w.furnishing.trip.endAt<=at))d.residents[i].furnishing!.nextAt=Math.min(w.furnishing.nextAt||at+30000,at+30000);d.homeInvestmentNextAt=Math.min(d.homeInvestmentNextAt??at+30000,at+30000);}b.capital-=payment;b.dividends=Math.min(1000000000,b.dividends+payment);}
+ const i=businessOwnerIndex(d,b);if(i>=0){const w=d.residents[i],payment=Math.min(Math.max(0,b.capital-(b.expansion&&['building','complete'].includes(b.expansion.state)?80:businessFloat)),Math.max(0,1000000-w.savings));w.savings+=payment;if(payment>0)noteHouseholdBudget(d,at,'income',payment);if(payment>0){if(w.furnishing&&(!w.furnishing.trip||w.furnishing.trip.endAt<=at))d.residents[i].furnishing!.nextAt=Math.min(w.furnishing.nextAt||at+30000,at+30000);d.homeInvestmentNextAt=Math.min(d.homeInvestmentNextAt??at+30000,at+30000);}b.capital-=payment;b.dividends=Math.min(1000000000,b.dividends+payment);}
  if(price>0)recordSpecialitySale(d,b.store,at);return tax;
 }
 
