@@ -1,10 +1,11 @@
+import {readShopMemories,type ShopMemory} from './shop-loyalty-model';
 import {validOfferFunding} from './settlement-offer-model';
 import {readCitizenFerryJourney,type CitizenFerryLeg} from './citizen-ferry-journey-model';
 import {readTravelShopping,foreignShoppingAway,type ResidentTravelShopping} from './resident-travel-shopping-model';
 import {citizenJobs,type CitizenJob} from './citizen-workforce-model';
 
 export type CitizenWorldMove={reconsiderAt?:number;reconsiderReason?:string;phase:'notice'|'journey';destination:string;destinationName:string;targetHome:string;startedAt:number;leavesAt:number;arrivesAt:number;reason:string;job:CitizenJob;legs?:CitizenFerryLeg[];returning?:boolean};
-export type CitizenWorldMobility={shopping?:ResidentTravelShopping;move?:CitizenWorldMove;lastMoveAt?:number;nextReviewAt?:number;decision?:{at:number;text:string};goods:{blacksmith:number;tailor:number;potions:number};fedUntil:number};
+export type CitizenWorldMobility={shopMemories?:ShopMemory[];shopping?:ResidentTravelShopping;move?:CitizenWorldMove;lastMoveAt?:number;nextReviewAt?:number;decision?:{at:number;text:string};goods:{blacksmith:number;tailor:number;potions:number};fedUntil:number};
 export type CitizenWorldArrival={funding?:number;uid:string;source:string;home:string;startedAt:number;job:CitizenJob};
 const text=(v:unknown,max=160):v is string=>typeof v==='string'&&v.length>0&&v.length<=max;
 const time=(v:unknown):v is number=>Number.isSafeInteger(v)&&Number(v)>0;
@@ -17,7 +18,7 @@ export function readCitizenWorldMove(raw:unknown):CitizenWorldMove|undefined{
 export function readCitizenWorldMobility(raw:unknown):CitizenWorldMobility|undefined{
  const r=raw as any;if(!r||typeof r!=='object')return;
  const shopping=readTravelShopping(r.shopping),move=readCitizenWorldMove(r.move),n=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>=0?Math.min(3,Number(v)):0;
- return {...(shopping?{shopping}:{}),...(move?{move}:{}),...(time(r.lastMoveAt)?{lastMoveAt:r.lastMoveAt}:{}),...(time(r.nextReviewAt)?{nextReviewAt:r.nextReviewAt}:{}),...(time(r.decision?.at)&&text(r.decision?.text,240)?{decision:{at:r.decision.at,text:r.decision.text}}:{}),goods:{blacksmith:n(r.goods?.blacksmith),tailor:n(r.goods?.tailor),potions:n(r.goods?.potions)},fedUntil:time(r.fedUntil)?r.fedUntil:0};
+ return {...(Array.isArray(r.shopMemories)?{shopMemories:readShopMemories(r.shopMemories)}:{}),...(shopping?{shopping}:{}),...(move?{move}:{}),...(time(r.lastMoveAt)?{lastMoveAt:r.lastMoveAt}:{}),...(time(r.nextReviewAt)?{nextReviewAt:r.nextReviewAt}:{}),...(time(r.decision?.at)&&text(r.decision?.text,240)?{decision:{at:r.decision.at,text:r.decision.text}}:{}),goods:{blacksmith:n(r.goods?.blacksmith),tailor:n(r.goods?.tailor),potions:n(r.goods?.potions)},fedUntil:time(r.fedUntil)?r.fedUntil:0};
 }
 export function readCitizenWorldArrivals(raw:unknown):CitizenWorldArrival[]{
  const seen=new Set<string>();return (Array.isArray(raw)?raw.slice(0,256):[]).flatMap(r=>{if(!r||!text(r.uid,96)||seen.has(r.uid)||!text(r.source)||!home(r.home)||!time(r.startedAt)||!citizenJobs.includes(r.job)||r.job==='rest')return [];seen.add(r.uid);return [{uid:r.uid,source:r.source,home:r.home,startedAt:r.startedAt,job:r.job,...(validOfferFunding(r.funding)?{funding:validOfferFunding(r.funding)}:{})}];});

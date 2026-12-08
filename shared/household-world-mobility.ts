@@ -1,3 +1,4 @@
+import {shopPreference,rememberShopExperience} from './shop-loyalty-model';
 import {householdOfferWages,settlementEmploymentDuration,refundOfferFunding} from './settlement-offer-model';
 import {settlementLivingView} from './settlement-living-model';
 import {availableShelfStock,availableListingStock,reserveShopStock,releaseShopStock,noteRetailDemand} from './retail-stock-model';
@@ -18,7 +19,7 @@ import {hasIslandBuilding} from './island-planning';
 import {seededNpcPersonality} from './npc-decisions';
 import {islandDeparture,islandTrees} from './personal-island';
 import {residentStreetReachable} from './resident-street-routes';
-import {residentShopOffers,shoppingValue,shoppingReason,kitQuality} from './resident-shopping-choice';
+import {residentShopOffers,shopperReputation,shoppingValue,shoppingReason,kitQuality} from './resident-shopping-choice';
 import {visitorShopPoint,type VisitorStore} from './capital-visitors';
 import {businessCanSell,businessSale,businessListingCanSell,businessListingRevenue} from './resident-business-model';
 import {recordTradeProof} from './kingdom-trade-reputation';
@@ -110,12 +111,14 @@ export async function advanceHouseholdTravelShopping(parties:MigrationParty[],lo
     for(const id of destinations){
      const p=byId.get(id);if(!p||locks.has(p.key))continue;const target=get(p);if(!hallBuilt(target)||kingdomSafety(target,at)<85)continue;
      for(const offer of residentShopOffers(target,at)){
-      if(offer.store==='kitchen'?enoughFood(d)||old.mobility?.fedUntil&&old.mobility.fedUntil>at:(old.mobility?.goods[offer.store]??0)>=offer.quality)continue;
+      const loyalty=shopPreference(old.mobility?.shopMemories,p.id,offer.store,offer.price,at);if(loyalty.blocked)continue;
+      const favourite=offer.store==='kitchen'&&loyalty.returning&&persona.sociability>=60&&(old.work?.savings??0)>=offer.price+15&&d.population.shopping.packedMeals<Math.max(1,d.population.households);
+      if(offer.store==='kitchen'?(enoughFood(d)&&!favourite)||!!old.mobility?.fedUntil&&old.mobility.fedUntil>at:(old.mobility?.goods[offer.store]??0)>=offer.quality)continue;
       if(offer.price>(old.work?.savings??0)-5)continue;
-      const here=local.filter(o=>o.store===offer.store&&o.price<=(old.work?.savings??0)-5).sort((a,b)=>shoppingValue(b,persona.ambition)-shoppingValue(a,persona.ambition))[0],score=here?shoppingValue(offer,persona.ambition)-shoppingValue(here,persona.ambition)-4:20-offer.price*.1;
+      const here=local.filter(o=>o.store===offer.store&&o.price<=(old.work?.savings??0)-5).sort((a,b)=>shoppingValue(b,persona.ambition)-shoppingValue(a,persona.ambition))[0],score=(here?shoppingValue(offer,persona.ambition)-shoppingValue(here,persona.ambition)-4:20-offer.price*.1)+loyalty.bonus-(here?shopPreference(old.mobility?.shopMemories,source.id,offer.store,here.price,at).bonus:0)+shopperReputation(target,offer.store,at)-(here?shopperReputation(d,offer.store,at):0);
       if(score<=0)continue;const outwardLegs=planCitizenFerryJourney(routes,source.id,p.id,at+60000);if(!outwardLegs)continue;const out=outwardLegs[0],arrive=outwardLegs.at(-1)!.arrivalAt,buyAt=arrive+38000,returnLegs=planCitizenFerryJourney(routes,p.id,source.id,buyAt+32000);if(!returnLegs)continue;
       const back=returnLegs[0],endAt=returnLegs.at(-1)!.arrivalAt+60000,shop=visitorShopPoint(target,offer.store),door=islandCottageDoor(home);if(endAt-at>900000||worldDayProgress(endAt)>=.72||!shop||!residentStreetReachable(d,door,mooring)||!residentStreetReachable(d,mooring,door)||!residentStreetReachable(target,mooring,shop)||!residentStreetReachable(target,shop,mooring))continue;
-      choices.push({host:p,score,trip:{id:source.id+'/'+old.id+'/'+at,destination:p.id,destinationName:country(p,target),destinationSlot:p.slot,store:offer.store,priceLimit:offer.price,reserve:5,startedAt:at,buyAt,endAt,outwardLegs,returnLegs,outbound:{id:out.id,variant:out.variant,departureAt:out.departureAt,arrivalAt:arrive},inbound:{id:back.id,variant:back.variant,departureAt:back.departureAt,arrivalAt:returnLegs.at(-1)!.arrivalAt},home:door,mooring,hostMooring:mooring,shop,outcome:'pending',paid:0,reason:shoppingReason(offer,here,0),...(offer.good?{good:offer.good,listing:offer.listing}:{})}});
+      choices.push({host:p,score,trip:{id:source.id+'/'+old.id+'/'+at,destination:p.id,destinationName:country(p,target),destinationSlot:p.slot,store:offer.store,priceLimit:offer.price,reserve:5,startedAt:at,buyAt,endAt,outwardLegs,returnLegs,outbound:{id:out.id,variant:out.variant,departureAt:out.departureAt,arrivalAt:arrive},inbound:{id:back.id,variant:back.variant,departureAt:back.departureAt,arrivalAt:returnLegs.at(-1)!.arrivalAt},home:door,mooring,hostMooring:mooring,shop,outcome:'pending',paid:0,reason:((loyalty.returning?loyalty.reason+' ':'')+shoppingReason(offer,here,shopperReputation(target,offer.store,at))).slice(0,160),...(loyalty.returning?{returningCustomer:true as const}:{}),...(offer.good?{good:offer.good,listing:offer.listing}:{})}});
      }
     }
     const best=choices.sort((a,b)=>b.score-a.score||a.host.id.localeCompare(b.host.id)||a.trip.store.localeCompare(b.trip.store))[0];if(!best)continue;host=best.host;selected=best.trip;
@@ -134,7 +137,7 @@ export async function advanceHouseholdTravelShopping(parties:MigrationParty[],lo
        if(t.good){listing!.quantity--;b!.market.listings=b!.market.listings.filter(l=>l.quantity>0);if(listing!.maker)t.maker=listing!.maker;b!.market.receipts=[...b!.market.receipts,{at,side:'sale' as const,good:t.good,quantity:1,gold:price,partner:c.name,kingdom:country(source,a),source:'npc' as const,...(t.maker?{maker:t.maker}:{})}].slice(-16);}else shelf!.stock--;
        b!.economy.ledger=[...b!.economy.ledger,{at,kind:'foreign-resident-sale' as const,payer:c.name+' from '+country(source,a),amount:income,store:t.store}].slice(-96);
       }
-      t.outcome=outcome;if(b){releaseShopStock(b,t.id);if(outcome==='empty')noteRetailDemand(b,t.store,at,'missed',t.good);}if(b&&outcome!=='cancelled')b.visitors.receipts=[...b.visitors.receipts,{at,name:c.name,store:t.store,outcome,gold:t.paid,source:'resident' as const,trip:t.id,note:t.reason,...(t.good?{good:t.good}:{})}].slice(-12);
+      t.outcome=outcome;rememberShopExperience(m,b?.visitors,{id:c.id,name:c.name},{country:t.destination,source:source.id,store:t.store,trip:t.id,at,outcome,gold:t.paid,quality:t.good?kitQuality(t.good):1});if(b){releaseShopStock(b,t.id);if(outcome==='empty')noteRetailDemand(b,t.store,at,'missed',t.good);}if(b&&outcome!=='cancelled')b.visitors.receipts=[...b.visitors.receipts,{at,name:c.name,store:t.store,outcome,gold:t.paid,source:'resident' as const,...(t.returningCustomer?{returning:true as const}:{}),trip:t.id,note:t.reason,...(t.good?{good:t.good}:{})}].slice(-12);
      }
      if(at>=t.endAt&&t.outcome!=='pending'){
       if(t.outcome==='bought'){if(t.store==='kitchen'){m.fedUntil=at+300000;a.population.shopping.packedMeals++;}else m.goods[t.store]=Math.max(m.goods[t.store],t.good?kitQuality(t.good):1);}
