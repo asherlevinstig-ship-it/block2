@@ -1,3 +1,5 @@
+import {recordCitizenMilestone,useCitizenAbility,noteCitizenAwakening} from './citizen-awakening';
+import {ensureResidentLife} from './citizen-lives';
 import {reinforcementForGuard,type ReinforcementParty} from './kingdom-reinforcements';
 import {deployedGuard,reinforcementPhase,type ReinforcementMission} from './kingdom-reinforcements-model';
 import {islandDevelopment,islandCottages} from './island-development';
@@ -27,9 +29,9 @@ export class KingdomGuardPatrols{
    const w=d.residents[i];if(w.job!=='guard'||!w.guard||!residentPresent(d,i))continue;
    const mission=reinforcement?.mission,away=deployedGuard(d,w.id,now),boarding=!mission&&away&&reinforcementPhase(away,now)==='boarding';if(mission&&!mission.guards.some(g=>g.resident===w.id&&g.assignedAt===w.assignedAt)||!mission&&away&&!boarding)continue;
    const id=owner.id+':'+w.id;seen.add(id);const dock=mission?mission.state==='returning'?mission.from:mission.to:boarding?away!.from:undefined,home=dock?{x:dock.x-o.x,z:dock.z-o.z+700}:islandProjectEntrance(post);let a=this.actors.get(id);if(a&&(a.defending??a.kingdom)!==host.id){this.actors.delete(id);a=undefined;}
-   if(!a){a={id,kingdom:owner.id,defending:host.id,...(mission?{mission:mission.id}:{}),resident:w.id,name:islandCottages[i].resident,x:o.x+home.x,z:o.z+home.z-700,heading:0,health:w.guard.health,state:'patrol',swingAt:0,hitAt:0,moving:false,route:[],goal:{x:NaN,z:NaN},last:now,routeAt:0,ready:false};this.actors.set(id,a);}
+   if(!a){a={id,kingdom:owner.id,defending:host.id,...(mission?{mission:mission.id}:{}),resident:w.id,name:w.citizen?.name??islandCottages[i].resident,x:o.x+home.x,z:o.z+home.z-700,heading:0,health:w.guard.health,state:'patrol',swingAt:0,hitAt:0,moving:false,route:[],goal:{x:NaN,z:NaN},last:now,routeAt:0,ready:false};this.actors.set(id,a);}
    const dt=Math.max(0,Math.min(.75,(now-a.last)/1000));a.last=now;
-   a.health=recoveredGuardHealth(w.guard,now);
+   a.name=w.citizen?.name??islandCottages[i].resident;a.health=recoveredGuardHealth(w.guard,now);a.awakened=w.citizen?.life?.awakening?.class==='warrior'||undefined;a.abilityAt=a.awakened?w.citizen?.life?.awakening?.lastUsedAt:undefined;
    const s=terrain.sieges.incoming,conflict=s&&siegeConflict(s,now),parcel=frontierParcels.find(p=>p.id===(s&&siegeBusy(s,now)?s.parcel:terrain.territory.claims[0]?.id)),flag=parcel?frontierLookout(parcel):home;
    const recovering=w.guard.recoverAt>now||a.health<guardHealth*.6&&(a.state==='retreat'||a.state==='recover'),duty=guardDuty(d,i,now,!!mission)&&!boarding&&mission?.state!=='returning'&&!recovering&&a.health>guardHealth*.3;
    a.ready=duty;let target:SiegeParty|undefined;
@@ -57,13 +59,13 @@ export async function guardCombat(host:SiegeParty,enemy:SiegeParty,a:GuardView,p
  if(playerStrike?(!h.swordDrawn||h.castAt||h.woodcutTree||now-(h.swingAt??0)<1000):(!guardDuty(d,i,now,allied)||a.state!=='attack'||now-a.swingAt<2000))return fail('This strike is not ready.');
  const parties=[...new Map([host,enemy,owner].map(p=>[p.key,p])).values()];if(parties.some(p=>locks.has(p.key)))return fail('A kingdom save is in progress.');parties.forEach(p=>locks.add(p.key));
  try{
-  const copies=new Map(parties.map(p=>[p.key,{...snapshotProfile(p.hero)}])),ownerCopy=copies.get(owner.key)!,hostCopy=copies.get(host.key)!,rival=copies.get(enemy.key)!,damage=playerStrike?Math.max(8,Math.min(35,equippedWeapon(h).damage)):12,health=Math.max(0,(playerStrike?a.health:h.health)-damage),knockout=health===0;
+  const copies=new Map(parties.map(p=>[p.key,{...snapshotProfile(p.hero)}])),ownerCopy=copies.get(owner.key)!,hostCopy=copies.get(host.key)!,rival=copies.get(enemy.key)!;const rawDamage=playerStrike?Math.max(8,Math.min(35,equippedWeapon(h).damage)):12,lifeChanged=ensureResidentLife(d,i,now),absorbed=playerStrike&&guardDuty(d,i,now,allied)&&useCitizenAbility(w.citizen?.life,'defence',now)?Math.min(8,rawDamage):0,damage=rawDamage-absorbed,health=Math.max(0,(playerStrike?a.health:h.health)-damage),knockout=health===0;
   if(playerStrike){w.guard.health=health;w.guard.hurtAt=now;if(health<=guardHealth*.3)w.guard.recoverAt=now+(knockout?90000:30000);store(ownerCopy,d);}
-  else{rival.health=knockout?100:health;if(knockout&&siegePhase(s,now)!=='occupied'){const other=islandDevelopment(h);hostD.sieges.incoming={...s,outcome:'repelled',endedAt:now};other.sieges.outgoing={...s,outcome:'repelled',endedAt:now};store(hostCopy,hostD);store(rival,other);}}
+  else{const proof=recordCitizenMilestone(w.citizen?.life,'defence',now);if(proof)noteCitizenAwakening(d,w.citizen?.life,w.citizen?.name??a.name,now);if(lifeChanged||proof)store(ownerCopy,d);rival.health=knockout?100:health;if(knockout&&siegePhase(s,now)!=='occupied'){const other=islandDevelopment(h);hostD.sieges.incoming={...s,outcome:'repelled',endedAt:now};other.sieges.outgoing={...s,outcome:'repelled',endedAt:now};store(hostCopy,hostD);store(rival,other);}}
   try{await save(parties.map(p=>[p.key,copies.get(p.key)!]));}catch{return fail('Guard combat could not be saved. No damage was committed.');}
   for(const p of parties)p.hero.combatLoot=copies.get(p.key)!.combatLoot;
-  if(playerStrike){a.health=health;a.hitAt=now;h.swingAt=now;h.heading=Math.atan2(a.x-h.x,a.z-h.z)*180/Math.PI;if(health<=guardHealth*.3)a.state='retreat';}
+  if(playerStrike){if(absorbed){a.awakened=true;a.abilityAt=now;}a.health=health;a.hitAt=now;h.swingAt=now;h.heading=Math.atan2(a.x-h.x,a.z-h.z)*180/Math.PI;if(health<=guardHealth*.3)a.state='retreat';}
   else{a.swingAt=now;h.health=knockout?100:health;h.hitAt=now;h.pvpAt=now;if(knockout){const o=kingdomOrigin(enemy.slot);Object.assign(h,{x:o.x,z:o.z+7,walkVX:0,walkVZ:0,moving:false,pvpShieldUntil:now+60000});}}
-  return {ok:true as const,damage,knockout,message:playerStrike?(knockout?'Guard down · Recovering at the post.':'Guard hit · '+damage+' damage.'):(knockout?'Your attack was repelled by the kingdom guard. You returned home.':'Kingdom guard struck you · '+damage+' damage.')};
+  return {ok:true as const,damage,knockout,absorbed,message:playerStrike?(knockout?'Guard down · Recovering at the post.':'Guard hit · '+damage+' damage.'+(absorbed?' Resolute Guard absorbed '+absorbed+'.':'')):(knockout?'Your attack was repelled by the kingdom guard. You returned home.':'Kingdom guard struck you · '+damage+' damage.')};
  }finally{parties.forEach(p=>locks.delete(p.key));}
 }

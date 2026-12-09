@@ -1,3 +1,4 @@
+import {citizenWorkMagic} from './citizen-awakening';
 import {foodStorageCapacity} from './food-storage-model';
 import {citizenHouseComplete} from './citizen-housing-model';
 import {specialistHarvestWanted} from './kingdom-enterprise-model';
@@ -30,7 +31,7 @@ export function advanceResidentFood(d:IslandDevelopment,i:number,at:number){
  const missed=Math.floor((due-w.foodAt)/mealInterval)||1;w.foodAt=due;w.hunger=Math.max(0,w.hunger-20*missed);w.mealAt=due;
  if(d.meals>0){d.meals--;w.hunger=Math.min(100,w.hunger+60);w.fedUntil=due+mealInterval;}return true;
 }
-export function residentWorkRate(d:IslandDevelopment,i:number,at:number){const w=d.residents[i],base=!kitchenSite(d)?1:w.fedUntil>at?1.1:w.hunger<=20?.75:1;return residentRestRate(d,i)*base*(w.goods.blacksmith>=3?1.15:w.goods.blacksmith>=2?1.1:w.goods.blacksmith?1.05:1)*(1+residentWorkBonus(d,i)/100);}
+export function residentWorkRate(d:IslandDevelopment,i:number,at:number){const w=d.residents[i],base=!kitchenSite(d)?1:w.fedUntil>at?1.1:w.hunger<=20?.75:1;return citizenWorkMagic(w.citizen?.life,w.job,at)*residentRestRate(d,i)*base*(w.goods.blacksmith>=3?1.15:w.goods.blacksmith>=2?1.1:w.goods.blacksmith?1.05:1)*(1+residentWorkBonus(d,i)/100);}
 export function foodCondition(d:IslandDevelopment,i:number,now=Date.now()){const w=d.residents[i];if(!kitchenSite(d))return 'Food needs begin when your Kitchen is complete';return 'Hunger '+w.hunger+'/100 · '+(residentMealBreak(d,i,now)?'Meal break':w.fedUntil>now?'Well fed · +10% work':w.hunger<=20?'Hungry · 75% work speed':'Normal work speed');}
 export function advanceFoodWork(d:IslandDevelopment,i:number,at=Date.now()){const w=d.residents[i],job=w.job;if(job!=='farmer'&&job!=='cook')return false;const id=job==='farmer'?'vegetable-patch':'kitchen';if(!hasIslandBuilding(d,id)&&!discoveredDeposit(d,job)||!residentOnDuty(d,i,at))return false;
  if(job==='farmer'){if(d.vegetables>=vegetableCapacity(d)&&!(discoveredDeposit(d,'farmer')?.special&&specialistHarvestWanted(d,'grain',at)))return false;if(++d.cropGrowth>=3){d.cropGrowth=0;const amount=Math.max(0,Math.min(vegetableCapacity(d)-d.vegetables,resourceHarvest(d.resources,'fertility',3)));d.vegetables+=amount;d.cropHarvestAt=at;d.cropHarvestAmount=amount;const deposit=discoveredDeposit(d,'farmer'),grain=deposit?.special?Math.max(1,Math.floor(resourceHarvest(d.resources,'fertility',3)/2)):0;d.survey.grain=Math.min(4294967295,d.survey.grain+grain);if(deposit)recordExtraction(d,'soil',w.id,at,'+'+amount+' vegetables'+(grain?' / +'+grain+' meadow grain':''));}}
