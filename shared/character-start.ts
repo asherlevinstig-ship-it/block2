@@ -15,7 +15,7 @@ export function characterStart(profile:unknown):{x:number;z:number;heading:numbe
  if(hasCharacterProfile(profile))return {...personalSpawn};
  const bed=furniture.find(item=>item.id==='bed')!,book=readFishBook();
  book.kitchen=readKitchen({hide:bed.hide,homeSetup:'craft',adventure:'choose',oath:{required:true}});
- return {...playerHomeSpawn,wood:bed.wood,fishCollection:JSON.stringify(book)};
+ return {...playerHomeSpawn,wood:bed.wood+30,fishCollection:JSON.stringify(book)};
 }
 
 /** One-time migration also covers recently reset starter islands saved by the old outdoor spawn. */
