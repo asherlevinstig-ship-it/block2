@@ -1,3 +1,4 @@
+import {frontierFoes,frontierFoeAt,frontierRegion} from './frontier-model';
 import {testingFlags} from './testing-state';
 import {skywreckFoes,wreckFoeAt} from './skywreck-layout';
 import {noteSupplyPatrolVictory} from './starfall-life';
@@ -102,7 +103,7 @@ export function slide(point: Point, input: Input, speed: number, dt: number) {
   return { x: nx, z: walkable(nx, z,point.vaultOpen??true,point.vaultEntranceOpen??true) ? z : point.z };
 }
 export const newGoblin = (home: Point,kind:Goblin['kind']='goblin'): Goblin => ({
-  ...home,trail:'[]',hitEvent:'',attackEvent:'', heading: 0, health: wreckFoeAt(home)?.id==='guard'?240:kind==='trial-beast'?trialBeastHealth:kind==='trial-hunter'?trialHunterHealth:kind==='vault-gatekeeper'?vaultGatekeeper.health:kind==='vault-archon'?guardianMaxHealth:kind==='vault-wisp'?65:kind==='vault-revenant'?190:kind==='vault-warden'?140:kind==='vault-channeler'?95:kind==='wolf'?wolfHealth:kind==='deer'?deerHealth:kind==='boar'?boarHealth:kind==='guardian'?guardianHealth:kind==='patrol'?guardHealth:goblinHealth, phase: 'idle', strike: '',kind,
+  ...home,trail:'[]',hitEvent:'',attackEvent:'', heading: 0, health: frontierFoeAt(home)?.health??(wreckFoeAt(home)?.id==='guard'?240:kind==='trial-beast'?trialBeastHealth:kind==='trial-hunter'?trialHunterHealth:kind==='vault-gatekeeper'?vaultGatekeeper.health:kind==='vault-archon'?guardianMaxHealth:kind==='vault-wisp'?65:kind==='vault-revenant'?190:kind==='vault-warden'?140:kind==='vault-channeler'?95:kind==='wolf'?wolfHealth:kind==='deer'?deerHealth:kind==='boar'?boarHealth:kind==='guardian'?guardianHealth:kind==='patrol'?guardHealth:goblinHealth), phase: 'idle', strike: '',kind,
   aimX: home.x, aimZ: home.z, changedAt: 0
 });
 export const createEnemies = () => [
@@ -122,7 +123,8 @@ export const createEnemies = () => [
   ...rescueRaiderHomes.map(h=>({...newGoblin(h,h.kind),health:0,phase:'reserve'})),
   ...weaverTrialHomes.map(h=>({...newGoblin(h,h.kind),health:0,phase:'reserve'})),
   ...pathTrialHomes.map(h=>({...newGoblin(h,h.kind),health:0,phase:'reserve'})),
- ...skywreckFoes.map(h=>newGoblin(h,h.kind))
+ ...skywreckFoes.map(h=>newGoblin(h,h.kind)),
+ ...frontierFoes.map(h=>newGoblin(h,h.kind))
 ];
 const patrolBit = (kind: Goblin['kind']) => kind === 'patrol' ? 1 : kind === 'lookout' ? 2 : 0;
 const onSupplyRun = (hero: CombatHero) => hero.supplyStage === 1 && distance(hero, camp) < 19;
@@ -382,7 +384,7 @@ export class CrownwoodCombat {
     this.updateLuminousBlades(players,now);this.releaseWardens(players,now);this.tickDecay(players,now);
     this.shadows.update(players,this.goblins,now,dt,(id,index,amount,from)=>{const g=this.goblins[index],owner=players.get(id);if(!g?.health||g.kind==='training'||isWeaverEnemy(g)||!owner||isPathTrialEnemy(g)&&!inPathTrial(owner)||g.kind==='vault-archon'&&!inSanctum(owner)||isWildlife(g)&&inHuntingRefuge(owner))return;const contributors=this.contributors.get(index)??new Map<string,number>();const facing=Math.abs(((heading(g,from)-g.heading+540)%360)-180),armour=g.kind==='vault-archon'?guardianArmour(g,now):g.kind==='vault-revenant'?cryptArmour(g,now):g.kind==='patrol'&&!guardOpening(g,now)&&facing<=100?.4:1;const before=g.health;g.health=guardianHealthAfterDamage(g,Math.round(amount*armour*cryptOpeningBonus(g,now)*guardianOpeningBonus(g,now)));const removed=before-g.health;if(!removed)return;contributors.set(id,now);this.contributors.set(index,contributors);this.shadows.participated(id,index,now);g.hitEvent=this.event('impact',g,from,now,removed,from.trickAt===now?'shadow-'+from.trick:'shadow',{...this.decay.status(index,now),defeated:g.health===0,armoured:armour<1,reaction:g.health===0?'defeat':armour<1?'block':'light'});if(!g.health)this.defeatEnemy(index,players,now);});
     this.prisms.sync(players,now);this.updateSabotage(players,now);
-    this.pathTrial.tick(players,now);this.goblins.forEach((goblin,index) => this.updateGoblin(goblin,index,players,now,dt,wildlifeObservers));
+    this.pathTrial.tick(players,now);const frontierActive=[...players.values()].some(h=>h.health>0&&frontierRegion(h.x,h.z));this.goblins.forEach((goblin,index) => {if(!frontierActive&&frontierFoeAt(this.homes[index]))return;this.updateGoblin(goblin,index,players,now,dt,wildlifeObservers);});
     this.weaverTrial.after(players,now);this.wildlifeTracks.update(this.goblins,now);
     this.vault.updateArchive(players,now,(id,h,amount,from)=>{this.damage(id,h,amount,now,from,'archive-pulse');},h=>this.isDodging(h,now));
     this.updateAlarm(now);
@@ -506,7 +508,7 @@ export class CrownwoodCombat {
      if(distance(goblin,{x:goblin.aimX,z:goblin.aimZ})<.3||now-goblin.changedAt>=650)this.phase(goblin,'recover',now);return;
     }
     if (goblin.phase === 'down') {
-      if(this.fullCamp&&index>=4&&!wreckFoeAt(home))return;
+      if(this.fullCamp&&index>=4&&!wreckFoeAt(home)&&!frontierFoeAt(home))return;
       if(campMember&&(this.campEncounter.mask&(1<<index))&&now<this.campEncounter.resetAt)return;
       if (now-goblin.changedAt>=(guardian?30000:respawnDelay)){Object.assign(goblin,newGoblin(home,goblin.kind));this.attackCount.delete(index);}
       return;

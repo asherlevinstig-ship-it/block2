@@ -1,3 +1,4 @@
+import {frontierAirspace,frontierRegion,frontierHeight,frontierCamp} from './frontier-model';
 import {kingdomSky,kingdomAtlas,worldKingdomPoint} from './kingdom-atlas';
 import {islandHallBlocks,islandHall} from './island-development';
 import {personalSpawn,personalIslandRegion,personalIslandSolid} from './personal-island';
@@ -27,10 +28,10 @@ export type DragonRider=Point&{health?:number;fishCollection?:string;powers?:str
 export const flightCeiling=22,gravity=12,takeoffDuration=.65,landingDuration=.85;
 export const farPad=cloudrestLanding;
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
-export const dragonPads=[personalSpawn,skywreckLanding,perch,farPad,ridgeLaunch,racePad,wildheartPad,vaultLanding,sanctuaryLanding,stormreachLanding,stormreachSummit];
+export const dragonPads=[frontierCamp,personalSpawn,skywreckLanding,perch,farPad,ridgeLaunch,racePad,wildheartPad,vaultLanding,sanctuaryLanding,stormreachLanding,stormreachSummit];
 export const nearestDragonPad=(p:Point)=>[...dragonPads,...kingdomAtlas().map(k=>worldKingdomPoint(k,personalSpawn))].reduce((a,b)=>distance(p,a)<distance(p,b)?a:b);
 export const nearPerch=(p:Point)=>distance(p,nearestDragonPad(p))<5;
-const flightCorridor=(x:number,z:number)=>inFlightBounds(x,z)||personalIslandRegion(x,z)||kingdomSky(x,z);
+const flightCorridor=(x:number,z:number)=>frontierAirspace(x,z)||inFlightBounds(x,z)||personalIslandRegion(x,z)||kingdomSky(x,z);
 export const isFlying=(rider:DragonRider)=>rider.rideMode==='air';
 const blend=(current:number,target:number,rate:number,dt:number)=>current+(target-current)*(1-Math.exp(-rate*dt));
 export function dragonCommand(rider:DragonRider,action:unknown,now=Date.now()){if(transforming(rider,now)||wolfForm(rider,now)||inDungeon(rider.x,rider.z)||(rider.health??100)<=0||bracing(rider,now))return false;
@@ -76,7 +77,7 @@ export function advanceDragon(rider:DragonRider,input:Input,dt:number,now=Date.n
  // Flare close to solid ground, keeping gravity meaningful over the gap.
  if(!input.lift&&overLand&&clearance<3)rider.verticalSpeed=Math.max(rider.verticalSpeed,-Math.max(2.2,clearance*2));
  rider.flightY+=rider.verticalSpeed*dt;const obstacleTop=galecrestObstacleTop(rider.x,rider.z);if(obstacleTop!==undefined&&rider.flightY<obstacleTop){rider.flightY=obstacleTop;rider.verticalSpeed=Math.max(0,rider.verticalSpeed);}
- if(rider.flightY>=flightCeiling){rider.flightY=flightCeiling;rider.verticalSpeed=0;}
+ const ceiling=frontierRegion(rider.x,rider.z)?frontierHeight(rider.x,rider.z)+flightCeiling:flightCeiling;if(rider.flightY>=ceiling){rider.flightY=ceiling;rider.verticalSpeed=0;}
  rider.flightPitch=blend(rider.flightPitch,Math.max(-12,Math.min(10,-rider.verticalSpeed*1.1)),4,dt);
  if(overLand&&rider.flightY<=floor){if(input.lift){rider.flightY=floor;rider.verticalSpeed=Math.max(4,rider.verticalSpeed);}else ground(rider);return;}
  if(rider.flightY < -17){Object.assign(rider,nearestDragonPad(rider));ground(rider,true);}

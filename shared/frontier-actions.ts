@@ -1,0 +1,19 @@
+import {elderwild,frontierCamp,frontierSites} from './frontier-model';
+import {islandDevelopment} from './island-development';
+import {readCombatLoot} from './combat-loot';
+export function frontierPlayerAction(h:any,p:any,enemies:Iterable<{x:number;z:number;health:number}>,at:number){
+ const fail=(message:string)=>({ok:false,message}),site=frontierSites.find(s=>s.id===p?.site);
+ if(!site||h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree||Math.hypot(h.x-site.x,h.z-site.z)>5)return fail('Approach the frontier landmark on foot, clear of other activities.');
+ const d=islandDevelopment(h),g=d.adventurersGuild??={sequence:0,members:[],history:[],scrap:0,discoveries:[]},f=g.frontier??={chartedAt:0,sites:[],opened:[],trips:[]};
+ if(p.action==='inspect'){
+  f.chartedAt||=at;for(const id of site.id==='landing'?['landing','fangwood']:[site.id]){const known=frontierSites.find(s=>s.id===id)!;if(!f.sites.includes(known.id))f.sites.push(known.id);}
+  if(site.id==='fangwood'&&f.acceptedAt)f.clueAt||=at;
+  const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:site.id==='landing'?'Elderwild Landing charted. The return airship and Fangwood trail are marked.':site.id==='fangwood'&&f.acceptedAt?'A torn expedition pennant points south-east to Old Watch. Recover the cache guarded at the ruined tower.':site.name+' added to your frontier chart.'};
+ }
+ if(p.action!=='cache'||!['old-watch','crownroot'].includes(site.id))return fail('Choose a landmark or a guarded cache.');
+ if(f.opened.includes(site.id))return fail('You have already claimed this personal frontier cache.');
+ if([...enemies].some(e=>e.health>0&&Math.hypot(e.x-site.x,e.z-site.z)<20))return fail('Defeat the nearby guards before opening this cache.');
+ const b=readCombatLoot(h.combatLoot),gold=site.id==='old-watch'?22:40,scrap=site.id==='old-watch'?4:6,leather=2,sabre=site.id==='old-watch'?1:0;
+ if(h.gold>65535-gold||b.bag.scrap>65535-scrap||b.bag.leather>65535-leather||b.bag.sabre>65535-sabre)return fail('Make room for the cache rewards first.');
+ h.gold+=gold;b.bag.scrap+=scrap;b.bag.leather+=leather;b.bag.sabre+=sabre;f.opened.push(site.id);f.chartedAt||=at;if(!f.sites.includes(site.id))f.sites.push(site.id);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:site.name+' cache: +'+gold+' gold, +'+scrap+' Iron Scrap, +2 Cured Leather'+(sabre?' and a Salvaged Sabre.':'.')};
+}

@@ -1,15 +1,17 @@
+import {elderwild,frontierSites} from './frontier-model';
+import {frontierTerms,frontierWorkMs,frontierReturnWalkMs} from './frontier-expeditions';
 import {islandDevelopment,type IslandDevelopment} from './island-development';
 import {readCombatLoot} from './combat-loot';
 import {hasIslandBuilding,islandProjectEntrance} from './island-planning';
 import {adventurerRank} from './adventurers-guild-model';
 import {currentGuildBudget} from './guild-orders-model';
-import {guildCitizenReady,guildDispatch,guildLocalAction,type GuildParty} from './adventurers-guild';
+import {guildCitizenReady,guildDispatch,guildDispatchFrontier,guildLocalAction,type GuildParty} from './adventurers-guild';
 import {chooseNpcAction,seededNpcPersonality,type NpcOpportunity} from './npc-decisions';
 import {planCitizenFerryJourney} from './citizen-ferry-journey';
 import type {FerryRoute} from './kingdom-ferries';
 import {dungeonAdvert} from './dungeon-adverts';
 
-type Plan={kind:'train'|'explore'|'dungeon';citizen:string;target?:GuildParty;revision?:number;reason:string};
+type Plan={kind:'train'|'explore'|'dungeon'|'hunt'|'loot';frontier?:string;citizen:string;target?:GuildParty;revision?:number;reason:string};
 const funds=(d:IslandDevelopment)=>Math.max(0,d.economy.treasury-d.steward.reserve-d.residents.reduce((n,w)=>n+w.arrears+Math.ceil(w.wageAccrued),0));
 const store=(h:any,d:IslandDevelopment)=>({...h,combatLoot:JSON.stringify({...readCombatLoot(h.combatLoot),island:d})});
 /** Decisions use real citizens, public adverts and timetables. Personality never overrides hard limits. */
@@ -29,6 +31,9 @@ export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:Fer
   const xp=c.life!.adventurer!.xp,traits=c.personalityProfile??seededNpcPersonality(c.id),jobs:NpcOpportunity<Plan>[]=[];
   const training=xp<20||o.mode==='train'&&xp<40;
   if(training){const reason=c.name+' chose training to '+(xp<20?'reach Novice before travelling.':'build experience before another safe expedition.');jobs.push({key:c.id+':train',value:{kind:'train',citizen:c.id,reason},base:100,reason,weights:{diligence:10,caution:10}});}
+  if(xp>=20&&!training&&routes.some(r=>r.a.id===elderwild.id||r.b.id===elderwild.id)){
+   for(const site of frontierSites){const kind=o.mode==='explore'?'explore':site.id==='fangwood'?'hunt':'loot';if(o.mode==='explore'&&(site.id!=='landing'||g!.frontier?.chartedAt))continue;if(o.mode!=='explore'&&site.id==='landing')continue;if(o.mode==='train'&&site.id!=='fangwood')continue;if(traits.caution>=75&&site.risk!=='controlled')continue;const terms=frontierTerms(g!,kind,site.id,xp,at,o.risk);if(terms.reason||!terms.site)continue;const out=planCitizenFerryJourney(routes,source.id,elderwild.id,at+60000),arrival=out?.at(-1)?.arrivalAt,back=arrival&&planCitizenFerryJourney(routes,elderwild.id,source.id,arrival+frontierWorkMs(kind)+frontierReturnWalkMs);if(!back)continue;const expected=terms.gold*terms.chance-5,reason=c.name+' chose Elderwild · '+site.name+': '+(kind==='explore'?'an uncharted frontier landing and new hunting trails.':Math.round(terms.chance*100)+'% estimated success; '+expected.toFixed(1)+' expected gold after dispatch.');jobs.push({key:c.id+':frontier:'+site.id,value:{kind,citizen:c.id,frontier:site.id,reason},base:kind==='explore'?90:40+expected,reason,weights:kind==='explore'?{curiosity:25}:{ambition:14,caution:site.risk==='controlled'?12:-25},distance:(back.at(-1)!.arrivalAt-at)/60000});}
+  }
   if(xp>=20&&!training){
    for(const t of targets){
     let other=books.get(t.id);if(!other){other=islandDevelopment(t.hero);books.set(t.id,other);}
@@ -61,6 +66,7 @@ export async function advanceGuildOrders(parties:GuildParty[],routes:FerryRoute[
   const d=islandDevelopment(source.hero),g=d.adventurersGuild,o=g?.orders;
   if(!o?.enabled||o.nextAt>at||g!.training||g!.mission)continue;processed++;
   const result=planGuildOrder(source,parties,routes,at,books),p=result.plan;
+  if(p?.frontier){const r=await guildDispatchFrontier(source,{kind:p.kind,citizen:p.citizen,site:p.frontier},{x:0,z:0},routes,locks,save,at,{reason:p.reason});if(r.ok)continue;result.reason=r.message;}
   if(p?.target){const r=await guildDispatch(source,p.target,{kind:p.kind,citizen:p.citizen,revision:p.revision},{x:0,z:0},routes,locks,save,at,{reason:p.reason});if(r.ok)continue;result.reason=r.message;}
   locks.add(source.key);
   try{
