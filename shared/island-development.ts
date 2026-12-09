@@ -59,7 +59,7 @@ export const islandCottages=[{id:'willow',name:'Willow Cottage',resident:'Mara',
 export const cottageTimber=20;
 export const cottageCapacity=(d:IslandDevelopment)=>!hallBuilt(d)?0:d.hall.tier>=3?8:d.hall.tier>=2?5:3;
 export const cottageUnlocked=(d:IslandDevelopment,i:number)=>i>=0&&i<cottageCapacity(d);
-export const cottagePlaced=(d:IslandDevelopment,i:number)=>!d.cottages[i]?.cancelled&&(i<3||!!d.cottages[i]?.layout);
+export const cottagePlaced=(d:IslandDevelopment,i:number)=>!!d.cottages[i]&&!d.cottages[i].cancelled&&(!!d.cottages[i].layout||i<3&&!(i===0&&d.kingdom.founding?.opening&&!d.kingdom.founding.opening.ack&&!d.cottages[i].wood&&!d.cottages[i].builtAt));
 export const cottageAvailableSites=(d:IslandDevelopment)=>islandCottageSites(d).filter((_,i)=>cottageUnlocked(d,i)&&cottagePlaced(d,i));
 export const residentJobs=['rest','wood','stone','build','smith','tailor','gardener','alchemist','farmer','cook','shopkeeper','carpenter','courier','guard'] as const;
 export type ResidentJob=typeof residentJobs[number];
