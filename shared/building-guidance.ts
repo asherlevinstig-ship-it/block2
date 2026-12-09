@@ -23,6 +23,6 @@ export function buildingAccess(d:IslandDevelopment,id:string,x:number,z:number,r
  const route:Point[]=[];for(let p=end;p;p=previous.get(key(p))??undefined)route.push(p);route.reverse();return {entrance,clearance,route:route.length?[entrance,...route]:route};
 }
 export function constructionCrew(d:IslandDevelopment,id:string,wood:number){
- const names=d.residents.flatMap((w,i)=>residentPresent(d,i)&&w.job==='build'&&(w.buildSite===id||builderSite(d,i,wood)?.key===id)?[residentName(d,i,islandCottages[i].resident)]:[]);
+ const names=d.residents.flatMap((w,i)=>residentPresent(d,i)&&w.job==='build'&&(w.buildSite===id||builderSite(d,i,wood)?.key===id)?[residentName(d,i,islandCottages[i].resident)]:[]).concat((d.population.citizens??[]).filter(c=>c.work?.task?.job==='build'&&c.work.task.target===id).map(c=>c.name));
  return names.length?'Builder'+(names.length>1?'s':'')+': '+names.join(', '):'No builder assigned · Assign at the site board';
 }

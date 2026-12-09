@@ -31,11 +31,11 @@ export function placementReason(d:IslandDevelopment,id:string,x:number,z:number,
  if(islandStoneNodes.some(t=>Math.abs(x-t.x)<w/2+1.8&&Math.abs(z-t.z)<depth/2+1.8))return 'Leave your stone deposits accessible.';
  if(islandTrees.some(t=>Math.abs(x-t.x)<w/2+1&&Math.abs(z-t.z)<depth/2+1))return 'Leave space around trees and their regrowth sites.';
  // Protect a route to every front entrance, including future cottages.
- const all=[...boxes,box],solid=(px:number,pz:number)=>all.some(b=>Math.abs(px-b.x)<b.w/2+.5&&Math.abs(pz-b.z)<b.d/2+.5);
+ const all=[...boxes,box],solid=(px:number,pz:number)=>all.some(b=>Math.abs(px-b.x)<b.w/2+.6&&Math.abs(pz-b.z)<b.d/2+.6);
  const reachable=new Set<string>(),queue=[{x:personalSpawn.x,z:personalSpawn.z}],key=(x:number,z:number)=>x+','+z;reachable.add(key(queue[0].x,queue[0].z));for(let k=0;k<queue.length&&k<14000;k++){const p=queue[k];for(const [dx,dz]of [[1,0],[-1,0],[0,1],[0,-1]]){const px=p.x+dx,pz=p.z+dz,q=key(px,pz);if(!reachable.has(q)&&personalIslandWalkable(px,pz,d.resources??null)&&!waterContains(d.resources,px,pz,.6)&&!d.shields.pillars.some(p=>Math.hypot(px-p.x,pz-p.z)<1.1)&&!solid(px,pz)){reachable.add(q);queue.push({x:px,z:pz});}}}
  const entrance=(b:{x:number;z:number;w:number;d:number;rotation?:number})=>{const r=b.rotation??0;return {x:b.x+(r===1?-(b.w/2+1.5):r===3?b.w/2+1.5:0),z:b.z+(r===0?b.d/2+1.5:r===2?-(b.d/2+1.5):0)};};
  const targets=[...citizenHomeSites(d).filter(h=>h.id.startsWith('home:')&&h.id!==id).map(entrance),islandHall.board,{...islandDoor,z:islandDoor.z+2},islandDeparture,...cottageAvailableSites(d).filter(c=>'cottage:'+c.id!==id).map(entrance),...d.projects.filter(p=>p.id!==id).map(p=>entrance(islandProjectBox(p))),entrance({...box,rotation})];
- if(targets.some(t=>![-1,0,1].some(dx=>[-1,0,1].some(dz=>reachable.has(key(Math.round(t.x)+dx,Math.round(t.z)+dz))))))return 'This would block a route or a building entrance.';
+ if(targets.some(t=>solid(t.x,t.z)||![-1,0,1].some(dx=>[-1,0,1].some(dz=>reachable.has(key(Math.round(t.x)+dx,Math.round(t.z)+dz))))))return 'This would block a route or a building entrance.';
  return '';
 }
 export function planIslandBuilding(h:{x:number;z:number;combatLoot?:string},payload:unknown,now=Date.now()){
