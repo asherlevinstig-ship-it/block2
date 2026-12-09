@@ -1,3 +1,4 @@
+import {recordProsperityTrade} from './kingdom-prosperity-record';
 import {retailProductionTargets} from './shop-replenishment';
 import {availableListingStock} from './retail-stock-model';
 import {workshopSupplyNeeds} from './workshop-supplies';
@@ -74,7 +75,7 @@ export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],no
     const quantity=Math.min(8,need.missing,offer.listing.quantity,Math.floor(Math.min(budget.available,route?.budget??Infinity)/offer.listing.price),Math.floor((4294967295-offer.book.economy.treasury)/offer.listing.price),capacity(d,need.good)-marketStock(buyer.hero,d,need.good));if(quantity<1)continue;
     const gold=quantity*offer.listing.price,from=offer.source,to=target;
     if(offer.allied||offer.direct)adjust(offer.party.hero,offer.book,need.good,-quantity);else{const listing=offer.book.market.listings.find(l=>l.id===offer.listing.id)!;listing.quantity-=quantity;offer.book.market.listings=offer.book.market.listings.filter(l=>l.quantity>0);}
-    offer.book.economy.treasury+=gold;offer.book.economy.ledger.push({at:now,kind:'contract-sale',amount:gold});offer.book.economy.ledger=offer.book.economy.ledger.slice(-96);d.economy.treasury-=gold;d.economy.ledger.push({at:now,kind:'contract-purchase',amount:gold});d.economy.ledger=d.economy.ledger.slice(-96);
+    offer.book.economy.treasury+=gold;offer.book.economy.ledger.push({at:now,kind:'contract-sale',amount:gold});offer.book.economy.ledger=offer.book.economy.ledger.slice(-96);d.economy.treasury-=gold;recordProsperityTrade(d,'import',gold,now);d.economy.ledger.push({at:now,kind:'contract-purchase',amount:gold});d.economy.ledger=d.economy.ledger.slice(-96);
     c.spending=c.spending.filter(v=>v.at>now-3600000);c.spending.push({at:now,gold});c.sequence++;c.nextAt=now+contractInterval;
     const supplierName=offer.book.visitorAccess.name==='Island Kingdom'?(offer.party.hero.name??'Supplier')+'’s Kingdom':offer.book.visitorAccess.name;
     const productionRecipe=enterpriseRecipe(d);
@@ -106,9 +107,9 @@ export async function runSupplyContracts(parties:ContractParty[],now:number,lock
    const arrival=receiveContractCargo(copy.hero,now);const visitBook=islandDevelopment(copy.hero),visitChanged=advanceMerchantVisit(visitBook,now);if(visitChanged)store(copy.hero,visitBook);let changed=arrival||visitChanged;if(arrival&&incoming&&!islandDevelopment(copy.hero).steward.contracts?.cargo){const delivered=islandDevelopment(copy.hero);const routeChanged=merchantArrival(delivered,incoming,now),partnershipChanged=recordSupplyDelivery(delivered,incoming,now);if(routeChanged||partnershipChanged)store(copy.hero,delivered);}
    if(arrival&&incoming&&!islandDevelopment(copy.hero).steward.contracts?.cargo&&supplier){
     const draft=staged.find(p=>p.key===supplier.key)!,book=islandDevelopment(draft.hero);
-    const proof=recordTradeProof(book,incoming.good,incoming.quantity,now,true),buyerBook=islandDevelopment(copy.hero),name=(party:ContractParty,book:IslandDevelopment)=>book.visitorAccess.name==='Island Kingdom'?(party.hero.name??'Ruler')+'’s Kingdom':book.visitorAccess.name;
+    const prosperity=recordProsperityTrade(book,'export',incoming.gold,now,true);const proof=recordTradeProof(book,incoming.good,incoming.quantity,now,true),buyerBook=islandDevelopment(copy.hero),name=(party:ContractParty,book:IslandDevelopment)=>book.visitorAccess.name==='Island Kingdom'?(party.hero.name??'Ruler')+'’s Kingdom':book.visitorAccess.name;
     const supplierTrust=recordTradeTrust(book,buyer.id,name(buyer,buyerBook),now),buyerTrust=recordTradeTrust(buyerBook,draft.id,name(draft,book),now);
-    if(buyerTrust)store(copy.hero,buyerBook);if(proof||supplierTrust){store(draft.hero,book);seller=draft;}
+    if(buyerTrust)store(copy.hero,buyerBook);if(prosperity||proof||supplierTrust){store(draft.hero,book);seller=draft;}
    }
    if(!arrival&&!islandDevelopment(copy.hero).steward.contracts?.cargo){const result=prepareContract(copy,staged,now);seller=result.seller;changed=result.changed||changed;}
    if(seller)locks.add(seller.key);

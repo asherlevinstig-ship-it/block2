@@ -1,3 +1,4 @@
+import {recordProsperityTrade} from './kingdom-prosperity-record';
 import {islandDevelopment,hallBuilt} from './island-development';
 import {readCombatLoot} from './combat-loot';
 import {islandDeparture} from './personal-island';
@@ -13,7 +14,7 @@ export function fulfilFoundingOrder(h:{x:number;z:number;wood:number;gold:number
  if(!Number.isSafeInteger(h.wood)||h.wood<foundingOrder.wood)return fail('The capital order needs 30 timber.');
  if(kingdomGoldRoom(h,d,true)<foundingOrder.gold)return fail('Make room in your kingdom treasury before delivering.');
  if(!creditKingdomIncome(h,d,foundingOrder.gold,'capital-sale',at,true))return fail('The order payment could not be accepted.');
- h.wood-=foundingOrder.wood;d.kingdom.founding!.capitalOrderAt=at;d.steward.nextAt=at;
+ recordProsperityTrade(d,'export',foundingOrder.gold,at,true);h.wood-=foundingOrder.wood;d.kingdom.founding!.capitalOrderAt=at;d.steward.nextAt=at;
  const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);
  return {ok:true,message:'Capital order delivered · −30 timber · +90 treasury gold. Your Steward can fund daily work. Build a cargo Dock for ongoing trade.'};
 }
