@@ -1,0 +1,11 @@
+import type {CitizenClass} from './citizen-awakening-model';
+export const citizenImprovements={artificer:{name:'Arcane Workshop',wood:12,stone:6,work:3,benefit:'Specialist work at this workshop is 5% faster.'},druid:{name:'Community Garden',wood:8,stone:4,work:3,benefit:'Specialist farming and gardening work is 5% faster.'},warrior:{name:'Neighbourhood Watch',wood:14,stone:8,work:3,benefit:'Home guards notice siege threats 4 metres farther away. No extra guards or damage.'}} as const;
+export type ImprovementContributor={id:string;name:string};
+export type CitizenImprovement={class:CitizenClass;owner:string;name:string;target:string;targetAt:number;completedAt:number;contributors:ImprovementContributor[]};
+export type CitizenImprovementWork={class:CitizenClass;target:string;targetAt:number;wood:number;stone:number;work:number;contributors:ImprovementContributor[]};
+const n=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:0;
+const text=(v:unknown,max:number)=>typeof v==='string'?v.slice(0,max):'';
+const valid=(r:any)=>r&&Object.hasOwn(citizenImprovements,r.class)&&/^(project|decor):[\w:-]{1,80}$/.test(r.target)&&n(r.targetAt)>0;
+function contributors(raw:unknown):ImprovementContributor[]{const seen=new Set<string>();return (Array.isArray(raw)?raw:[]).slice(0,4).flatMap(v=>{const id=text(v?.id,160),name=text(v?.name,40);if(!id||!name||seen.has(id))return [];seen.add(id);return [{id,name}];});}
+export function readImprovementWork(r:any):CitizenImprovementWork|undefined{if(!valid(r))return;const def=citizenImprovements[r.class as CitizenClass];return {class:r.class,target:r.target,targetAt:n(r.targetAt),wood:Math.min(def.wood,n(r.wood)),stone:Math.min(def.stone,n(r.stone)),work:Math.min(def.work,n(r.work)),contributors:contributors(r.contributors)};}
+export function readCitizenImprovements(raw:unknown):CitizenImprovement[]{const seen=new Set<string>();return (Array.isArray(raw)?raw:[]).slice(-3).flatMap(r=>{if(!valid(r)||!n(r.completedAt)||!text(r.owner,160)||!text(r.name,40)||seen.has(r.class))return [];seen.add(r.class);return [{class:r.class,owner:text(r.owner,160),name:text(r.name,40),target:r.target,targetAt:n(r.targetAt),completedAt:n(r.completedAt),contributors:contributors(r.contributors)}];});}

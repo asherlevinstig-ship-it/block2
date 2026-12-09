@@ -1,3 +1,4 @@
+import {completedImprovement} from './citizen-improvements';
 import {recordCitizenMilestone,useCitizenAbility,noteCitizenAwakening} from './citizen-awakening';
 import {ensureResidentLife} from './citizen-lives';
 import {reinforcementForGuard,type ReinforcementParty} from './kingdom-reinforcements';
@@ -35,7 +36,7 @@ export class KingdomGuardPatrols{
    const s=terrain.sieges.incoming,conflict=s&&siegeConflict(s,now),parcel=frontierParcels.find(p=>p.id===(s&&siegeBusy(s,now)?s.parcel:terrain.territory.claims[0]?.id)),flag=parcel?frontierLookout(parcel):home;
    const recovering=w.guard.recoverAt>now||a.health<guardHealth*.6&&(a.state==='retreat'||a.state==='recover'),duty=guardDuty(d,i,now,!!mission)&&!boarding&&mission?.state!=='returning'&&!recovering&&a.health>guardHealth*.3;
    a.ready=duty;let target:SiegeParty|undefined;
-   if(duty&&conflict)target=players.find(p=>p.id===s.attacker&&p.hero.health>0&&p.hero.rideMode==='off'&&!(p.hero.pvpShieldUntil>now)&&siegeOpponents(host,p,now)&&inSiegeParcel(s,host.slot,p.hero)&&Math.hypot(p.hero.x-o.x-flag.x,p.hero.z-o.z-flag.z+700)<36);
+   if(duty&&conflict)target=players.find(p=>p.id===s.attacker&&p.hero.health>0&&p.hero.rideMode==='off'&&!(p.hero.pvpShieldUntil>now)&&siegeOpponents(host,p,now)&&inSiegeParcel(s,host.slot,p.hero)&&Math.hypot(p.hero.x-o.x-flag.x,p.hero.z-o.z-flag.z+700)<36+(owner.id===host.id&&completedImprovement(terrain,'warrior')?4:0));
    let goal:Point;const distance=target?Math.hypot(target.hero.x-a.x,target.hero.z-a.z):Infinity;
    if(!duty){goal=home;a.state=boarding||mission?.state==='returning'?'boarding':w.missedPaydays>=2?'unpaid':!residentOnDuty(d,i,now)?'off-duty':Math.hypot(a.x-o.x-home.x,a.z-o.z-home.z+700)>1?'retreat':'recover';}
    else if(target){goal={x:target.hero.x-o.x,z:target.hero.z-o.z+700};a.state=distance<=2.8?'attack':'pursue';}
