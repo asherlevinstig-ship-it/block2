@@ -1,3 +1,4 @@
+import {tradePartnerAction} from '../shared/trade-partner';
 import {prepareHallUpgrade} from '../shared/hall-preparation';
 import {fulfilFoundingOrder} from '../shared/kingdom-founding-income';
 import {startCharacterAtHome} from '../shared/character-start';
@@ -119,6 +120,7 @@ export class SharedKingdomWorld{
   finally{this.locks.delete(key);this.locks.delete(host.key);this.publish();}
  });
  on('kingdom-give',(c,p)=>this.change(c,p,h=>giveTravelGoods(h,p),'kingdom-result'));
+ on('trade-partner',(c,p)=>this.change(c,p,(h,e)=>{const id=typeof p?.supplier==='string'?p.supplier:'',target=this.records.get(id);return tradePartnerAction(h,kingdomId(e.key),target?{id,hero:worldCharacters.get(target.key)??target.hero}:undefined,p);},'trade-partner-result',true,true));
  on('kingdom-founding',(c,p)=>this.change(c,p,h=>{if(p?.action==='capital-order')return fulfilFoundingOrder(h);const d=islandDevelopment(h),r=foundingPreference(d,p?.action);if(r.ok){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return r;},'kingdom-founding-result'));
  on('kingdom-access',(c,p)=>this.change(c,p,h=>renameKingdom(h,p),'kingdom-result',true,true));
  on('kingdom-map-detail',(c,p)=>{const key=this.keys.get(c.sessionId),now=Date.now(),id=typeof p?.id==='string'?p.id:'',query=Number.isSafeInteger(p?.query)?p.query:0;if(!key)return;const last=this.mapQueries.get(c.sessionId)??0;if(now-last<250)return c.send('kingdom-map-detail',{id,query,ok:false,message:'Wait a moment before refreshing kingdom details.'});this.mapQueries.set(c.sessionId,now);const e=this.records.get(id);if(!e)return c.send('kingdom-map-detail',{id,query,ok:false,message:'Kingdom not found. Refresh the world map.'});e.hero=worldCharacters.get(e.key)??e.hero;c.send('kingdom-map-detail',{id,query,ok:true,details:publicKingdomDetails(id,e.hero,now)});});
