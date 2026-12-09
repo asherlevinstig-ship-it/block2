@@ -1,0 +1,77 @@
+import {islandDevelopment,type IslandDevelopment} from './island-development';
+import {readCombatLoot} from './combat-loot';
+import {hasIslandBuilding,islandProjectEntrance} from './island-planning';
+import {adventurerRank} from './adventurers-guild-model';
+import {currentGuildBudget} from './guild-orders-model';
+import {guildCitizenReady,guildDispatch,guildLocalAction,type GuildParty} from './adventurers-guild';
+import {chooseNpcAction,seededNpcPersonality,type NpcOpportunity} from './npc-decisions';
+import {planCitizenFerryJourney} from './citizen-ferry-journey';
+import type {FerryRoute} from './kingdom-ferries';
+import {dungeonAdvert} from './dungeon-adverts';
+
+type Plan={kind:'train'|'explore'|'dungeon';citizen:string;target?:GuildParty;revision?:number;reason:string};
+const funds=(d:IslandDevelopment)=>Math.max(0,d.economy.treasury-d.steward.reserve-d.residents.reduce((n,w)=>n+w.arrears+Math.ceil(w.wageAccrued),0));
+const store=(h:any,d:IslandDevelopment)=>({...h,combatLoot:JSON.stringify({...readCombatLoot(h.combatLoot),island:d})});
+/** Decisions use real citizens, public adverts and timetables. Personality never overrides hard limits. */
+export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:FerryRoute[],at:number,books=new Map<string,IslandDevelopment>()):{plan?:Plan;reason:string}{
+ const d=islandDevelopment(source.hero),g=d.adventurersGuild,o=g?.orders&&currentGuildBudget(g.orders,at);
+ if(!o?.enabled)return {reason:'Standing orders are paused.'};
+ if(!hasIslandBuilding(d,'adventurers-guild'))return {reason:'Waiting for a completed Adventurers Guild.'};
+ if(g!.training||g!.mission)return {reason:'Finishing the current training or expedition.'};
+ if(o.limit-o.spent<5)return {reason:'Hourly gold limit reached. Waiting for the next budget window.'};
+ if(funds(d)<5)return {reason:'Waiting for treasury gold above reserves and outstanding wages.'};
+ if(d.meals<2)return {reason:'Waiting for 2 stocked meals. The Guild will not dispatch without supplies.'};
+ const members=(d.population.citizens??[]).filter(c=>g!.members.includes(c.id)&&guildCitizenReady(d,c.id,at));
+ if(!members.length)return {reason:'Waiting for an available recruit; work, family care and injury recovery take priority.'};
+ const targets=parties.filter(p=>p.id!==source.id&&p.slot>=0).slice().sort((a,b)=>a.id.localeCompare(b.id));
+ const options:{plan:Plan;score:number;key:string}[]=[],journeys=new Map<string,{at:number}|null>();
+ for(const c of members){
+  const xp=c.life!.adventurer!.xp,traits=c.personalityProfile??seededNpcPersonality(c.id),jobs:NpcOpportunity<Plan>[]=[];
+  const training=xp<20||o.mode==='train'&&xp<40;
+  if(training){const reason=c.name+' chose training to '+(xp<20?'reach Novice before travelling.':'build experience before another safe expedition.');jobs.push({key:c.id+':train',value:{kind:'train',citizen:c.id,reason},base:100,reason,weights:{diligence:10,caution:10}});}
+  if(xp>=20&&!training){
+   for(const t of targets){
+    let other=books.get(t.id);if(!other){other=islandDevelopment(t.hero);books.set(t.id,other);}
+    const ad=o.mode==='explore'?undefined:dungeonAdvert(t.id,t.hero.name??'Island',t.hero.name??'Owner',other);
+    const known=g!.discoveries.some(v=>v.id===t.id);
+    if(o.mode==='explore'&&known)continue;
+    if(o.mode!=='explore'&&(!ad||ad.level>adventurerRank(xp).level||!['controlled','adventurous'].includes(ad.risk)||o.risk==='controlled'&&ad.risk!=='controlled'||o.mode==='train'&&ad.risk!=='controlled'||traits.caution>=75&&ad.risk!=='controlled'))continue;
+    const cost=5+(ad?.fee??0);if(cost>o.limit-o.spent||cost>funds(d))continue;
+    const chance=Math.max(.2,Math.min(.9,.65+xp*.002-(ad?.level??1)*.035-(ad?.risk==='adventurous'?.12:0))),expected=ad?ad.gold*chance-cost:0;
+    if(ad&&(chance<.45||o.mode==='earn'&&expected<=0))continue;
+    if(!journeys.has(t.id)){const out=planCitizenFerryJourney(routes,source.id,t.id,at+30000),arrival=out?.at(-1)?.arrivalAt,back=arrival&&planCitizenFerryJourney(routes,t.id,source.id,arrival+100000);journeys.set(t.id,back?{at:back.at(-1)!.arrivalAt}:null);}const journey=journeys.get(t.id);if(!journey)continue;
+    const destination=other.visitorAccess.name==='Island Kingdom'?(t.hero.name??'Island')+' Kingdom':other.visitorAccess.name;
+    const description=o.mode==='explore'?'an unsurveyed island; curiosity favours discovery':ad!.risk==='adventurous'?'a higher-risk opportunity within your ceiling; bravery favours challenge':'a controlled dungeon with a reliable return';
+    const reason=(c.name+' chose '+destination+': '+description+'. '+(ad?'Estimated '+Math.round(chance*100)+'% success; expected '+expected.toFixed(1)+' gold after entry and dispatch.':'A round-trip ferry route is available.')).slice(0,240);
+    const plan:Plan={kind:ad?'dungeon':'explore',citizen:c.id,target:t,revision:ad?.revision,reason};
+    jobs.push({key:c.id+':'+t.id,value:plan,base:ad?(o.mode==='train'?80-ad.level*8:40+expected):70,reason,distance:(journey.at-at)/60000,weights:ad?{caution:ad.risk==='adventurous'?-28:16,ambition:ad.risk==='adventurous'?15:0,curiosity:known?0:5}:{curiosity:25,caution:4}});
+   }
+  }
+  const chosen=chooseNpcAction(traits,jobs,at);if(chosen)options.push({plan:chosen.opportunity.value,score:chosen.score,key:chosen.opportunity.key});
+ }
+ const best=options.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key))[0];
+ return best?{plan:best.plan,reason:best.plan.reason}:{reason:o.mode==='explore'?'No unsurveyed destination with a round-trip ferry route fits the budget.':'No suitable profitable or safe advertised dungeon fits training, risk, budget and round-trip travel limits.'};
+}
+
+/** Existing world clock only. A minute between decisions; one paid action per update, no offline catch-up spending. */
+export async function advanceGuildOrders(parties:GuildParty[],routes:FerryRoute[],locks:Set<string>,save:(rows:[string,any][])=>Promise<unknown>,at:number,budget=8){
+ let processed=0,failed=0;const books=new Map<string,IslandDevelopment>();
+ for(const source of parties){
+  if(processed>=budget)break;if(!source.hero.combatLoot?.includes('"orders"')||locks.has(source.key))continue;
+  const d=islandDevelopment(source.hero),g=d.adventurersGuild,o=g?.orders;
+  if(!o?.enabled||o.nextAt>at||g!.training||g!.mission)continue;processed++;
+  const result=planGuildOrder(source,parties,routes,at,books),p=result.plan;
+  if(p?.target){const r=await guildDispatch(source,p.target,{kind:p.kind,citizen:p.citizen,revision:p.revision},{x:0,z:0},routes,locks,save,at,{reason:p.reason});if(r.ok)continue;result.reason=r.message;}
+  locks.add(source.key);
+  try{
+   const fresh=islandDevelopment(source.hero),guild=fresh.adventurersGuild,order=guild?.orders&&currentGuildBudget(guild.orders,at);if(!order?.enabled||guild!.training||guild!.mission)continue;
+   order.nextAt=at+60000;order.reason=result.reason;guild!.orders=order;let draft=store(source.hero,fresh);
+   if(p?.kind==='train'){
+    const door=islandProjectEntrance(fresh.projects.find(p=>p.id==='adventurers-guild')!),local={...draft,x:door.x,z:door.z,health:100,rideMode:'off',castAt:0,woodcutTree:''};
+    const trained=guildLocalAction(local,{action:'train',citizen:p.citizen},at,true);if(!trained.ok){order.reason=trained.message;draft=store(source.hero,fresh);}else{const trainedBook=islandDevelopment(local);trainedBook.adventurersGuild!.orders!.spent+=5;draft=store(source.hero,trainedBook);}
+   }
+   await save([[source.key,draft]]);source.hero.combatLoot=draft.combatLoot;
+  }catch{failed++;}finally{locks.delete(source.key);}
+ }
+ return {processed,failed};
+}
