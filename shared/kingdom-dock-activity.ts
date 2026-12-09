@@ -1,3 +1,4 @@
+import {foundingOrder} from './kingdom-founding-income';
 import {enterpriseRecipe} from './kingdom-enterprise';
 import type {SupplyWorkshop} from './kingdom-contracts-model';
 import {craftInfo,craftSpecialityIds} from './kingdom-craft-specialities-model';
@@ -18,8 +19,9 @@ export function goodsPoint(d:IslandDevelopment,good:MarketGood,workshop?:SupplyW
 }
 /** Read-only presentation of committed transactions. No rewards, jobs or inventory are changed. */
 export function dockActivities(d:IslandDevelopment,at:number):DockActivity[]{
- const dock=dockPoint(d);if(!dock)return [];
- const jobs:DockActivity[]=[];
+ const paid=d.kingdom.founding?.capitalOrderAt,founderJob:DockActivity[] = paid&&at>=paid&&at<paid+dockActivityDuration?[{id:'founding-order:'+paid,kind:'export',at:paid,endAt:paid+dockActivityDuration,good:'wood',quantity:foundingOrder.wood,gold:foundingOrder.gold,partner:'Capital procurement',purpose:'First kingdom payroll',dock:foundingOrder.point,source:{...islandHall.board},target:foundingOrder.point}]:[];
+ const dock=dockPoint(d);if(!dock)return founderJob;
+ const jobs:DockActivity[]=[...founderJob];
  const add=(id:string,kind:DockActivity['kind'],start:number,good:MarketGood,quantity:number,gold:number,partner:string,endAt=start+dockActivityDuration,workshop?:SupplyWorkshop,purpose?:string)=>{
   if(at<start||at>=endAt||!quantity)return;
   const store=goodsPoint(d,good,workshop);jobs.push({...(workshop?{workshop}:{}),...(purpose?{purpose}:{}),id,kind,at:start,endAt,good,quantity,gold,partner,dock,source:kind==='import'?dock:store,target:kind==='import'?store:dock});

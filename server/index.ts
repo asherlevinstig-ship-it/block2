@@ -593,7 +593,7 @@ class SkyreachRoom extends Room {
   }
 }
 
-const server = new Server({ transport: new WebSocketTransport(), greet: false, express:app=>{app.get('/health',(_req:unknown,res:{json(value:unknown):void})=>res.json({ok:true,service:'skyreach-server',build:process.env.SKYREACH_BUILD??'starter-timber-20261209'}));} });
+const server = new Server({ transport: new WebSocketTransport(), greet: false, express:app=>{app.get('/health',(_req:unknown,res:{json(value:unknown):void})=>res.json({ok:true,service:'skyreach-server',build:process.env.SKYREACH_BUILD??'kingdom-opening-economy-20261209'}));} });
 server.define('kingdom-dungeon',SkyreachRoom).filterBy(['dungeonRun']);server.define(kingdomWorldRoom,SkyreachRoom);server.define('guild-hall',SkyreachRoom).filterBy(['guildId']);
 await server.listen(Number(process.env.PORT ?? 2567), process.env.HOST ?? (process.env.NODE_ENV==='production'?'0.0.0.0':'127.0.0.1'));
 

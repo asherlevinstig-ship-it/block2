@@ -1,3 +1,4 @@
+import {fulfilFoundingOrder} from '../shared/kingdom-founding-income';
 import {startCharacterAtHome} from '../shared/character-start';
 import {renameKingdom} from '../shared/kingdom-visits';
 import {citizenWorkforceAction} from '../shared/citizen-workforce';
@@ -117,7 +118,7 @@ export class SharedKingdomWorld{
   finally{this.locks.delete(key);this.locks.delete(host.key);this.publish();}
  });
  on('kingdom-give',(c,p)=>this.change(c,p,h=>giveTravelGoods(h,p),'kingdom-result'));
- on('kingdom-founding',(c,p)=>this.change(c,p,h=>{const d=islandDevelopment(h),r=foundingPreference(d,p?.action);if(r.ok){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return r;},'kingdom-founding-result'));
+ on('kingdom-founding',(c,p)=>this.change(c,p,h=>{if(p?.action==='capital-order')return fulfilFoundingOrder(h);const d=islandDevelopment(h),r=foundingPreference(d,p?.action);if(r.ok){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return r;},'kingdom-founding-result'));
  on('kingdom-access',(c,p)=>this.change(c,p,h=>renameKingdom(h,p),'kingdom-result',true,true));
  on('kingdom-map-detail',(c,p)=>{const key=this.keys.get(c.sessionId),now=Date.now(),id=typeof p?.id==='string'?p.id:'',query=Number.isSafeInteger(p?.query)?p.query:0;if(!key)return;const last=this.mapQueries.get(c.sessionId)??0;if(now-last<250)return c.send('kingdom-map-detail',{id,query,ok:false,message:'Wait a moment before refreshing kingdom details.'});this.mapQueries.set(c.sessionId,now);const e=this.records.get(id);if(!e)return c.send('kingdom-map-detail',{id,query,ok:false,message:'Kingdom not found. Refresh the world map.'});e.hero=worldCharacters.get(e.key)??e.hero;c.send('kingdom-map-detail',{id,query,ok:true,details:publicKingdomDetails(id,e.hero,now)});});
  on('kingdom-list',c=>c.send('kingdom-list',[...this.views().map(({combatLoot,wood,...v})=>v),{...hearthgateMooring,slot:-1,owner:'Public hub',appeal:100,population:0,online:true}].sort((a,b)=>b.appeal-a.appeal)));
