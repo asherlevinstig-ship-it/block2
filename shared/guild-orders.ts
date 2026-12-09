@@ -39,7 +39,7 @@ export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:Fer
     const cost=5+(ad?.fee??0);if(cost>o.limit-o.spent||cost>funds(d))continue;
     const chance=Math.max(.2,Math.min(.9,.65+xp*.002-(ad?.level??1)*.035-(ad?.risk==='adventurous'?.12:0))),expected=ad?ad.gold*chance-cost:0;
     if(ad&&(chance<.45||o.mode==='earn'&&expected<=0))continue;
-    if(!journeys.has(t.id)){const out=planCitizenFerryJourney(routes,source.id,t.id,at+30000),arrival=out?.at(-1)?.arrivalAt,back=arrival&&planCitizenFerryJourney(routes,t.id,source.id,arrival+100000);journeys.set(t.id,back?{at:back.at(-1)!.arrivalAt}:null);}const journey=journeys.get(t.id);if(!journey)continue;
+    if(!journeys.has(t.id)){const out=planCitizenFerryJourney(routes,source.id,t.id,at+60000),arrival=out?.at(-1)?.arrivalAt,back=arrival&&planCitizenFerryJourney(routes,t.id,source.id,arrival+135000);journeys.set(t.id,back?{at:back.at(-1)!.arrivalAt}:null);}const journey=journeys.get(t.id);if(!journey)continue;
     const destination=other.visitorAccess.name==='Island Kingdom'?(t.hero.name??'Island')+' Kingdom':other.visitorAccess.name;
     const description=o.mode==='explore'?'an unsurveyed island; curiosity favours discovery':ad!.risk==='adventurous'?'a higher-risk opportunity within your ceiling; bravery favours challenge':'a controlled dungeon with a reliable return';
     const reason=(c.name+' chose '+destination+': '+description+'. '+(ad?'Estimated '+Math.round(chance*100)+'% success; expected '+expected.toFixed(1)+' gold after entry and dispatch.':'A round-trip ferry route is available.')).slice(0,240);

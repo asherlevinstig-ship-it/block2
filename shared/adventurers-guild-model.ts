@@ -1,7 +1,8 @@
+import {readAdventurerRecord,type AdventurerRecord} from './adventurer-journal';
 import {readGuildOrders,type GuildOrders} from './guild-orders-model';
 import {readCitizenFerryJourney,type CitizenFerryLeg} from './citizen-ferry-journey-model';
-export type AdventurerProgress={xp:number;recoveryUntil:number;duty?:string};
-export function readAdventurer(raw:any):AdventurerProgress|undefined{if(!raw||!Number.isSafeInteger(raw.xp)||raw.xp<0||raw.xp>100||!Number.isSafeInteger(raw.recoveryUntil)||raw.recoveryUntil<0)return;return {xp:raw.xp,recoveryUntil:raw.recoveryUntil,...(typeof raw.duty==='string'&&raw.duty.length<=180?{duty:raw.duty}:{})};}
+export type AdventurerProgress={record?:AdventurerRecord;readyAt?:number;xp:number;recoveryUntil:number;duty?:string};
+export function readAdventurer(raw:any):AdventurerProgress|undefined{if(!raw||!Number.isSafeInteger(raw.xp)||raw.xp<0||raw.xp>100||!Number.isSafeInteger(raw.recoveryUntil)||raw.recoveryUntil<0)return;return {...(readAdventurerRecord(raw.record)?{record:readAdventurerRecord(raw.record)}:{}),...(Number.isSafeInteger(raw.readyAt)&&raw.readyAt>0?{readyAt:raw.readyAt}:{}),xp:raw.xp,recoveryUntil:raw.recoveryUntil,...(typeof raw.duty==='string'&&raw.duty.length<=180?{duty:raw.duty}:{})};}
 export const adventurerRank=(xp:number)=>({name:xp<20?'Trainee':xp<40?'Novice':xp<70?'Delver':'Veteran',level:1+Math.floor(xp/20)});
 export type GuildMission={automatic?:boolean;allowance?:number;budgetAt?:number;id:string;citizen:string;name:string;kind:'explore'|'dungeon';target:string;targetName:string;phase:'outward'|'adventure'|'return';startedAt:number;arrivalAt:number;resolveAt:number;returnAt:number;outward:CitizenFerryLeg[];inward:CitizenFerryLeg[];run?:string;result?:string;success?:boolean;gold:number;scrap:number};
 export type AdventurersGuild={orders?:GuildOrders;sequence:number;members:string[];training?:{citizen:string;name:string;endsAt:number};mission?:GuildMission;history:{at:number;name:string;text:string}[];scrap:number;discoveries:{id:string;name:string;at:number;report:string}[]};
