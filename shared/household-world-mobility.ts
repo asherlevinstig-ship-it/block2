@@ -1,3 +1,4 @@
+import {citizenGiftAttraction,citizenGiftBond} from './citizen-gift-life';
 import {citizenLivingBusy,citizenFurnitureKey,citizenLivingBenefit} from './citizen-living-model';
 import {citizenCareerBusy} from './citizen-career-model';
 import {noteHouseholdBudget} from './household-budget-model';
@@ -89,7 +90,7 @@ function migrationHome(d:IslandDevelopment,uid:string){
 }
 export function householdKingdomFit(source:IslandDevelopment,c:HouseholdCitizen,target:IslandDevelopment,at:number,promised?:CitizenJob){
  const p=c.personalityProfile??seededNpcPersonality(c.id),q=kingdomQuality(target,at),food=householdFoodReliability(target,at),job=householdWorkOffer(target,c,at,source===target,promised);
- return {score:(source===target?Math.min(5,citizenLivingBenefit(c,source,at)):0)+livingCostInfluence(target,at,job?2.5:0)+food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.'};
+ const gift=food>=40&&q.safety>=70?citizenGiftAttraction(target,c.life,p,job??'rest'):0,bond=source===target?citizenGiftBond(source,c.life,c.work?.job??'rest',at).retention:0;return {score:gift+bond+(source===target?Math.min(5,citizenLivingBenefit(c,source,at)):0)+livingCostInfluence(target,at,job?2.5:0)+food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:(job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.')+(gift?' Suitable facilities for my awakened gift.':'')};
 }
 export function householdMigrationReadiness(d:IslandDevelopment,c:HouseholdCitizen,at:number){
  if((c.mobility?.nextReviewAt??0)>at)return 'Reviewing the previous decision before considering another move.';
