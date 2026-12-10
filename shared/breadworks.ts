@@ -1,0 +1,15 @@
+import type {IslandDevelopment} from './island-development';
+import {hasIslandBuilding,islandProjectEntrance} from './island-planning';
+import {kingdomPopulation} from './kingdom-population';
+import {mealCapacity} from './island-food';
+export type BreadJob='miller'|'baker';
+export const breadworksCapacity=(d:IslandDevelopment,good:'flour'|'bread')=>(good==='flour'?64:32)*(hasIslandBuilding(d,'granary')?2:1);
+export const breadReserve=(d:IslandDevelopment)=>hasIslandBuilding(d,'bakery')?Math.min(32,Math.max(8,kingdomPopulation(d).foodPerBreak*2)):0;
+export const flourReserve=(d:IslandDevelopment)=>hasIslandBuilding(d,'bakery')?8:0;
+export function breadWorkPoint(d:IslandDevelopment,job:BreadJob){const id=job==='miller'?'mill':'bakery',p=d.projects.find(p=>p.id===id&&hasIslandBuilding(d,id));return p?{...islandProjectEntrance(p),id}:undefined;}
+export function breadWorkPossible(d:IslandDevelopment,job:BreadJob){return !!breadWorkPoint(d,job)&&(job==='miller'?d.survey.grain>=2&&d.flour<=breadworksCapacity(d,'flour')-2:d.flour>=2&&d.bread<=breadworksCapacity(d,'bread')-4);}
+/** One actual paid worker effort. Inputs rechecked and consumed once, on completed batch. */
+export function advanceBreadWork(d:IslandDevelopment,job:BreadJob,at:number){if(!breadWorkPossible(d,job))return false;const b=d.breadworks??={millWork:0,bakeWork:0,millAt:0,bakeAt:0,flourAt:0,breadAt:0,milled:0,baked:0};if(job==='miller'){b.millAt=at;if(b.millWork===0){b.millWork=1;return true;}d.survey.grain-=2;d.flour+=2;b.millWork=0;b.flourAt=at;b.milled=Math.min(1000000000,b.milled+1);}else{b.bakeAt=at;if(b.bakeWork===0){b.bakeWork=1;return true;}d.flour-=2;d.bread+=4;b.bakeWork=0;b.breadAt=at;b.baked=Math.min(1000000000,b.baked+1);}return true;}
+/** Loaves become two meal portions only when a real shared meal is needed, within pantry capacity. */
+export function supplyBreadMeals(d:IslandDevelopment,needed:number){if(!Number.isFinite(needed)||needed<=d.meals||!d.bread)return 0;const loaves=Math.min(d.bread,Math.ceil((needed-d.meals)/2),Math.max(0,Math.floor((mealCapacity(d)-d.meals)/2)));if(loaves>0){d.bread-=loaves;d.meals+=loaves*2;}return loaves;}
+export function breadWorkStatus(d:IslandDevelopment,job:BreadJob){if(!breadWorkPoint(d,job))return 'Waiting · Build a '+(job==='miller'?'Mill':'Bakery');if(job==='miller')return d.survey.grain<2?'Waiting · Needs 2 grain':d.flour>breadworksCapacity(d,'flour')-2?'Waiting · Flour store full':'Milling · '+(d.breadworks?.millWork??0)+'/2 efforts · 2 grain → 2 flour';return d.flour<2?'Waiting · Needs 2 flour':d.bread>breadworksCapacity(d,'bread')-4?'Waiting · Bread store full':'Baking · '+(d.breadworks?.bakeWork??0)+'/2 efforts · 2 flour → 4 loaves';}

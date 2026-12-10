@@ -1,3 +1,4 @@
+import {supplyBreadMeals} from './breadworks';
 import {farmhousePreferred,farmhousePoint,advanceWheatWork,farmhouseReady,kitchenIngredient,consumeKitchenIngredients,wheatFieldView} from './farmhouse';
 import {townUpgradeComplete} from './town-upgrades-model';
 import {improvementWorkRate} from './citizen-improvements';
@@ -20,7 +21,7 @@ export function foodWorkPoint(d:IslandDevelopment,job:'farmer'|'cook'){
  if(job==='farmer'&&farmhousePreferred(d))return farmhousePoint(d);const id=job==='farmer'?'vegetable-patch':'kitchen',p=d.projects.find(p=>p.id===id&&projectComplete(p));if(!p)return;
  const q=islandProjectEntrance(p),r=p.rotation*Math.PI/2;return {x:q.x+Math.cos(r)*2-(job==='cook'?Math.sin(r)*1.5:0),z:q.z+Math.sin(r)*2+(job==='cook'?Math.cos(r)*1.5:0),id};
 }
-export function kitchenSite(d:IslandDevelopment){return d.projects.find(p=>p.id==='kitchen'&&projectComplete(p));}
+export function kitchenSite(d:IslandDevelopment){return d.projects.find(p=>p.id==='kitchen'&&projectComplete(p))??d.projects.find(p=>p.id==='bakery'&&projectComplete(p));}
 /** Shared break seats stay outside the kitchen collision footprint. */
 export function mealSeat(d:IslandDevelopment,i:number){const social=residentTavernSeat(d,i);if(social)return social;const p=kitchenSite(d);if(!p)return;const q=islandProjectEntrance(p),r=p.rotation*Math.PI/2,t=i<3?(i-1)*1.8:(i-3-2)*1.4,offset=i<3?2.5:5;return {x:q.x+Math.cos(r)*t-Math.sin(r)*offset,z:q.z+Math.sin(r)*t+Math.cos(r)*offset,heading:-p.rotation*90+(i<3?0:180)};}
 export function residentMealBreak(d:IslandDevelopment,i:number,now:number){const w=d.residents[i];return !!kitchenSite(d)&&w.mealAt>0&&now>=w.mealAt&&now<w.mealAt+mealBreakDuration;}
@@ -32,7 +33,7 @@ export function advanceResidentFood(d:IslandDevelopment,i:number,at:number){
  if(due<=w.foodAt||due<=origin)return false;
  if(w.fedUntil>due){w.foodAt=due;return true;}
  const missed=Math.floor((due-w.foodAt)/mealInterval)||1;w.foodAt=due;w.hunger=Math.max(0,w.hunger-20*missed);w.mealAt=due;
- if(d.meals>0){d.meals--;w.hunger=Math.min(100,w.hunger+60);w.fedUntil=due+mealInterval;}return true;
+ supplyBreadMeals(d,1);if(d.meals>0){d.meals--;w.hunger=Math.min(100,w.hunger+60);w.fedUntil=due+mealInterval;}return true;
 }
 export function residentWorkRate(d:IslandDevelopment,i:number,at:number){const w=d.residents[i],base=!kitchenSite(d)?1:w.fedUntil>at?1.1:w.hunger<=20?.75:1;return improvementWorkRate(d,w.job)*citizenWorkMagic(w.citizen?.life,w.job,at)*residentRestRate(d,i)*base*(w.goods.blacksmith>=3?1.15:w.goods.blacksmith>=2?1.1:w.goods.blacksmith?1.05:1)*(1+residentWorkBonus(d,i)/100);}
 export function foodCondition(d:IslandDevelopment,i:number,now=Date.now()){const w=d.residents[i];if(!kitchenSite(d))return 'Food needs begin when your Kitchen is complete';return 'Hunger '+w.hunger+'/100 · '+(residentMealBreak(d,i,now)?'Meal break':w.fedUntil>now?'Well fed · +10% work':w.hunger<=20?'Hungry · 75% work speed':'Normal work speed');}

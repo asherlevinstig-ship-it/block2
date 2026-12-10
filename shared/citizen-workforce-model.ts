@@ -1,6 +1,6 @@
 import {awakeningEvent,citizenClasses,type CitizenAwakening} from './citizen-awakening-model';
 import {readSettlementEmployment,type SettlementEmployment} from './settlement-offer-model';
-export const citizenJobs=['rest','wood','stone','build','farmer','cook'] as const;
+export const citizenJobs=['rest','wood','stone','build','farmer','cook','miller','baker'] as const;
 export type CitizenJob=typeof citizenJobs[number];
 export type CitizenWork={settlement?:SettlementEmployment;lastDeliveredAt?:number;job:CitizenJob;manual?:CitizenJob;lastAt:number;savings:number;xp:number;completed:number;status:string;task?:{job:CitizenJob;target:string;startedAt:number;endsAt:number;from:{x:number;z:number};to:{x:number;z:number}}};
 export type CitizenWorkforce={enabled:boolean;startedAt:number;lastAt:number;paid:number;completed:number};

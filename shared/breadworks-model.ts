@@ -1,0 +1,2 @@
+export type Breadworks={millWork:number;bakeWork:number;millAt:number;bakeAt:number;flourAt:number;breadAt:number;milled:number;baked:number};
+export function readBreadworks(raw:unknown):Breadworks|undefined{const r=raw as any,n=(v:unknown,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&Number(v)>=0?Math.min(max,Number(v)):0;return r&&typeof r==='object'?{millWork:n(r.millWork,1),bakeWork:n(r.bakeWork,1),millAt:n(r.millAt),bakeAt:n(r.bakeAt),flourAt:n(r.flourAt),breadAt:n(r.breadAt),milled:n(r.milled,1000000000),baked:n(r.baked,1000000000)}:undefined;}
