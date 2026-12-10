@@ -1,3 +1,4 @@
+import {schoolPoint} from './kingdom-school';
 import {innPoint} from './kingdom-inn';
 import {bakeryProductionGoal} from './breadworks';
 import {breadWorkPossible,breadReserve,flourReserve} from './breadworks';
@@ -46,6 +47,7 @@ type Owner={x:number;z:number;wood:number;combatLoot?:string};
 type Task={shift?:'day'|'night';job:ResidentJob;priority:number;reason:string;store?:'tavern'|'bakery'|'blacksmith'|'tailor'|'potions'|'kitchen'};
 const same=(w:IslandDevelopment['residents'][number],t:Task)=>w.job===t.job&&(!t.shift||w.shift===t.shift)&&(t.job!=='shopkeeper'||w.shopStore===t.store);
 export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopment,at=Date.now()):Task[]{const tasks:Task[]=[],s=d.steward,add=(job:ResidentJob,priority:number,reason:string,store?:Task['store'],shift?:Task['shift'])=>tasks.push({job,priority,reason,...(store?{store}:{}),...(shift?{shift}:{})}),cashLow=kingdomCashPosition(d).low,population=kingdomPopulation(d),food=kingdomFoodPlan(d),retail=retailProductionTargets(d,at),mealGoal=Math.max(food.meals,retail.meals),dayShift=d.schedulesStartedAt?'day' as const:undefined,hungry=d.meals+d.bread*2<Math.max(2,population.foodPerBreak),kitchen=hasIslandBuilding(d,'kitchen'),farm=farmhouseReady(d)||hasIslandBuilding(d,'vegetable-patch')||!!discoveredDeposit(d,'farmer');
+ if(schoolPoint(d)){add('teacher',66,'Teach practical skills during citizen free time.',undefined,dayShift);if(d.schedulesStartedAt)add('teacher',65,'Offer evening classes after the day shift.',undefined,'night');}
  if(innPoint(d)){add('innkeeper',70,'Prepare guest rooms and host paying travellers.',undefined,dayShift);if(d.schedulesStartedAt)add('innkeeper',69,'Keep Inn reception covered for evening guests.',undefined,'night');}
  if(!kitchen&&hasIslandBuilding(d,'bakery')&&farmhouseReady(d)&&d.survey.grain<farmhouseReserve(d))add('farmer',hungry?105:80,'Grow grain for the Mill and Bakery.',undefined,dayShift);
  if(d.bread<bakeryProductionGoal(d,at)&&breadWorkPossible(d,'baker'))add('baker',hungry?112:76,'Bake bread for local meals before surplus exports.',undefined,dayShift);if(d.flour<flourReserve(d)&&breadWorkPossible(d,'miller'))add('miller',hungry&&!kitchen?108:72,'Mill grain to keep the Bakery supplied.',undefined,dayShift);
