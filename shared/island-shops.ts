@@ -1,3 +1,4 @@
+import {innAction} from './kingdom-inn';
 import {upgradeCottageComfort} from './cottage-comfort';
 import {serveResidentMeals} from './resident-meals';
 import {kingdomDungeonAction} from './kingdom-dungeon';
@@ -18,6 +19,7 @@ export type IslandCustomer=TailorOwner&{wood:number;ironSword:boolean;windglassS
 export function healingPotionBlock(h:{health:number;rideMode:string;castAt:number;woodcutTree:string;combatLoot?:string},now=Date.now()){const d=islandDevelopment(h);if(h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree)return 'Finish your activity on foot before drinking a potion.';if(!d.potions)return 'Buy Healing Potions from your Potion Shop.';if(h.health>=100)return 'Your health is already full.';if(now<d.potionReadyAt)return 'Potion ready in '+Math.ceil((d.potionReadyAt-now)/1000)+'s.';return '';}
 export function islandShopAction(h:IslandCustomer,payload:unknown,now=Date.now()){
  const p=payload as {shop?:unknown;action?:unknown;id?:unknown},fail=(message:string)=>({ok:false as const,message});if(!p||typeof p!=='object')return fail('Choose a shop item.');
+ if(p.shop==='inn')return innAction(h,payload);
  if(p.shop==='potions'&&p.action==='serve-meals')return serveResidentMeals(h,now);
  if(p.shop==='cottage-comfort')return upgradeCottageComfort(h,payload);
  if(p.shop==='kingdom-dungeon')return kingdomDungeonAction(h,payload,now);

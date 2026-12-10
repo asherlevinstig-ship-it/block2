@@ -1,6 +1,6 @@
 import type {ResidentWork,ResidentJob} from './island-development';
 export const ambitionKinds=['workshop','business','expansion','abroad'] as const;
-export const ambitionJobs=['wood','stone','build','smith','tailor','gardener','alchemist','farmer','cook','miller','baker','shopkeeper','carpenter','courier'] as const;
+export const ambitionJobs=['wood','stone','build','smith','tailor','gardener','alchemist','farmer','cook','miller','baker','innkeeper','shopkeeper','carpenter','courier'] as const;
 export const ambitionStores=['blacksmith','tailor','potions','kitchen'] as const;
 export type ResidentAmbition={kind:typeof ambitionKinds[number];subject:string;startedAt:number;origin:string;reason:string;progressAt:number;observed:number;baselineSales:number;targetSetAt:number;investedAt?:number};
 export type ResidentAmbitions={active?:ResidentAmbition;nextAt:number;history:{kind:ResidentAmbition['kind'];subject:string;at:number;outcome:'completed'|'reconsidered'}[]};

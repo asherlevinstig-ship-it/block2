@@ -1,6 +1,6 @@
 import type {IslandDevelopment,ResidentJob} from './island-development';
 export type SettlementEmployment={job:ResidentJob;until:number;credit:number};
-const jobs=['wood','stone','build','farmer','cook','miller','baker','smith','tailor','gardener','alchemist','shopkeeper','carpenter','courier'];
+const jobs=['wood','stone','build','farmer','cook','miller','baker','innkeeper','smith','tailor','gardener','alchemist','shopkeeper','carpenter','courier'];
 export const householdOfferWages=4,settlementEmploymentDuration=2400000;
 export function readSettlementEmployment(raw:unknown):SettlementEmployment|undefined{const r=raw as any;return r&&jobs.includes(r.job)&&Number.isSafeInteger(r.until)&&r.until>0&&Number.isSafeInteger(r.credit)&&r.credit>=0&&r.credit<=20?{job:r.job,until:r.until,credit:r.credit}:undefined;}
 export function validOfferFunding(v:unknown){return Number.isSafeInteger(v)&&Number(v)>=0&&Number(v)<=20?Number(v):0;}

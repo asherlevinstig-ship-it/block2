@@ -12,7 +12,8 @@ export function shopReplenishment(d:IslandDevelopment,store:VisitorStore,at:numb
 }
 /** Paid recipes still consume physical inputs; these are only bounded planning targets. */
 export function retailProductionTargets(d:IslandDevelopment,at:number){
+ const inn=hasIslandBuilding(d,'inn')?(d.inn?.rooms.filter(r=>!r.ready&&!r.guest).length??2):0;
  const tavern=hasIslandBuilding(d,'tavern')?shopReplenishment(d,'tavern',at):undefined;
  const potion=hasIslandBuilding(d,'potions')?shopReplenishment(d,'potions',at):undefined,kitchen=hasIslandBuilding(d,'kitchen')?shopReplenishment(d,'kitchen',at):undefined;
- return {potions:Math.min(999,d.potionTarget+(potion?.missing??0)),herbs:Math.min(30,Math.max(d.trade.reserves.herbs,(potion?.missing??0)*2,d.trade.reserves.herbs+(tavern?.missing??0))),meals:Math.min(mealCapacity(d),kingdomPopulation(d).foodPerBreak*2+(kitchen?.missing??0)+(tavern?.missing??0))};
+ return {potions:Math.min(999,d.potionTarget+(potion?.missing??0)),herbs:Math.min(30,Math.max(d.trade.reserves.herbs,(potion?.missing??0)*2,d.trade.reserves.herbs+(tavern?.missing??0)+inn)),meals:Math.min(mealCapacity(d),kingdomPopulation(d).foodPerBreak*2+(kitchen?.missing??0)+(tavern?.missing??0)+inn)};
 }

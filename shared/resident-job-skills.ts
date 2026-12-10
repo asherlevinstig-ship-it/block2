@@ -1,6 +1,6 @@
 import type {IslandDevelopment,ResidentJob,ResidentWork} from './island-development';
 import {masteryThresholds,residentMastery} from './resident-profiles';
-export const residentJobNames:Record<ResidentJob,string>={miller:'Milling',baker:'Baking',guard:'Guard duty',courier:'Delivery',carpenter:'Carpentry',rest:'Resting',wood:'Woodcutting',stone:'Mining',cook:'Cooking',build:'Building',smith:'Smithing',tailor:'Tailoring',gardener:'Gardening',alchemist:'Alchemy',farmer:'Farming',shopkeeper:'Shopkeeping'};
+export const residentJobNames:Record<ResidentJob,string>={innkeeper:'Innkeeper',miller:'Milling',baker:'Baking',guard:'Guard duty',courier:'Delivery',carpenter:'Carpentry',rest:'Resting',wood:'Woodcutting',stone:'Mining',cook:'Cooking',build:'Building',smith:'Smithing',tailor:'Tailoring',gardener:'Gardening',alchemist:'Alchemy',farmer:'Farming',shopkeeper:'Shopkeeping'};
 const ranks=['Learner','Practised','Skilled','Expert','Master'];
 function perks(job:ResidentJob,level:number){return {timber:job==='wood'?Math.floor((level-1)/2):0,stone:job==='stone'?Math.floor((level-1)/2):0,ironEvery:job==='stone'&&level>=2?[0,0,6,4,3,2][level]:0,meals:job==='cook'?3+Math.floor(level/2):3};}
 export function residentJobPerks(d:IslandDevelopment,i:number,job=d.residents[i].job){return perks(job,residentMastery(d.residents[i].jobXP[job]??0).level);}
