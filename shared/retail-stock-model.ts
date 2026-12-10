@@ -5,7 +5,7 @@ import type {IslandDevelopment} from './island-development';
 export type ShopStockHold={id:string;source:string;store:VisitorStore;createdAt:number;expiresAt:number;good?:ShopProductGood;listing?:number};
 export type ShopDemandSignal={at:number;store:VisitorStore;kind:'sale'|'missed';quantity:number;good?:ShopProductGood};
 export const retailDemandWindow=600000,shopHoldLimit=128;
-const stores=['blacksmith','tailor','potions','kitchen'],time=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>0;
+const stores=['bakery','blacksmith','tailor','potions','kitchen'],time=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>0;
 export function readShopStockHolds(raw:unknown):ShopStockHold[]{const seen=new Set<string>();return (Array.isArray(raw)?raw.slice(-shopHoldLimit):[]).flatMap(r=>{
  if(!r||typeof r.id!=='string'||!r.id||r.id.length>160||seen.has(r.id)||typeof r.source!=='string'||!r.source||r.source.length>160||!stores.includes(r.store)||!time(r.createdAt)||!time(r.expiresAt)||r.expiresAt<=r.createdAt||r.expiresAt-r.createdAt>1800000||r.good!==undefined&&(!residentProduct(r.good)||residentProduct(r.good)!.store!==r.store||!time(r.listing))||r.listing!==undefined&&!r.good)return [];
  seen.add(r.id);return [{id:r.id,source:r.source,store:r.store,createdAt:r.createdAt,expiresAt:r.expiresAt,...(r.good?{good:r.good,listing:r.listing}:{})}];

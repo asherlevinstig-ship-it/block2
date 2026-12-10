@@ -1,3 +1,4 @@
+import type {VisitorStore} from './capital-visitors';
 import {readBusinessTrading,noteBusinessFlow,type BusinessTrading} from './business-trading-model';
 import {noteHouseholdBudget} from './household-budget-model';
 import {noteRetailDemand} from './retail-stock-model';
@@ -16,10 +17,10 @@ export function readResidentBusinesses(raw:unknown):ResidentBusiness[]|undefined
 export function businessForStore(d:Pick<IslandDevelopment,'businesses'>,store:string){return d.businesses?.find(b=>b.store===store&&(b.state==='active'||b.state==='paused'));}
 export function businessOperator(d:Pick<IslandDevelopment,'businesses'>,w:Pick<ResidentWork,'citizen'|'job'|'shopStore'>){return w.citizen&&w.job==='shopkeeper'&&d.businesses?.some(b=>b.owner===w.citizen!.uid&&b.store===w.shopStore&&(b.state==='active'||b.state==='paused'));}
 export function businessOwnerIndex(d:IslandDevelopment,b:ResidentBusiness){return d.residents.findIndex((w,i)=>w.citizen?.uid===b.owner&&w.present&&d.cottages[i].builtAt>0&&d.cottages[i].wood>=20);}
-export function businessOwnedSale(d:IslandDevelopment,store:BusinessStore){const b=businessForStore(d,store);return b&&b.ownedStock>0&&d.visitors.shelves[store].stock<=b.ownedStock?b:undefined;}
-export function businessCanSell(d:IslandDevelopment,store:BusinessStore,price:number){const b=businessOwnedSale(d,store);return !b||b.capital+price-Math.ceil(price*businessTaxPercent/100)<=businessCapitalLimit;}
+export function businessOwnedSale(d:IslandDevelopment,store:VisitorStore){const b=businessForStore(d,store);return b&&b.ownedStock>0&&d.visitors.shelves[store].stock<=b.ownedStock?b:undefined;}
+export function businessCanSell(d:IslandDevelopment,store:VisitorStore,price:number){const b=businessOwnedSale(d,store);return !b||b.capital+price-Math.ceil(price*businessTaxPercent/100)<=businessCapitalLimit;}
 /** Called before shelf decrement. Municipal goods sell first, so existing public stock never becomes private profit. */
-export function businessSale(d:IslandDevelopment,store:BusinessStore,price:number,at:number){
+export function businessSale(d:IslandDevelopment,store:VisitorStore,price:number,at:number){
  const b=businessOwnedSale(d,store);if(!b){if(price>0){recordSpecialitySale(d,store,at);noteRetailDemand(d,store,at,'sale');}return price;}
  b.ownedStock--;const income=businessRevenue(d,b,price,at);if(price>0)noteRetailDemand(d,store,at,'sale');return income;
 }

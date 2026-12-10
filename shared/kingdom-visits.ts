@@ -34,11 +34,11 @@ export function buyKingdomGoods(buyer:{x:number;z:number;gold:number;health:numb
  const shelf=d.visitors.shelves[g.id];if(!availableShelfStock(d,g.id,now))return fail('This shop is sold out or its remaining goods are reserved for arriving customers.');if(buyer.gold<shelf.price)return fail('You need '+shelf.price+' gold.');
  if(d.economy.treasury+shelf.price>4294967295||!businessCanSell(d,g.id,shelf.price))return fail('The host treasury is full.');
  const own=readCombatLoot(buyer.combatLoot),inventory=islandDevelopment(buyer);
- if(g.id==='potions'&&inventory.potions>=999||g.id==='blacksmith'&&inventory.travelTools>=999||g.id==='tailor'&&inventory.travelCloaks>=999)return fail('Your purchased supplies are full.');
+ if(g.id==='bakery'&&inventory.bread>=4294967295||g.id==='potions'&&inventory.potions>=999||g.id==='blacksmith'&&inventory.travelTools>=999||g.id==='tailor'&&inventory.travelCloaks>=999)return fail('Your purchased supplies are full.');
  if(g.id==='kitchen'&&buyer.health>=100)return fail('You are already at full health. Buy a meal when you need healing.');
  advanceFounding(d);recordTradeProof(d,g.id,1,now);const businessIncome=businessSale(d,g.id,shelf.price,now);shelf.stock--;d.visitors.sales=Math.min(1e9,d.visitors.sales+1);d.visitors.income=Math.min(Number.MAX_SAFE_INTEGER,d.visitors.income+shelf.price);d.visitors.receipts.push({at:now,name:(buyer.name??'Guest').slice(0,20),store:g.id,outcome:'bought',gold:shelf.price,source:'player'});d.visitors.receipts=d.visitors.receipts.slice(-12);buyer.gold-=shelf.price;recordProsperityTrade(inventory,'import',shelf.price,now);recordProsperityTrade(d,'export',shelf.price,now);d.economy.treasury+=businessIncome;
  d.economy.ledger.push({at:now,kind:'capital-sale',amount:businessIncome});d.economy.ledger=d.economy.ledger.slice(-96);
- if(g.id==='potions')inventory.potions++;else if(g.id==='kitchen')buyer.health=Math.min(100,buyer.health+25);else if(g.id==='blacksmith')inventory.travelTools++;else inventory.travelCloaks++;
+ if(g.id==='bakery')inventory.bread++;else if(g.id==='potions')inventory.potions++;else if(g.id==='kitchen')buyer.health=Math.min(100,buyer.health+25);else if(g.id==='blacksmith')inventory.travelTools++;else inventory.travelCloaks++;
  own.island=inventory;buyer.combatLoot=JSON.stringify(own);advanceFounding(d);const hostBook=readCombatLoot(host.combatLoot);hostBook.island=d;host.combatLoot=JSON.stringify(hostBook);
  return {ok:true as const,message:'Bought '+g.name+' · −'+shelf.price+' gold.'+(g.id==='blacksmith'||g.id==='tailor'?' Give it to a resident at your Town Hall.':'')};
 }
