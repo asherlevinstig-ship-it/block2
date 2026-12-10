@@ -2,7 +2,7 @@ import {kingdomCashPosition} from './kingdom-finance';
 import {islandDevelopment,hallBuilt,islandHall,type IslandDevelopment} from './island-development';
 import {readCombatLoot} from './combat-loot';
 import {personalIslandRegion} from './personal-island';
-export const hallUpgrades=[{tier:2,name:'Settlement Hall',gold:250,wood:60,stone:30,level:3,unlocks:['5 cottage plots · Up to 5 residents','Granary · 60 vegetables and 24 meals'],description:'Stone frontage, blue banners and warm entrance lanterns.'},{tier:3,name:'Grand Island Hall',gold:800,wood:120,stone:70,level:6,unlocks:['8 cottage plots · Up to 8 residents','Trading House · 25% more gold from merchant sales'],description:'A raised central crest, gold trim and ceremonial entrance pillars.'}] as const;
+export const hallUpgrades=[{tier:2,name:'Settlement Hall',gold:250,wood:60,stone:30,level:3,unlocks:['5 cottage plots · Up to 5 residents','Granary · 60 vegetables and 24 meals'],description:'Stone frontage, blue banners and warm entrance lanterns.'},{tier:3,name:'Grand Island Hall',gold:800,wood:120,stone:70,level:6,unlocks:['8 cottage plots · Up to 8 residents','Trading House · 25% more gold from merchant sales','Town upgrades · Townhouses, Cookhouse and Market Hall'],description:'A raised central crest, gold trim and ceremonial entrance pillars.'}] as const;
 export function townHallTier(d:IslandDevelopment){return hallBuilt(d)?d.hall.tier:0;}
 export function requiredHallTier(id:string){return id==='granary'||id==='dungeon-gate'||id==='adventurers-guild'?2:id==='trading-house'?3:1;}
 /** Derived from persisted earned skills and combat progress, never a client-supplied level. */

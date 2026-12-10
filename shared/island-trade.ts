@@ -1,3 +1,4 @@
+import {townUpgradeComplete} from './town-upgrades-model';
 import {constructionSupplyReserve} from './construction-supply';
 import {tradePortReady,recordTradePortShipment} from './trade-port';
 import {recordTradeProof} from './kingdom-trade-reputation';
@@ -34,4 +35,4 @@ export function islandTradeAction(h:{x:number;z:number;wood:number;gold:number;h
  else return fail('Choose a merchant action.');advanceFounding(d);const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message};
 }
 
-export const merchantPriceBonus=(d:IslandDevelopment)=>(hasIslandBuilding(d,'trading-house')?25:0)+(tradePortReady(d)?10:0)+merchantStanding(d).bonus;
+export const merchantPriceBonus=(d:IslandDevelopment)=>(hasIslandBuilding(d,'trading-house')?(townUpgradeComplete(d,'trading-house')?40:25):0)+(tradePortReady(d)?10:0)+merchantStanding(d).bonus;

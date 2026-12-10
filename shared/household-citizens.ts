@@ -4,7 +4,7 @@ import {citizenPublicStop,citizenMealStop} from './citizen-public-life';
 import {islandDeparture} from './personal-island';
 import {citizenWorldAway,citizenSettlingIn,citizenArrivalDuration} from './citizen-world-mobility-model';
 import type {CitizenJob} from './citizen-workforce-model';
-import {citizenHomeSites,citizenHomeBuilt} from './citizen-housing';
+import {citizenHomeSites,citizenHomeBuilt,citizenHomePlaces} from './citizen-housing';
 import {activeChildCare,dependentChildren} from './citizen-families-model';
 import {activeHomeMove,homeHasSpace,reservedHomeSpaces,residentHomeId} from './citizen-residence';
 import {newAdultLife} from './citizen-life-model';
@@ -21,8 +21,8 @@ export function syncHouseholdCitizens(d:IslandDevelopment,arrival?:{home:string;
  const add=(home:string,names:string[]|undefined,at:number,size:number)=>{for(let member=0;member<size&&(p.citizens?.length??0)<citizenRosterLimit;member++){const id='hh:'+String(d.worldSlot??'local')+':'+(p.startedAt||d.kingdom.startedAt||d.hall.builtAt||1)+':'+(++serial),seed=citizenHash(id),name=names?.[member]||firstNames[seed%firstNames.length];p.citizens!.push({id,...(arrival?{life:newAdultLife(id,at)}:{}),name,home,appearance:citizenHash(name)%256,personality:householdTraits[seed%householdTraits.length],joinedAt:at});}};
  if(!p.citizens){p.citizens=[];for(const home of homes.filter(home=>{const i=d.cottages.findIndex(c=>c.id===home.id);return i>=0&&residentPresent(d,i);}).slice(0,p.households))add(home.id,undefined,p.startedAt||d.kingdom.startedAt||d.hall.builtAt||1,2);}
  // Existing individuals are never removed, refilled or assigned another identity to match a counter.
- if(arrival&&homes.some(h=>h.id===arrival.home)&&!p.citizens.some(c=>c.home===arrival.home)){
-  const occupied=d.residents.filter((w,i)=>residentPresent(d,i)&&residentHomeId(d,i)===arrival.home).length+(d.population.families?.children.filter(c=>!c.adultAt&&c.home===arrival.home).length??0),room=Math.max(0,3-occupied-reservedHomeSpaces(d,arrival.home));
+ if(arrival&&homes.some(h=>h.id===arrival.home)&&(!p.citizens.some(c=>c.home===arrival.home)||citizenHomePlaces(d,arrival.home)>3)){
+  const occupied=d.residents.filter((w,i)=>residentPresent(d,i)&&residentHomeId(d,i)===arrival.home).length+(d.population.families?.children.filter(c=>!c.adultAt&&c.home===arrival.home).length??0),room=Math.max(0,citizenHomePlaces(d,arrival.home)-occupied-p.citizens.filter(c=>c.home===arrival.home).length-reservedHomeSpaces(d,arrival.home));
   add(arrival.home,arrival.names,arrival.at,Math.min(2,arrival.names?.length??2,room));
  }
  p.households=new Set(p.citizens.filter(c=>c.mobility?.move?.phase!=='journey').map(c=>c.home||'unhoused:'+c.id)).size;p.nextCitizen=serial;p.rosterVersion=1;

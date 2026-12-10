@@ -1,3 +1,4 @@
+import {citizenHomePlaces} from './citizen-housing';
 import {citizenHomeSites,citizenHomeBuilt} from './citizen-housing';
 import {citizenRosterLimit} from './household-citizens-model';
 import type {IslandDevelopment} from './island-development';
@@ -20,7 +21,7 @@ export function familyDesire(p:PartnershipPerson,at:number){if(!p.healthy||citiz
 export function childTemperament(id:string,a:NpcPersonality,b:NpcPersonality):NpcPersonality{const variation=seededNpcPersonality(id+':individual');return Object.fromEntries(npcTraits.map(t=>[t,clamp((a[t]+b[t])*.2+variation[t]*.6)])) as NpcPersonality;}
 export function childHomePoint(d:IslandDevelopment,home:string){const site=citizenHomeSites(d).find(c=>c.id===home);if(!site)return;const door=islandCottageDoor(site);return [{x:door.x+1.4,z:door.z+1.3},{x:door.x-1.4,z:door.z+1.3},{x:door.x,z:door.z+2.5}].find(p=>residentLifeTargetSafe(d,p));}
 export function familyConditions(d:IslandDevelopment,a:PartnershipPerson,b:PartnershipPerson,at:number,plan?:FamilyPlan){if(citizenAge(a.life,at)<18||citizenAge(b.life,at)<18||closelyRelated(a.life,b.life))return 'Only unrelated adults can make this family decision.';if(!a.life.partners.includes(b.id)||!b.life.partners.includes(a.id))return 'Both adults need an established partnership.';if(a.life.children.length||b.life.children.length||activeFamilyChildren(d).some(c=>c.home===a.home))return 'This household is already raising a child.';if(a.home!==b.home)return 'Waiting for a shared home.';if(!a.healthy||!b.healthy||activeHomeMove(d,a.id)||activeHomeMove(d,b.id))return 'Waiting until both parents are settled and well.';
- const own=plan?.choiceA&&plan.choiceB&&plan.preparedMs>0?1:0;if(homeOccupants(d,a.home)+reservedHomeSpaces(d,a.home)-own>=3||!childHomePoint(d,a.home))return 'A safe space for the child is needed at home.';
+ const own=plan?.choiceA&&plan.choiceB&&plan.preparedMs>0?1:0;if(homeOccupants(d,a.home)+reservedHomeSpaces(d,a.home)-own>=citizenHomePlaces(d,a.home)||!childHomePoint(d,a.home))return 'A safe space for the child is needed at home.';
  const allAdults=d.residents.filter(w=>w.present).length,foodNeeded=Math.max(4,allAdults+d.population.households+activeFamilyChildren(d).length+2);if(d.meals<foodNeeded||d.population.unhappyTicks>0)return 'Waiting for a reliable food reserve.';
  if(a.savings+b.savings+((a.kind==='household'||b.kind==='household')?d.population.shopping.wallet:0)<20)return 'The parents are building a savings cushion.';
  if(a.kind==='resident'&&d.residents[a.index].arrears>0||b.kind==='resident'&&d.residents[b.index].arrears>0)return 'Overdue wages need to be resolved first.';if(kingdomSafety(d,at)<90)return 'Waiting for the kingdom to be safe.';return '';}

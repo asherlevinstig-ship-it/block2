@@ -1,0 +1,14 @@
+export const townUpgradeRecipes=[
+ {kind:'townhouse',name:'Townhouse',hall:3,gold:120,wood:45,stone:25,work:4,benefit:'Housing grows from 3 to 6 places on the same plot. Residents arrive normally; no free citizens.'},
+ {kind:'cookhouse',name:'Cookhouse',hall:3,gold:180,wood:50,stone:30,work:4,benefit:'+1 meal per completed cooking batch; +24 meal and +48 vegetable storage. Uses the existing Kitchen and its workers.'},
+ {kind:'market-hall',name:'Market Hall',hall:3,gold:300,wood:70,stone:40,work:5,benefit:'Trading House merchant sale bonus rises from 25% to 40%. Actual surplus sales only; no passive gold.'}
+] as const;
+export type TownUpgradeKind=typeof townUpgradeRecipes[number]['kind'];
+export type TownUpgrade={target:string;kind:TownUpgradeKind;startedAt:number;wood:number;stone:number;work:number;completedAt:number};
+export const townUpgradeRecipe=(kind:unknown)=>townUpgradeRecipes.find(r=>r.kind===kind);
+export const townUpgradeKey=(target:string)=>'town:'+target;
+export function townUpgradeComplete(d:{townUpgrades?:TownUpgrade[]},target:string){const p=d.townUpgrades?.find(u=>u.target===target),r=p&&townUpgradeRecipe(p.kind);return !!(p&&r&&p.completedAt>0&&p.wood>=r.wood&&p.stone>=r.stone&&p.work>=r.work);}
+export function readTownUpgrades(raw:unknown):TownUpgrade[]|undefined{
+ if(!Array.isArray(raw))return;const seen=new Set<string>(),n=(v:unknown,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&Number(v)>=0?Math.min(max,Number(v)):0;
+ return raw.slice(0,42).flatMap((u:any)=>{const r=townUpgradeRecipe(u?.kind),target=u?.target,validHome=typeof target==='string'&&(/^(?:willow|meadow|sunrise|brook|cedar|fern|oak|starling)$/.test(target)||/^home:[1-9][0-9]{0,5}$/.test(target));if(!r||!n(u.startedAt)||typeof target!=='string'||seen.has(target)||!(r.kind==='townhouse'?validHome:r.kind==='cookhouse'?target==='kitchen':target==='trading-house'))return [];seen.add(target);const wood=n(u.wood,r.wood),stone=n(u.stone,r.stone),work=n(u.work,r.work);return [{target,kind:r.kind,startedAt:n(u.startedAt),wood,stone,work,completedAt:wood===r.wood&&stone===r.stone&&work===r.work?n(u.completedAt):0}];});
+}
