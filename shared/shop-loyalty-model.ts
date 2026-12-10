@@ -1,7 +1,7 @@
 import type {VisitorStore} from './capital-visitors';
 import {worldDayDurationMs} from './day-night';
 export const shopMemoryLifetime=4*worldDayDurationMs;
-const stores=['bakery','blacksmith','tailor','potions','kitchen'];
+const stores=['tavern','bakery','blacksmith','tailor','potions','kitchen'];
 export type ShopMemory={country:string;store:VisitorStore;lastAt:number;lastTrip:string;visits:number;paidVisits:number;failures:number;trust:number;failureStreak:number;lastPrice:number;quality:number;avoidUntil:number};
 export type ShopCustomer=ShopMemory&{id:string;name:string};
 const text=(v:unknown,max=160):v is string=>typeof v==='string'&&v.length>0&&v.length<=max;

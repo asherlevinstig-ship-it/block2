@@ -10,8 +10,8 @@ export type KingdomGuestEntry={at:number;name:string;kind:string;status:string;d
 export function kingdomGuestReport(d:IslandDevelopment,now:number){
  const recent=(at:number)=>at<=now&&now-at<=1800000;
  const entries:KingdomGuestEntry[]=d.visitors.receipts.filter(r=>recent(r.at)&&(r.source==='capital'||r.source==='resident')).map(r=>({
-  at:r.at,name:r.name,kind:r.source==='resident'?'Travelling resident':'Capital shopper',
-  status:r.outcome==='bought'?'Bought '+(residentProduct(r.good)?.name??visitorGoods.find(g=>g.id===r.store)!.name):({empty:'Left empty-handed: sold out',expensive:'Left: price over budget',closed:'Left: shop closed',unreachable:'Left: walking route blocked',full:'Sale paused: income storage full',pending:'Browsing'}[r.outcome]),
+  at:r.at,name:r.name,kind:r.source==='resident'?(r.store==='tavern'&&r.note==='After-work supper'?'Local resident':'Travelling resident'):'Capital shopper',
+  status:r.outcome==='bought'?'Bought '+(residentProduct(r.good)?.name??visitorGoods.find(g=>g.id===r.store)!.name):({crowded:'Terrace full',empty:'Left empty-handed: sold out',expensive:'Left: price over budget',closed:'Left: shop closed',unreachable:'Left: walking route blocked',full:'Sale paused: income storage full',pending:'Browsing'}[r.outcome]),
   detail:[r.note??(r.reason?visitReasonText[r.reason]:''),r.maker?'Made by '+r.maker.name:'',r.settlement?({considering:'Considering a move',stayed:'Staying in their home kingdom',moving:'Travelling here to settle',arrived:'Settled here'}[r.settlement]+(r.settlementReason?': '+r.settlementReason:'')):''].filter(Boolean).join(' · '),spent:r.outcome==='bought'?r.gold:0
  }));
  for(const e of d.population.events)if(recent(e.at)&&['arrival','departure','declined'].includes(e.kind))entries.push({at:e.at,name:e.guests?.join(' & ')??'A household',kind:'Settlement',status:e.kind==='arrival'?'Chose to settle · +'+e.people+' residents':e.kind==='declined'?'Declined to settle':'Left the kingdom',detail:e.reason,spent:0});
