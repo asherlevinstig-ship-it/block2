@@ -1,0 +1,2 @@
+export type FarmhouseState={work:number;lastWorkAt:number;harvestAt:number;harvestAmount:number;harvests:number};
+export function readFarmhouse(raw:unknown):FarmhouseState|undefined{const r=raw as any,n=(v:unknown,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&Number(v)>=0?Math.min(max,Number(v)):0;return r&&typeof r==='object'?{work:n(r.work,3),lastWorkAt:n(r.lastWorkAt),harvestAt:n(r.harvestAt),harvestAmount:n(r.harvestAmount,24),harvests:n(r.harvests,1000000000)}:undefined;}

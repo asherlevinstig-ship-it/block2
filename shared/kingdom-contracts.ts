@@ -1,3 +1,4 @@
+import {farmhouseReady,kitchenIngredient} from './farmhouse';
 import {recordProsperityTrade} from './kingdom-prosperity-record';
 import {retailProductionTargets} from './shop-replenishment';
 import {availableListingStock} from './retail-stock-model';
@@ -27,12 +28,12 @@ export function contractLimit(d:IslandDevelopment,good:ContractGood){const price
 export function contractNeeds(h:{wood:number},d:IslandDevelopment,at=Date.now()){
  const result:{good:ContractGood;target:number;missing:number;maxPrice:number;reason:string;workshop?:SupplyWorkshop}[]=[],population=kingdomPopulation(d);
  const add=(good:ContractGood,target:number,reason='Maintain supply reserves',workshop?:SupplyWorkshop)=>{const existing=result.find(v=>v.good===good);if(existing){existing.target=Math.max(existing.target,target);existing.missing=Math.max(0,existing.target-marketStock(h,d,good));return;}const missing=Math.max(0,target-marketStock(h,d,good));if(missing)result.push({good,target,missing,maxPrice:contractLimit(d,good),reason,...(workshop?{workshop}:{})});};
- if(hasIslandBuilding(d,'kitchen')&&population.specialists&&d.meals<population.foodPerBreak){add('meals',Math.min(mealCapacity(d),Math.max(3,population.foodPerBreak*2)),'Feed residents');if(d.vegetables<2)add('vegetables',Math.min(vegetableCapacity(d),Math.max(6,population.foodPerBreak*2)),'Supply the Kitchen');}
+ if(hasIslandBuilding(d,'kitchen')&&population.specialists&&d.meals<population.foodPerBreak){add('meals',Math.min(mealCapacity(d),Math.max(3,population.foodPerBreak*2)),'Feed residents');if(!kitchenIngredient(d))add('vegetables',Math.min(vegetableCapacity(d),Math.max(6,population.foodPerBreak*2)),'Supply the Kitchen');}
  if(d.steward.contracts?.tools&&hasIslandBuilding(d,'airship-dock')){const need=gatheringToolRecipients(d,at).length;if(need)add(d.steward.contracts.toolTier==='tempered'?'temperedKits':'travelTools',Math.min(8,need),d.steward.contracts.toolTier==='tempered'?'Upgrade gathering residents (+15% work)':'Equip gathering residents (+5% work)');}
  if(forgeUpgradeNeed(d,'ironOre')>0&&!localSpecialistJob(d.resources,'ironOre'))add('ironOre',forgeUpgradeNeed(d,'ironOre'),'Upgrade the Master Forge');
  if(squareBenchNeeded(d))for(const [good,target]of [['heartwood',4],['ironOre',2]] as const)if(!localSpecialistJob(d.resources,good))add(good,target,'Furnish the residents square');
  const r=enterpriseRecipe(d);
- if(enterpriseActive(d)&&r&&d.hall.tier>=2&&hasIslandBuilding(d,r.building)&&marketStock(h,d,r.id)+d.market.listings.filter(l=>l.good===r.id&&!l.business).reduce((n,l)=>n+l.quantity,0)<enterpriseStockTarget(d,at))for(const g of Object.keys(r.cost) as ContractGood[])if(!localSpecialistJob(d.resources,g))add(g,enterpriseReserve(d,g),'Craft '+r.name);
+ if(enterpriseActive(d)&&r&&d.hall.tier>=2&&hasIslandBuilding(d,r.building)&&marketStock(h,d,r.id)+d.market.listings.filter(l=>l.good===r.id&&!l.business).reduce((n,l)=>n+l.quantity,0)<enterpriseStockTarget(d,at))for(const g of Object.keys(r.cost) as ContractGood[])if(!localSpecialistJob(d.resources,g)&&!(g==='grain'&&farmhouseReady(d)))add(g,enterpriseReserve(d,g),'Craft '+r.name);
  const sites=builderSites(d);
  for(const [good,field,limit]of [['wood','needWood',60],['stone','needStone',30]] as const){const stockField=good==='wood'?'wood':'stone',needed=sites.filter(s=>s[field]>s[stockField]);add(good,Math.min(limit,needed.reduce((n,s)=>n+s[field]-s[stockField],0)),needed.length?'Build '+needed.slice(0,2).map(s=>s.name).join(' / '):'No unfinished blueprint');}
  const retail=retailProductionTargets(d,at);if(hasIslandBuilding(d,'potions')&&d.potions<retail.potions&&retail.herbs>d.herbs&&!localSpecialistJob(d.resources,'medicinal'))add('herbs',retail.herbs,'Replenish Potion Shop ingredients','potions');
