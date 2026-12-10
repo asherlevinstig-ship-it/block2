@@ -48,7 +48,7 @@ function orderedCitizens(d:IslandDevelopment,at:number,kind:'shopping'|'move'){
  // Finish paid trips and already reserved moves before considering new candidates.
  return rotated.sort((a,b)=>Number(!!b.mobility?.[kind])-Number(!!a.mobility?.[kind]));
 }
-export function householdFoodReliability(d:IslandDevelopment,at:number){const stocked=Math.min(100,d.meals/Math.max(1,kingdomPopulation(d).foodPerBreak)*100),recent=d.population.lastFedAt&&d.population.lastFedAt<=at&&at-d.population.lastFedAt<=330000?70:0;return hasIslandBuilding(d,'kitchen')?settlementLivingView(d,at,Math.max(stocked,recent)).food:0;}
+export function householdFoodReliability(d:IslandDevelopment,at:number){const stocked=Math.min(100,(d.meals+d.bread*2)/Math.max(1,kingdomPopulation(d).foodPerBreak)*100),recent=d.population.lastFedAt&&d.population.lastFedAt<=at&&at-d.population.lastFedAt<=330000?70:0;return hasIslandBuilding(d,'kitchen')||hasIslandBuilding(d,'bakery')?settlementLivingView(d,at,Math.max(stocked,recent)).food:0;}
 function enoughFood(d:IslandDevelopment){return d.meals>=Math.max(1,kingdomPopulation(d).foodPerBreak);}
 
 /** A reset source must not leave another kingdom's cottage reserved forever.
