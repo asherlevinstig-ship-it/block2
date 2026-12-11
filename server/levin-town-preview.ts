@@ -1,0 +1,6 @@
+import {createHash} from 'node:crypto';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';import {resolve} from 'node:path';
+import {dataDirectory} from './data-directory';import {kingdomProfiles,saveProfile} from './profiles';import {prebuildTown} from '../shared/town-preview';
+const target='c7d1ce10681c964f4558f9b0',migration='levin-town-preview-20261211';
+/** One user-requested saved island, once. Exact public identity, no name matching. */
+export async function applyLevinTownPreview(){const done=resolve(dataDirectory,migration+'.done.json');try{await readFile(done);return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}const match=kingdomProfiles().find(([key])=>createHash('sha256').update('kingdom:'+key).digest('hex').slice(0,24)===target);if(!match)return;const [key,profile]=match,at=Date.now(),result=prebuildTown(profile,at);await mkdir(dataDirectory,{recursive:true});try{await writeFile(resolve(dataDirectory,migration+'.backup.json'),JSON.stringify({key,profile}),{flag:'wx'});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}await saveProfile(key,result.profile);await writeFile(done,JSON.stringify({id:target,at,added:result.added}));console.log('LEVIN_TOWN_PREVIEW',JSON.stringify({id:target,added:result.added}));}

@@ -1,0 +1,8 @@
+import {readCombatLoot} from './combat-loot';
+import {readIslandDevelopment} from './island-development';
+import {placementReason,islandBuildingTypes,projectComplete} from './island-planning';
+/** Explicit test-town setup; never called for ordinary new characters. */
+export function prebuildTown<T extends Record<string,any>>(profile:T,at:number){const b=readCombatLoot(profile.combatLoot),d=readIslandDevelopment(b.island);d.hall.wood=30;d.hall.builtAt||=at;d.hall.tier=Math.max(2,d.hall.tier);const added:string[]=[];
+for(const c of d.cottages.slice(0,3)){if(!c.builtAt){c.wood=20;c.builtAt=at;delete c.cancelled;added.push('cottage:'+c.id);}}
+for(const id of ['kitchen','vegetable-patch','lumberyard','stoneworks']){const type=islandBuildingTypes.find(t=>t.id===id)!;let p=d.projects.find(p=>p.id===id);if(p&&projectComplete(p))continue;if(!p){const positions=[{x:-9,z:675},{x:3,z:675},{x:15,z:675},{x:27,z:675},...Array.from({length:19},(_,i)=>-36+i*4).flatMap(x=>Array.from({length:20},(_,i)=>({x,z:662+i*4})))];const position=positions.find(q=>!placementReason(d,id,q.x,q.z,0));if(!position)throw Error('No safe space for preview building '+id);p={id:id as any,...position,rotation:0,wood:0,stone:0,builtAt:0,placedAt:at};d.projects.push(p);}p.wood=type.wood;p.stone=type.stone;p.builtAt=at;added.push(id);}
+d.steward.enabled=true;d.economy.treasury=Math.max(200,d.economy.treasury);d.meals=Math.max(12,d.meals);d.vegetables=Math.max(20,d.vegetables);d.population.workforce??={enabled:true,startedAt:at,lastAt:at,paid:0,completed:0};d.population.workforce.enabled=true;b.island=d;return {profile:{...profile,combatLoot:JSON.stringify(b)},added};}
