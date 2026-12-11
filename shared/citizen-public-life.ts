@@ -1,3 +1,4 @@
+import {citizenCompanion,citizenSocialSeatIndex} from './citizen-social-preferences';
 import type {IslandDevelopment} from './island-development';
 import type {HouseholdCitizen} from './household-citizens-model';
 import {citizenHash} from './household-citizens-model';
@@ -12,13 +13,14 @@ import {residentPresent} from './kingdom';
 
 type Stop={point:{x:number;z:number};activity:string;inside:boolean;seated:boolean;heading:number};
 /** Read-only choices: visible visits do not manufacture purchases, wages or extra citizens. */
-export function citizenPublicStop(d:IslandDevelopment,c:HouseholdCitizen,slot:number,index:number):Stop{
+export function citizenPublicStop(d:IslandDevelopment,c:HouseholdCitizen,slot:number,index:number,at=slot*180000):Stop{
  const site=citizenHomeSites(d).find(h=>h.id===c.home)!,home=islandCottageDoor(site),traits={...(c.personalityProfile??seededNpcPersonality(c.id))};
  if(!c.personalityProfile){const strong={sociable:'sociability',industrious:'diligence',quiet:'caution',curious:'curiosity'}[c.personality] as keyof typeof traits;traits[strong]=Math.max(85,traits[strong]);}
  const options:NpcOpportunity<Stop>[]=[],offer=(key:string,point:Stop['point'],activity:string,base:number,weights:NpcOpportunity['weights'],seated=false,heading=180,inside=false)=>{if(!inside&&!residentLifeTargetSafe(d,point))return;options.push({key,value:{point,activity,inside,seated,heading},reason:activity,base:base+citizenHash(c.id+':'+slot+':'+key)%17,weights,distance:Math.hypot(point.x-home.x,point.z-home.z)});};
  const offset=(base:{x:number;z:number},seed:number)=>{const n=(index+seed)%16,a=n*Math.PI/4,r=2+Math.floor(n/8)*1.5;return {x:base.x+Math.cos(a)*r,z:base.z+2+Math.sin(a)*r};};
  offer('home',home,d.population.happiness<35?'Keeping close to home while conditions improve':'Taking some quiet time at home',d.population.happiness<35?57:15,{caution:12,sociability:-8},false,180,true);
- const seats=publicBenchSeats(d),seat=seats[d.residents.filter((_,i)=>residentPresent(d,i)).length+index];if(seat)offer('bench',seat,'Taking a break in the square',34,{caution:16,sociability:5},true,seat.heading);
+ const friend=citizenCompanion(d,c,at),seats=publicBenchSeats(d),seat=seats[d.residents.filter((_,i)=>residentPresent(d,i)).length+citizenSocialSeatIndex(d,c,at)];if(seat)offer('bench',seat,friend?'Sitting near '+friend.name:'Taking a break in the square',friend?90:34,{caution:16,sociability:5},true,seat.heading);
+ if(friend&&!seat){const host=[c,friend].sort((a,b)=>a.id.localeCompare(b.id))[0],hostSite=citizenHomeSites(d).find(h=>h.id===host.home);if(hostSite){const door=islandCottageDoor(hostSite),point={x:door.x+(host.id===c.id?-1.4:1.4),z:door.z+1.5};offer('friend-visit:'+host.id,point,host.id===c.id?'Spending time with '+friend.name:'Visiting '+friend.name+' outside their home',72,{sociability:12,generosity:8});}}
  const square=offset({x:-8,z:711},3);offer('square',square,'Meeting neighbours in the square',39,{sociability:25,generosity:12});
  for(const p of d.projects.filter(projectComplete)){
   const base=islandProjectEntrance(p),point=offset(base,citizenHash(p.id)%16);
@@ -40,4 +42,4 @@ export function nearbyCitizenActors<T extends {id:string;x:number;z:number;prior
 }
 
 /** Food was already served by the authoritative simulation; this is only its public gathering. */
-export function citizenMealStop(d:IslandDevelopment,index:number){const kitchen=d.projects.find(p=>p.id==='kitchen'&&projectComplete(p));if(!kitchen)return;const q=islandProjectEntrance(kitchen),r=kitchen.rotation*Math.PI/2,col=index%6,row=Math.floor(index/6)%4,side=col<3?-1:1,t=side*(2+col%3*1.4),out=2.5+row*1.5,point={x:q.x+Math.cos(r)*t-Math.sin(r)*out,z:q.z+Math.sin(r)*t+Math.cos(r)*out};return residentLifeTargetSafe(d,point)?point:undefined;}
+export function citizenMealStop(d:IslandDevelopment,index:number){const kitchen=d.projects.find(p=>p.id==='kitchen'&&projectComplete(p));if(!kitchen)return;const q=islandProjectEntrance(kitchen),r=kitchen.rotation*Math.PI/2,col=index%6,row=Math.floor(index/6),side=col<3?-1:1,t=side*(2+col%3*1.4),out=2.5+row*1.5,point={x:q.x+Math.cos(r)*t-Math.sin(r)*out,z:q.z+Math.sin(r)*t+Math.cos(r)*out};return residentLifeTargetSafe(d,point)?point:undefined;}
