@@ -32,8 +32,8 @@ export function appraiseEmotion(s:ResidentEmotions,p:NpcPersonality,e:EmotionalE
  case 'meal':f.contentment+=5+p.caution*.04;f.worry*=.85;intensity=5;line='A proper meal helped me feel settled.';break;
  case 'achievement':intensity=8+p.ambition*.12+p.diligence*.05;f.pride+=intensity;f.contentment+=6;line='I achieved a personal goal through my own effort.';break;
  case 'shared-meal':intensity=3+p.sociability*.08;f.contentment+=intensity;r.affection+=2+p.sociability*.035;r.trust+=1;r.mealAt=e.at;line='Sharing a meal with '+e.name+' made their company feel more familiar.';break;
- case 'help-received':intensity=8+p.generosity*.1;f.gratitude+=intensity;r.trust+=5+p.generosity*.04;r.affection+=3+p.sociability*.04;r.respect+=4;r.helpAt=e.at;line=e.name+' helped me learn. I appreciate their patience and want to spend time with them.';break;
- case 'help-given':intensity=4+p.generosity*.1;f.pride+=intensity;f.contentment+=4;r.affection+=2+p.generosity*.03;line='Helping '+e.name+' practise felt worthwhile.';break;
+ case 'help-received':intensity=8+p.generosity*.1;f.gratitude+=intensity;r.trust+=5+p.generosity*.04;r.affection+=3+p.sociability*.04;r.respect+=4;r.helpAt=e.at;line=e.name+' helped me. I appreciate their kindness and want to spend time with them.';break;
+ case 'help-given':intensity=4+p.generosity*.1;f.pride+=intensity;f.contentment+=4;r.affection+=2+p.generosity*.03;line='Helping '+e.name+' felt worthwhile.';break;
  }
  for(const k of emotionKinds)f[k]=bound(f[k]);r.name=e.name;r.lastAt=e.at;r.trust=bound(r.trust,-100);for(const k of ['affection','respect','resentment'] as const)r[k]=bound(r[k]);
  s.feelings=f;s.lastAt=e.at;s.relationships=[...s.relationships.filter(v=>v.id!==r.id),r].slice(-8);
