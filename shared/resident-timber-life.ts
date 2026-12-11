@@ -2,7 +2,7 @@ import type {IslandDevelopment} from './island-development';
 import {residentTarget} from './resident-jobs';
 /** Presentation only. Timber is awarded by the existing authoritative harvest simulation. */
 export function residentTimberLife(d:IslandDevelopment,i:number,now:number){
- const w=d.residents[i];if(!w?.present||w.job!=='wood')return;
+ const w=d.residents[i];if(!w?.present||w.job!=='wood')return;if(d.cooperation?.job?.recipient===w.id&&d.cooperation.job.startedAt===w.timberDelivery?.at)return;
  const target=residentTarget(d,i,'wood'),tree=d.trees.find(t=>t.id===target.id);
  if(!tree||tree.hits<4||!tree.regrowAt||tree.hitAt!==(w.timberDelivery?.at??w.lastAt)||tree.hitAt<w.assignedAt||now<tree.hitAt)return;
  const age=now-tree.hitAt;
