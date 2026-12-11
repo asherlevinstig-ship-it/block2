@@ -1,3 +1,4 @@
+import {islandDeposits} from './island-deposits';
 import {schoolScene} from './kingdom-school';
 import {citizenHomeSites} from './citizen-housing';
 import {activeChildCare} from './citizen-families-model';
@@ -43,6 +44,11 @@ function freePlan(d:IslandDevelopment,i:number,at:number):LifeChoice{const w=d.r
  if(garden)offer(result('garden',garden,'Enjoying a quiet green space'),40,{caution:12,curiosity:8,sociability:-12});
  if(workshop)offer(result('workshop',workshop,'Curious about the makers and their work'),40,{curiosity:18,ambition:8,diligence:6});
  if(market)offer(result('shopping-street',market,'Exploring the shopping street'),40,{sociability:18,ambition:8,curiosity:8});
+ // A modest island still offers different interests without requiring a specialist shopping district.
+ const localWork=choose(d.projects.filter(p=>projectComplete(p)&&['kitchen','lumberyard','vegetable-patch'].includes(p.id)).flatMap(p=>{const q=islandProjectEntrance(p),point={x:q.x+(i%2?2:-2),z:q.z+2};return residentLifeTargetSafe(d,point)?[{point,name:p.id==='kitchen'?'Kitchen':p.id==='lumberyard'?'Lumberyard':'growing beds'}]:[];}));
+ if(localWork)offer(result('workshop',localWork.point,'Checking the '+localWork.name+' / Planning useful work'),30,{diligence:24,ambition:10,curiosity:6});
+ const discovery=choose(islandDeposits(d.resources).filter(p=>p.strength>0).flatMap(p=>{const point=[{x:p.x+2,z:p.z},{x:p.x-2,z:p.z},{x:p.x,z:p.z+2}].find(q=>residentLifeTargetSafe(d,q));return point?[{point,name:p.name}]:[];}));
+ if(discovery)offer(result('stroll',discovery.point,'Exploring the island / Looking at '+discovery.name),32,{curiosity:28,caution:-8});
  const candidates=[{x:islandHall.board.x-4+(i%4)*2.2,z:islandHall.board.z+2+Math.floor(i/4)*1.8},{x:home.x+(i%2?2:-2),z:home.z+1}].filter(p=>residentLifeTargetSafe(d,p));
  const walk=choose(candidates)??home;offer(result('stroll',walk,'Taking a quiet walk'),20,{curiosity:10,caution:-5});
  const selected=chooseNpcAction(residentPersonality(d,i),options,at,w.mind?.leisure,w.mind?.failures);
