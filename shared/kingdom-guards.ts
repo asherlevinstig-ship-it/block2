@@ -1,3 +1,4 @@
+import {guardWatchSpeed} from './kingdom-focus-model';
 import {completedImprovement} from './citizen-improvements';
 import {recordCitizenMilestone,useCitizenAbility,noteCitizenAwakening} from './citizen-awakening';
 import {ensureResidentLife} from './citizen-lives';
@@ -43,7 +44,7 @@ export class KingdomGuardPatrols{
    else{const angle=(Math.floor(now/7000)+i*2)%4*Math.PI/2;goal={x:flag.x+Math.cos(angle)*3,z:flag.z+Math.sin(angle)*3};a.state='patrol';}
    if(Math.hypot(goal.x-a.goal.x,goal.z-a.goal.z)>2||!Number.isFinite(a.goal.x)||!a.route.length&&Math.hypot(a.x-o.x-goal.x,a.z-o.z-goal.z+700)>2&&now-a.routeAt>5000){a.routeAt=now;const start={x:a.x-o.x,z:a.z-o.z+700};a.route=residentPath(terrain,start,goal).slice(1);a.goal=goal;if(!a.route.length&&Math.hypot(start.x-goal.x,start.z-goal.z)>2)a.state='blocked';}
    a.moving=false;if(a.state!=='attack'){
-    let left=dt*(target?3.2:2.1);while(left>0&&a.route.length){const p=a.route[0],x=o.x+p.x,z=o.z+p.z-700,dist=Math.hypot(x-a.x,z-a.z);if(dist<.05){a.route.shift();continue;}const step=Math.min(left,dist);a.heading=Math.atan2(x-a.x,z-a.z)*180/Math.PI;a.x+=(x-a.x)/dist*step;a.z+=(z-a.z)/dist*step;left-=step;a.moving=true;if(step===dist)a.route.shift();}
+    let left=dt*(target?3.2:2.1)*(duty&&owner.id===host.id?guardWatchSpeed(d):1);while(left>0&&a.route.length){const p=a.route[0],x=o.x+p.x,z=o.z+p.z-700,dist=Math.hypot(x-a.x,z-a.z);if(dist<.05){a.route.shift();continue;}const step=Math.min(left,dist);a.heading=Math.atan2(x-a.x,z-a.z)*180/Math.PI;a.x+=(x-a.x)/dist*step;a.z+=(z-a.z)/dist*step;left-=step;a.moving=true;if(step===dist)a.route.shift();}
    }else if(target)a.heading=Math.atan2(target.hero.x-a.x,target.hero.z-a.z)*180/Math.PI;
   }
   for(const [id,a]of this.actors)if(a.kingdom===owner.id&&(a.defending??a.kingdom)===host.id&&!seen.has(id))this.actors.delete(id);
