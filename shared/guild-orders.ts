@@ -1,3 +1,4 @@
+import {philosophyDecisionBias} from './kingdom-focus-model';
 import {kingdomOrigin} from './kingdom-atlas';
 import {assessQuestRank,questEligibility} from './quest-ranks';
 import {elderwild,frontierSites} from './frontier-model';
@@ -54,7 +55,7 @@ export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:Fer
     jobs.push({key:c.id+':'+t.id,value:plan,base:ad?(o.mode==='train'?80-ad.level*8:40+expected):70,reason,distance:(journey.at-at)/60000,weights:ad?{caution:ad.risk==='adventurous'?-28:16,ambition:ad.risk==='adventurous'?15:0,curiosity:known?0:5}:{curiosity:25,caution:4}});
    }
   }
-  const chosen=chooseNpcAction(traits,jobs,at);if(chosen)options.push({plan:chosen.opportunity.value,score:chosen.score,key:chosen.opportunity.key});
+  const chosen=chooseNpcAction(traits,jobs.map(j=>({...j,base:j.base+philosophyDecisionBias(d.steward.cards,traits,o.mode==='explore'?'explore':'train')})),at);if(chosen)options.push({plan:chosen.opportunity.value,score:chosen.score,key:chosen.opportunity.key});
  }
  const best=options.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key))[0];
  return best?{plan:best.plan,reason:best.plan.reason}:{reason:o.mode==='explore'?'No unsurveyed destination with a round-trip ferry route fits the budget.':'No suitable profitable or safe advertised dungeon fits training, risk, budget and round-trip travel limits.'};

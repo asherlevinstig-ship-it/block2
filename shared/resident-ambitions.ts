@@ -1,3 +1,4 @@
+import {philosophyDecisionBias} from './kingdom-focus-model';
 import {residentGoalSavings} from './resident-goals-model';
 import type {IslandDevelopment} from './island-development';
 import {residentPresent} from './kingdom';
@@ -28,7 +29,7 @@ function choose(d:IslandDevelopment,i:number,at:number){const w=d.residents[i],b
  if(b?.state==='proposed')add('business',b.store,75,{ambition:12,sociability:8},'I have prepared a business proposal and am waiting for your decision.');else if(!b)for(const store of ambitionStores){const relevant=Math.max(w.jobXP[ambitionRole[store]]??0,w.jobXP.shopkeeper??0);if(relevant>0||w.job===ambitionRole[store]||w.job==='shopkeeper'&&w.shopStore===store)add('business',store,34+Math.min(12,relevant/5)+Math.min(8,businessDemand(d,store,at,i)*2),{ambition:26,sociability:10,diligence:6},'I want to turn my trade and customer relationships into my own '+businessNames[store].toLowerCase()+'.');}
  else if(b.state==='active'&&d.visitors.shelves[b.store].target>0&&d.visitors.shelves[b.store].target<20)add('expansion',b.store,60,{sociability:20,ambition:14},'I want to grow my shop by earning repeat custom and investing my own profits.');
  if(trade&&!b)add('abroad',trade,30,{curiosity:30,caution:-22,sociability:-5},'I want to practise my trade in another kingdom if a genuinely better opportunity becomes reachable.');
- return chooseNpcAction(residentPersonality(d,i),options,at)?.opportunity.value;
+ const p=residentPersonality(d,i);return chooseNpcAction(p,options.map(o=>({...o,base:o.base+philosophyDecisionBias(d.steward.cards,p,o.value.kind==='abroad'?'explore':o.value.kind==='business'?'enterprise':'workbench')})),at)?.opportunity.value;
 }
 /** Coarse-clock ambitions guide existing choices; they never grant XP, goods, land or a free job. */
 export function advanceResidentAmbitions(d:IslandDevelopment,i:number,at:number){const w=d.residents[i];if(!residentPresent(d,i)||!d.economy.startedAt||at<d.economy.startedAt||w.migration==='departing'||w.migration==='arriving'&&at-w.migrationAt<60000||foreignShoppingAway(w,at)||w.movePlan)return false;const old=w.ambitions;if(old&&at<old.nextAt)return false;let state=old;if(!state){const picked=choose(d,i,at);if(!picked)return false;state=w.ambitions={active:picked,nextAt:at+300000,history:[]};return true;}state.nextAt=at+300000;

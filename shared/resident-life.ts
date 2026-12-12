@@ -1,3 +1,4 @@
+import {philosophyDecisionBias} from './kingdom-focus-model';
 import {islandDeposits} from './island-deposits';
 import {schoolScene} from './kingdom-school';
 import {citizenHomeSites} from './citizen-housing';
@@ -51,7 +52,7 @@ function freePlan(d:IslandDevelopment,i:number,at:number):LifeChoice{const w=d.r
  if(discovery)offer(result('stroll',discovery.point,'Exploring the island / Looking at '+discovery.name),32,{curiosity:28,caution:-8});
  const candidates=[{x:islandHall.board.x-4+(i%4)*2.2,z:islandHall.board.z+2+Math.floor(i/4)*1.8},{x:home.x+(i%2?2:-2),z:home.z+1}].filter(p=>residentLifeTargetSafe(d,p));
  const walk=choose(candidates)??home;offer(result('stroll',walk,'Taking a quiet walk'),20,{curiosity:10,caution:-5});
- const selected=chooseNpcAction(residentPersonality(d,i),options,at,w.mind?.leisure,w.mind?.failures);
+ const traits=residentPersonality(d,i);const selected=chooseNpcAction(traits,options.map(o=>({...o,base:o.base+(o.urgent?0:philosophyDecisionBias(d.steward.cards,traits,o.value.activity==='shopping-street'?'enterprise':o.value.activity==='workshop'?'workbench':o.value.activity==='socialise'||o.value.activity==='tavern'?'community':o.value.activity==='stroll'?'explore':o.value.activity))})),at,w.mind?.leisure,w.mind?.failures);
  return selected?{...selected.opportunity.value,choice:selected.decision}:result('stroll',home,'Waiting for a safe route');
 }
 /** Choices are deterministic from saved needs, personality and the shared clock. They never change jobs or spend stock. */
