@@ -1,0 +1,54 @@
+import {hallBuilt,islandHall,islandCottageSites,islandCottageDoor,cottageBuilt,type IslandDevelopment} from './island-development';
+import {kingdomDecor,decorPlacementReason} from './kingdom-decor';
+import {constructionRoadRoute,roadSite} from './construction-roads';
+import {pathTileReason,islandPathLimit,islandRoadKeys} from './island-paths';
+import {projectComplete,islandProjectEntrance} from './island-planning';
+import {publicResidentWage} from './resident-wages-model';
+import {kingdomPopulation} from './kingdom-population';
+import {residentPresent} from './kingdom';
+import {kingdomFocusCards} from './kingdom-focus-model';
+import {citizenHomeSites} from './citizen-housing';
+import type {CivicKind,CivicTask} from './steward-public-works-model';
+
+export const civicInterval=300000;
+const name:Record<CivicKind,string>={path:'Shop path','village-square':'Village square',bench:'Public bench',garden:'Flower garden',lantern:'Street lantern'};
+const key=(p:{x:number;z:number})=>p.x+','+p.z;
+/** Stronger clearance than manual placement: never put automatic furniture across roads or cottage doors. */
+export function civicPlacementReason(d:IslandDevelopment,kind:Exclude<CivicKind,'path'>,x:number,z:number,rotation=0,roads?:{x:number;z:number}[]){
+ const reason=decorPlacementReason(d,kind,x,z,rotation);if(reason)return reason;const radius=kingdomDecor.find(t=>t.id===kind)!.radius;
+ if(citizenHomeSites(d).some(h=>Math.abs(x-h.x)<h.w/2+radius+.7&&Math.abs(z-h.z)<h.d/2+radius+.7))return 'Keep household homes clear.';
+ if(islandCottageSites(d).map(islandCottageDoor).some(p=>Math.hypot(x-p.x,z-p.z)<radius+2.8))return 'Keep cottage doors clear.';
+ if((roads??[...islandRoadKeys(d)].map(k=>{const [x,z]=k.split(',').map(Number);return {x,z};})).some(p=>Math.hypot(p.x-x,p.z-z)<radius+1.5))return 'Keep roads clear.';
+ return '';
+}
+function healthy(d:IslandDevelopment){const pop=kingdomPopulation(d);return d.meals+d.bread*2>=Math.max(2,pop.foodPerBreak*2)&&!d.residents.some((w,i)=>residentPresent(d,i)&&(w.hunger<35||w.rest<20||w.arrears>0));}
+function spendingRoom(d:IslandDevelopment){const wages=d.residents.reduce((n,w)=>n+publicResidentWage(d,w)*2+w.arrears+Math.ceil(w.wageAccrued),0);return Math.max(0,d.economy.treasury-d.steward.reserve-wages-20);}
+function event(d:IslandDevelopment,at:number,text:string){const state=d.steward.publicWorks!;state.events.push({at,text});state.events=state.events.slice(-5);}
+function eligible(d:IslandDevelopment){return d.steward.enabled&&!!d.steward.initializedAt&&hallBuilt(d)&&d.residents.some((_,i)=>residentPresent(d,i));}
+export function publicWorksSite(d:IslandDevelopment){const t=d.steward.publicWorks?.task;return t?{key:'public-works',id:'public-works',name:name[t.kind],x:t.x,z:t.z,w:0,d:0,entrance:{x:t.x,z:t.z},needWood:0,needStone:0,wood:0,stone:0}:undefined;}
+/** Reserve a single affordable project. No menus or approval records are involved. */
+export function planStewardPublicWorks(h:{wood:number},d:IslandDevelopment,at:number){
+ if(!eligible(d))return false;const s=d.steward.publicWorks??={nextAt:0,done:[],events:[]};if(s.task||at<s.nextAt)return false;s.nextAt=at+civicInterval;
+ if(!healthy(d)||spendingRoom(d)<4||d.decor.length>=70)return false;
+ // Committed construction and household materials take precedence over cosmetic expansion.
+ if(d.projects.some(p=>!projectComplete(p))||d.cottages.some(c=>c.wood>0&&!cottageBuilt(c)))return false;
+ const saved=(k:string)=>s.done.includes(k),roads=d.constructionRoads?.enabled!==false;
+ let task:Omit<CivicTask,'work'|'queuedAt'>|undefined;
+ if(roads)for(const p of d.projects.filter(p=>projectComplete(p)&&['blacksmith','tailor','potions','kitchen','tavern','inn','trading-house'].includes(p.id))){const site=roadSite(d,p.id)!,id='road:'+p.id+':'+site.signature;if(saved(id))continue;const tiles=constructionRoadRoute(d,p.id);if(tiles?.length&&d.paths.length+tiles.length<=islandPathLimit){task={key:id,kind:'path',x:tiles[0].x,z:tiles[0].z,rotation:0,tiles,gold:4,wood:0,stone:0,reason:'Connect our shops to the village.'};break;}}
+ const bias=(action:string)=>(d.steward.cards??[]).reduce((n,id)=>n+((kingdomFocusCards.find(c=>c.id===id)?.actions as Record<string,number>|undefined)?.[action]??0),0);
+ if(!task){const counts=(kind:string)=>d.decor.filter(v=>v.kind===kind).length,options:Exclude<CivicKind,'path'>[]=['village-square','bench','garden','lantern'];options.sort((a,b)=>{const score=(k:string)=>(k==='village-square'?(counts('village-square')||counts('residents-square')?-100:30):k==='bench'?20:k==='garden'?15:10)+1.5*(k==='garden'?bias('garden'):k==='lantern'?bias('shopkeeper'):bias('community'))-counts(k)*20;return score(b)-score(a);});
+  const roadPoints=[...islandRoadKeys(d)].map(k=>{const [x,z]=k.split(',').map(Number);return {x,z};});const anchors=[{id:'hall',...islandHall},...d.projects.filter(projectComplete).map(p=>({id:p.id,...islandProjectEntrance(p)}))];
+  outer:for(const kind of options){const max=kind==='village-square'?1:kind==='bench'?3:kind==='garden'?3:4;if(counts(kind)>=max||kind==='village-square'&&counts('residents-square'))continue;for(const anchor of anchors){const id=kind+':'+anchor.id;if(saved(id))continue;const cost=kingdomDecor.find(t=>t.id===kind)!;if(h.wood<24+cost.wood||d.stone<12+cost.stone||spendingRoom(d)<cost.gold)continue;
+   for(const r of [7,10,13])for(let n=0;n<12;n++){const a=n*Math.PI/6,x=Math.round(anchor.x+Math.cos(a)*r),z=Math.round(anchor.z+Math.sin(a)*r);if(civicPlacementReason(d,kind,x,z,0,roadPoints))continue;if(Math.min(...roadPoints.map(p=>Math.hypot(p.x-x,p.z-z)))>10)continue;task={key:id,kind,x,z,rotation:0,tiles:[],gold:cost.gold,wood:cost.wood,stone:cost.stone,reason:kind==='garden'?'Care for our shared green space.':kind==='lantern'?'Light a useful village stopping point.':'Give neighbours somewhere to gather.'};break outer;}
+  }}
+ }
+ if(!task)return false;d.economy.treasury-=task.gold;d.economy.ledger.push({at,kind:'development',amount:task.gold,payer:'Public works: '+name[task.kind]});d.economy.ledger=d.economy.ledger.slice(-96);h.wood-=task.wood;d.stone-=task.stone;s.task={...task,work:0,queuedAt:at};event(d,at,'Builders are starting '+name[task.kind].toLowerCase()+'.');return true;
+}
+function taskValid(d:IslandDevelopment,t:CivicTask){return t.kind==='path'?t.tiles.length>0&&d.paths.length+t.tiles.filter(p=>!d.paths.some(q=>key(p)===key(q))).length<=islandPathLimit&&t.tiles.every(p=>!pathTileReason(d,p)&&!d.decor.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<2.6)):!civicPlacementReason(d,t.kind,t.x,t.z,t.rotation);}
+export function advancePublicWorksBuilder(h:{wood:number},d:IslandDevelopment,site:string,at:number){
+ if(site!=='public-works')return false;const s=d.steward.publicWorks,t=s?.task;if(!s||!t)return true;
+ if(!taskValid(d,t)){d.economy.treasury+=t.gold;d.economy.ledger.push({at,kind:'deposit',amount:t.gold,payer:'Public works supplies returned'});d.economy.ledger=d.economy.ledger.slice(-96);h.wood+=t.wood;d.stone+=t.stone;delete s.task;s.nextAt=at+civicInterval;event(d,at,'The site changed. Supplies returned; I will find another spot.');return true;}
+ if(++t.work<(t.kind==='village-square'?3:2))return true;
+ if(t.kind==='path'){for(const p of t.tiles)if(!d.paths.some(q=>key(p)===key(q)))d.paths.push({...p});}else d.decor.push({id:'steward-'+t.queuedAt,kind:t.kind,x:t.x,z:t.z,rotation:t.rotation,placedAt:at});
+ s.done=[...s.done,t.key].slice(-64);event(d,at,name[t.kind]+' finished. '+t.reason);delete s.task;s.nextAt=at+civicInterval;return true;
+}
