@@ -1,3 +1,4 @@
+import {publicLeisureSeats} from './resident-public-life';
 import {citizenCompanion,citizenSocialSeatIndex} from './citizen-social-preferences';
 import type {IslandDevelopment} from './island-development';
 import type {HouseholdCitizen} from './household-citizens-model';
@@ -19,13 +20,13 @@ export function citizenPublicStop(d:IslandDevelopment,c:HouseholdCitizen,slot:nu
  const options:NpcOpportunity<Stop>[]=[],offer=(key:string,point:Stop['point'],activity:string,base:number,weights:NpcOpportunity['weights'],seated=false,heading=180,inside=false)=>{if(!inside&&!residentLifeTargetSafe(d,point))return;options.push({key,value:{point,activity,inside,seated,heading},reason:activity,base:base+citizenHash(c.id+':'+slot+':'+key)%17,weights,distance:Math.hypot(point.x-home.x,point.z-home.z)});};
  const offset=(base:{x:number;z:number},seed:number)=>{const n=(index+seed)%16,a=n*Math.PI/4,r=2+Math.floor(n/8)*1.5;return {x:base.x+Math.cos(a)*r,z:base.z+2+Math.sin(a)*r};};
  offer('home',home,d.population.happiness<35?'Keeping close to home while conditions improve':'Taking some quiet time at home',d.population.happiness<35?57:15,{caution:12,sociability:-8},false,180,true);
- const friend=citizenCompanion(d,c,at),seats=publicBenchSeats(d),seat=seats[d.residents.filter((_,i)=>residentPresent(d,i)).length+citizenSocialSeatIndex(d,c,at)];if(seat)offer('bench',seat,friend?'Sitting near '+friend.name:'Taking a break in the square',friend?90:34,{caution:16,sociability:5},true,seat.heading);
+ const reserved=new Set([...publicLeisureSeats(d,at).values()].map(p=>p.x+','+p.z)),friend=citizenCompanion(d,c,at),seats=publicBenchSeats(d).filter(p=>!reserved.has(p.x+','+p.z)),seat=seats[citizenSocialSeatIndex(d,c,at)];if(seat)offer('bench',seat,friend?'Sitting near '+friend.name:'Taking a break in the square',friend?90:34,{caution:16,sociability:5},true,seat.heading);
  if(friend&&!seat){const host=[c,friend].sort((a,b)=>a.id.localeCompare(b.id))[0],hostSite=citizenHomeSites(d).find(h=>h.id===host.home);if(hostSite){const door=islandCottageDoor(hostSite),point={x:door.x+(host.id===c.id?-1.4:1.4),z:door.z+1.5};offer('friend-visit:'+host.id,point,host.id===c.id?'Spending time with '+friend.name:'Visiting '+friend.name+' outside their home',72,{sociability:12,generosity:8});}}
- const square=offset({x:-8,z:711},3);offer('square',square,'Meeting neighbours in the square',39,{sociability:25,generosity:12});
+ const squares=d.decor.filter(p=>p.kind==='village-square'||p.kind==='residents-square'),publicSquare=squares.length?squares[index%squares.length]:undefined,square=offset(publicSquare??{x:-8,z:711},3);offer('square',square,publicSquare?'Meeting neighbours in the village square':'Meeting neighbours near the Town Hall',39,{sociability:25,generosity:12});
  for(const p of d.projects.filter(projectComplete)){
   const base=islandProjectEntrance(p),point=offset(base,citizenHash(p.id)%16);
   if(['blacksmith','tailor','potions','kitchen'].includes(p.id)){
-   const shop=visitorShopPoint(d,p.id as 'blacksmith'|'tailor'|'potions'|'kitchen');if(shop)offer('market:'+p.id,offset(shop,1),'Browsing the '+(p.id==='potions'?'apothecary':p.id)+' street',35,{sociability:15,curiosity:15,ambition:8});
+   const shop=visitorShopPoint(d,p.id as 'blacksmith'|'tailor'|'potions'|'kitchen');if(shop)offer('market:'+p.id,offset(shop,1),'Browsing the '+(p.id==='potions'?'apothecary':p.id)+' street',35,{sociability:15,curiosity:15,ambition:8},false,Math.atan2(p.x-offset(shop,1).x,p.z-offset(shop,1).z)*180/Math.PI);
   }
   if(['lumberyard','blacksmith','stoneworks','tailor'].includes(p.id))offer('workshop:'+p.id,point,'Watching the '+p.id+' craftspeople',34,{curiosity:25,diligence:20,ambition:10});
   if(p.id==='tavern')offer('tavern',point,'Meeting neighbours outside the tavern',41,{sociability:28,generosity:12});
