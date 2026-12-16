@@ -1,9 +1,10 @@
+import {kingdomFoodPlan} from './kingdom-food-plan';
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {contributeIslandHall,contributeIslandCottage,islandDevelopment,readIslandDevelopment} from './island-development';
 import {planIslandBuilding,buildIslandProject,islandProjectEntrance,placementReason} from './island-planning';
 import {assignResident,advanceResidents} from './resident-jobs';
 import {islandShopAction} from './island-shops';
-import {foodCondition,residentMealBreak,residentWorkRate,mealSeat} from './island-food';
+import {advanceResidentFood,foodCondition,residentMealBreak,residentWorkRate,mealSeat} from './island-food';
 import {snapshotProfile,restoreProfile} from './profile';
 const start=1000000;
 function hero(food=true){const h={x:8,z:704,wood:400,gold:100,health:100,rideMode:'off',castAt:0,woodcutTree:'',ironSword:false,windglassSword:false,outfitSet:'adventurer' as const,combatLoot:''};for(let i=0;i<6;i++)contributeIslandHall(h,start);for(const id of ['willow','meadow','sunrise'])for(let i=0;i<4;i++)contributeIslandCottage(h,id,start);edit(h,d=>d.stone=100);if(food){for(const [id,x]of [['vegetable-patch',-9],['kitchen',3]] as const){const r=planIslandBuilding(h,{id,x,z:675,rotation:0},start);assert(r.ok,r.message);for(let i=0;i<10;i++)buildIslandProject(h,id,start);}Object.assign(h,islandProjectEntrance(islandDevelopment(h).projects[0]));}return h;}
@@ -16,3 +17,7 @@ test('the complete food loop agrees live and offline, preserves needs and does n
 test('saved needs normalize safely and remote production cannot assign jobs',()=>{const d=readIslandDevelopment({residents:[{id:'willow',hunger:-1,workCredit:NaN}]});assert.equal(d.residents[0].hunger,0);assert.equal(d.residents[1].hunger,100);assert.equal(d.residents[0].workCredit,0);const h=hero();assert(islandShopAction(h,{shop:'potions',action:'assign-farmer',resident:'willow'},start).ok);h.x=0;h.z=707;const before=h.combatLoot;assert(!islandShopAction(h,{shop:'potions',action:'assign-cook',resident:'meadow'},start).ok);assert.equal(h.combatLoot,before);});
 test('construction protects the communal dining area',()=>{const h=hero();const d=islandDevelopment(h);d.projects.find(p=>p.id==='kitchen')!.x=30;assert.match(placementReason(d,'warehouse',30,686,0),/dining/);});
 test('well-fed woodcutters retain fractional harvest bonuses across saves',()=>{const h=hero();assignResident(h,{id:'willow',job:'wood'},start);edit(h,d=>{d.residents[0].fedUntil=start+300000;d.residents[0].foodAt=start;});const wood=h.wood;advanceResidents(h,start+30000);assert.equal(h.wood-wood,6);const a=hero();restoreProfile(a,snapshotProfile(h));advanceResidents(a,start+210000);assert.equal(a.wood-wood,19);assert(Math.abs(islandDevelopment(a).residents[0].timberBonus-.8)<.00001);});
+
+test('opening a Kitchen does not charge hunger for the hours before it existed',()=>{const h=hero(),d=islandDevelopment(h),open=start+7200000;d.projects.find(p=>p.id==='kitchen')!.builtAt=open;d.residents[0].foodAt=start;d.meals=0;assert.equal(advanceResidentFood(d,0,open+300000),true);assert.equal(d.residents[0].hunger,80);assert.equal(d.residents[0].foodAt,open+300000);assert.equal(advanceResidentFood(d,0,open+300000),false);assert.equal(d.residents[0].hunger,80);});
+
+test('a small full-capacity town still receives overnight food coverage',()=>{const d=islandDevelopment(hero());d.schedulesStartedAt=start;const plan=kingdomFoodPlan(d);assert.equal(plan.demand,3);assert.equal(plan.capacity,12);assert.equal(plan.overnightDemand,12);assert.equal(plan.nightCooks,1);assert.equal(plan.nightFarmers,1);});

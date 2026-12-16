@@ -3,19 +3,20 @@ import {residentPresent,migrationDuration} from './kingdom';
 import {kingdomPopulation} from './kingdom-population';
 import {kingdomCashPosition} from './kingdom-finance';
 import {builderSites} from './resident-building';
-import {placementReason} from './island-planning';
+import {placementReason,hasIslandBuilding} from './island-planning';
 import {queueConstructionRoad} from './construction-roads';
 import {mealCapacity} from './island-food';
 
 /** Prepare one real housing blueprint. Existing workers must gather and contribute every material. */
 export function planStewardHousing(d:IslandDevelopment,at:number){
  const s=d.steward,settled=d.residents.map((w,i)=>({w,i})).filter(({w,i})=>residentPresent(d,i)&&w.migration!=='departing'&&!(w.migration==='arriving'&&at-w.migrationAt<migrationDuration));
- if(!s.enabled||!s.initializedAt||at<s.initializedAt||!hallBuilt(d)||!d.economy.startedAt||settled.length<2||d.kingdom.founding?.opening&&!d.kingdom.founding.opening.ack||builderSites(d).length)return;
+ const firstNeighbour=settled.length===1&&!!d.kingdom.founding?.opening?.ack&&!hasIslandBuilding(d,'kitchen')&&!hasIslandBuilding(d,'bakery');
+ if(!s.enabled||!s.initializedAt||at<s.initializedAt||!hallBuilt(d)||!d.economy.startedAt||(settled.length<2&&!firstNeighbour)||d.kingdom.founding?.opening&&!d.kingdom.founding.opening.ack||builderSites(d).length)return;
  const cash=kingdomCashPosition(d),food=kingdomPopulation(d).foodPerBreak;
  // Prefer two meal breaks in reserve, but do not demand more than a full
  // pantry can hold. Still require a whole current break plus the newcomer.
  const foodBuffer=Math.max(2,food+1,Math.min(food*2,mealCapacity(d)));
- if(cash.low||cash.arrears||cash.available<cash.payroll*2+20||d.meals+d.bread*2<foodBuffer||settled.some(({w})=>w.hunger<=35||w.rest<20)||!settled.some(({w})=>!s.locks.includes(w.id)&&w.job!=='guard'))return;
+ if(cash.low||cash.arrears||cash.available<cash.payroll*2+20||(!firstNeighbour&&d.meals+d.bread*2<foodBuffer)||settled.some(({w})=>w.hunger<=35||w.rest<20)||!settled.some(({w})=>!s.locks.includes(w.id)&&w.job!=='guard'))return;
  if(d.cottages.some((c,i)=>cottageBuilt(c)&&!d.residents[i].present)||d.residents.some(w=>!!w.incoming))return;
  const index=d.cottages.findIndex((c,i)=>cottageUnlocked(d,i)&&!c.cancelled&&!cottageBuilt(c)&&!cottagePlaced(d,i));if(index<0)return;
  const c=islandCottageSites(d)[index],id='cottage:'+c.id,base=c.z>600?{x:c.x,z:c.z}:{x:8+(index%2?24:-24),z:726};

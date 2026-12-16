@@ -28,7 +28,9 @@ export function residentMealBreak(d:IslandDevelopment,i:number,now:number){const
 /** Advance needs on the same chronological clock as production, including resting residents. */
 export function advanceResidentFood(d:IslandDevelopment,i:number,at:number){
  const kitchen=kitchenSite(d);if(!kitchen||!residentPresent(d,i))return false;const w=d.residents[i],origin=kitchen.builtAt;
- if(!w.foodAt)w.foodAt=Math.max(origin,d.cottages[i].builtAt);
+ // Hunger starts when food service opens, never retroactively while it was
+ // being built. A later resident likewise owes no meals before moving in.
+ w.foodAt=Math.max(w.foodAt,origin,d.cottages[i].builtAt,w.migration==='arriving'?w.migrationAt:0);
  const due=origin+Math.floor((at-origin)/mealInterval)*mealInterval;
  if(due<=w.foodAt||due<=origin)return false;
  if(w.fedUntil>due){w.foodAt=due;return true;}
