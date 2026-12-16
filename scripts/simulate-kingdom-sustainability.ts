@@ -1,0 +1,23 @@
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {readIslandDevelopment,islandDevelopment,cottageBuilt} from '../shared/island-development';
+import {advanceResidents} from '../shared/resident-jobs';
+import {startHouseholdPopulation,kingdomPopulation} from '../shared/kingdom-population';
+import {startVisitorCommerce} from '../shared/capital-visitors';
+import {startResidentSchedules} from '../shared/resident-schedules';
+import {startKingdomEnterprise} from '../shared/kingdom-enterprise';
+import {startResidentProfiles} from '../shared/resident-profiles';
+import {islandBuildingTypes,placementReason} from '../shared/island-planning';
+import {kingdomFoodPlan} from '../shared/kingdom-food-plan';
+const out=process.env.SKYREACH_SUSTAIN_OUTPUT??'../../outputs/kingdom-sustainability/baseline',hours=Number(process.env.SKYREACH_SUSTAIN_HOURS??4),start=1800000000000;mkdirSync(out,{recursive:true});
+const results=[];
+for(const scenario of [{id:'two-resident-opening',people:2,tier:1,services:false},{id:'three-resident-services',people:3,tier:1,services:true},{id:'growing-town',people:3,tier:2,services:true}]){
+ const d=readIslandDevelopment();d.resources={version:1,seed:731,biome:'meadow',timber:70,stone:55,fertility:80,herbs:35,water:{kind:'none',x:0,z:700,rx:0,rz:0}};d.survey.found=['quarry','soil'];d.hall={wood:30,builtAt:1,tier:scenario.tier,upgradedAt:0};d.kingdom={...d.kingdom,homeArrivalAt:1,namedAt:1,startedAt:start,lastAt:start,nextArrivalAt:start+300000,reputation:80};d.steward={...d.steward,enabled:true,initializedAt:start,nextAt:start,reserve:20};d.economy.startedAt=start;d.economy.nextPayAt=start+300000;d.economy.treasury=1000;d.meals=50;d.stone=30;
+ for(let i=0;i<8;i++){d.residents[i].present=i<scenario.people;if(i<scenario.people){d.cottages[i].wood=20;d.cottages[i].builtAt=1;Object.assign(d.residents[i],{job:'rest',assignedAt:start,lastAt:start,foodAt:start,hunger:100,rest:100,happiness:80});}}
+ if(scenario.services)for(const id of ['vegetable-patch','kitchen','airship-dock']){const t=islandBuildingTypes.find(t=>t.id===id)!;let site;for(let x=-40;x<=40&&!site;x+=3)for(let z=665;z<=740&&!site;z+=3)for(const rotation of [0,1])if(!placementReason(d,id,x,z,rotation)){site={x,z,rotation};break;}if(!site)throw Error('No fixture site for '+id);d.projects.push({id:t.id,...site,wood:t.wood,stone:t.stone,builtAt:1,placedAt:1});}
+ const h={name:'Sustainability Check',x:8,z:704,wood:0,gold:77,health:100,rideMode:'off',castAt:0,woodcutTree:'',combatLoot:JSON.stringify({version:1,island:d})};startKingdomEnterprise(h,start);startHouseholdPopulation(h,start);startVisitorCommerce(h,start);startResidentSchedules(h,start);startResidentProfiles(h,start);
+ const initial=structuredClone(h),samples:any[]=[],jobs=new Map<string,number>();let emptyMealMinutes=0,hungryResidentMinutes=0,arrearsMinutes=0,maxPopulation=0,minTreasury=1000,firstIssue:any;
+ function sample(at:number){const s=islandDevelopment(h),present=s.residents.filter((w,i)=>w.present&&cottageBuilt(s.cottages[i])),p=kingdomPopulation(s),hungry=present.filter(w=>w.hunger<=35).length,debt=s.residents.reduce((n,w)=>n+w.arrears,0);maxPopulation=Math.max(maxPopulation,p.total);minTreasury=Math.min(minTreasury,s.economy.treasury);if(!s.meals&&!s.bread)emptyMealMinutes+=.5;hungryResidentMinutes+=hungry*.5;if(debt)arrearsMinutes+=.5;for(const w of present)jobs.set(w.job,(jobs.get(w.job)??0)+.5);const row={minute:(at-start)/60000,population:p.total,named:present.length,meals:s.meals,bread:s.bread,vegetables:s.vegetables,minHunger:present.length?Math.min(...present.map(w=>w.hunger)):0,treasury:s.economy.treasury,debt,wages:s.economy.wagesPaid,wood:h.wood,buildings:s.projects.map(p=>({id:p.id,built:!!p.builtAt})),homes:s.cottages.filter(cottageBuilt).length,jobs:present.map(w=>w.id+':'+w.job),foodPlan:kingdomFoodPlan(s),status:s.steward.status};if(!firstIssue&&(hungry||debt||s.economy.treasury<20))firstIssue=row;if((at-start)%600000===0)samples.push(row);return row;}
+ let last:any;for(let tick=1;tick<=hours*120;tick++){advanceResidents(h,start+tick*30000);last=sample(start+tick*30000);}
+ const summary={scenario:scenario.id,hours,assumptions:{startingTreasury:1000,startingMeals:50,startingStone:30,startingTimber:0,prebuiltFoodAndDock:scenario.services,productionInitializers:true,playerActionsAfterStart:0,topUpsAfterStart:0},maxPopulation,minTreasury,emptyMealMinutes,hungryResidentMinutes,arrearsMinutes,firstIssue,last,jobMinutes:Object.fromEntries(jobs)};writeFileSync(out+'/'+scenario.id+'.json',JSON.stringify({summary,samples,initial,final:h},null,2));results.push(summary);console.log('RESULT',JSON.stringify(summary));
+}
+writeFileSync(out+'/summary.json',JSON.stringify(results,null,2));
