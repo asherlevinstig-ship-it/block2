@@ -10,6 +10,8 @@ function settlement(d:IslandDevelopment,i:number){const w=d.residents[i];return 
 function experience(d:IslandDevelopment,i:number){return Object.values(d.residents[i].jobXP).reduce((n,v)=>n+(v??0),0);}
 function homeItems(d:IslandDevelopment,i:number,at:number){const f=d.residents[i].furnishing;return Number(!!((d.cottages[i].comfort??0)&1)||!!f?.bedAt&&f.bedAt<=at)+Number(!!f?.lampAt&&f.lampAt<=at)+Number(!!f?.personal&&f.personal.placedAt<=at);}
 function localState(d:IslandDevelopment,i:number){const s=d.residents[i].fulfilment;return s?.settlement===settlement(d,i)?s:undefined;}
+/** A preference, never an emergency. New arrivals get time to settle before seeking company. */
+export function residentCompanyNeed(d:IslandDevelopment,i:number,at:number){const s=localState(d,i);if(!s||at<s.startedAt)return 0;const p=residentPersonality(d,i),last=Math.max(s.startedAt,s.companyAt),wait=(20-p.sociability*.12)*60000;return Math.max(0,Math.min(30,(at-last-wait)/60000*3));}
 /** Actual shared social encounters call this; presence alone never manufactures belonging. */
 export function noteResidentCompany(d:IslandDevelopment,i:number,at:number){const s=localState(d,i);if(s&&at>=s.startedAt)s.companyAt=Math.max(s.companyAt,at);}
 /** Minute-clock sampling, no resource changes or retrospective reward for an old save. */

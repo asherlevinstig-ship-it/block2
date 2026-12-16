@@ -1,7 +1,7 @@
 import type {NpcPersonality} from './npc-decisions';
 export const emotionKinds=['anger','worry','gratitude','pride','contentment'] as const;
 export type EmotionKind=typeof emotionKinds[number];
-export type EmotionalEventKind='missed-wages'|'paid-wages'|'meal'|'achievement'|'shared-meal'|'help-received'|'help-given';
+export type EmotionalEventKind='missed-wages'|'paid-wages'|'meal'|'achievement'|'shared-meal'|'conversation'|'help-received'|'help-given';
 export type EmotionalMemory={id:string;at:number;kind:EmotionalEventKind;subject:string;name:string;text:string;intensity:number};
 export type EmotionalRelationship={id:string;name:string;trust:number;affection:number;respect:number;resentment:number;lastAt:number;mealAt:number;helpAt:number};
 export type ResidentEmotions={startedAt:number;lastAt:number;country:string;paidAt:number;missed:number;mealAt:number;achievementAt:number;feelings:Record<EmotionKind,number>;relationships:EmotionalRelationship[];memories:EmotionalMemory[]};
@@ -9,7 +9,7 @@ export const emotionHalfLife=600000;
 const bound=(v:unknown,min=0,max=100)=>typeof v==='number'&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):0;
 const time=(v:unknown)=>Math.floor(bound(v,0,Number.MAX_SAFE_INTEGER));
 const text=(v:unknown,max=160)=>typeof v==='string'?v.slice(0,max):'';
-const eventKinds:EmotionalEventKind[]=['missed-wages','paid-wages','meal','achievement','shared-meal','help-received','help-given'];
+const eventKinds:EmotionalEventKind[]=['missed-wages','paid-wages','meal','achievement','shared-meal','conversation','help-received','help-given'];
 export const neutralFeelings=():Record<EmotionKind,number>=>({anger:0,worry:0,gratitude:0,pride:0,contentment:0});
 export function readResidentEmotions(raw:unknown):ResidentEmotions|undefined{
  const r=raw as any;if(!r||!time(r.startedAt)||time(r.lastAt)<time(r.startedAt)||!text(r.country))return;
@@ -31,6 +31,7 @@ export function appraiseEmotion(s:ResidentEmotions,p:NpcPersonality,e:EmotionalE
  case 'paid-wages':f.contentment+=8+p.caution*.05;f.worry*=.6;r.trust+=4;r.resentment*=.85;intensity=10;line='My wages arrived. That is reassuring, though past delays still matter.';break;
  case 'meal':f.contentment+=5+p.caution*.04;f.worry*=.85;intensity=5;line='A proper meal helped me feel settled.';break;
  case 'achievement':intensity=8+p.ambition*.12+p.diligence*.05;f.pride+=intensity;f.contentment+=6;line='I achieved a personal goal through my own effort.';break;
+ case 'conversation':intensity=2+p.sociability*.05;f.contentment+=intensity;r.affection+=1+p.sociability*.02;r.trust+=.5;line='A good conversation with '+e.name+' made me feel welcome.';break;
  case 'shared-meal':intensity=3+p.sociability*.08;f.contentment+=intensity;r.affection+=2+p.sociability*.035;r.trust+=1;r.mealAt=e.at;line='Sharing a meal with '+e.name+' made their company feel more familiar.';break;
  case 'help-received':intensity=8+p.generosity*.1;f.gratitude+=intensity;r.trust+=5+p.generosity*.04;r.affection+=3+p.sociability*.04;r.respect+=4;r.helpAt=e.at;line=e.name+' helped me. I appreciate their kindness and want to spend time with them.';break;
  case 'help-given':intensity=4+p.generosity*.1;f.pride+=intensity;f.contentment+=4;r.affection+=2+p.generosity*.03;line='Helping '+e.name+' felt worthwhile.';break;
