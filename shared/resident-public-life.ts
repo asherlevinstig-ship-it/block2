@@ -11,16 +11,17 @@ import {residentShoppingNow} from './resident-economy';
 import {residentFurnishingNow} from './resident-furnishing';
 import {residentMealBreak} from './island-food';
 import {schoolBusy} from './kingdom-school-model';
+import {squareArrivalReady} from './public-square-growth';
 
 export function publicLifeAvailable(d:IslandDevelopment,i:number,at:number){const w=d.residents[i],phase=residentRoutine(d,i,at).phase;return residentPresent(d,i)&&w.hunger>35&&w.rest>=20&&!foreignShoppingAway(w,at)&&w.migration!=='departing'&&!(w.migration==='arriving'&&at-w.migrationAt<60000)&&!w.movePlan&&!residentShoppingNow(d,i,at)&&!residentFurnishingNow(d,i,at)&&!residentMealBreak(d,i,at)&&!schoolBusy(d,'resident',w.id,at)&&(phase==='leisure'||phase==='work'&&w.job==='rest');}
 /** Reserve real seat coordinates, pairing friends before singles. No NPC plans call each other. */
 export function publicLeisureSeats(d:IslandDevelopment,at:number){
  const meetingWindow=Math.floor(at/120000)%3!==2,seats=publicBenchSeats(d),people=d.residents.map((_,i)=>i).filter(i=>publicLifeAvailable(d,i,at)),order=friendshipOrder(d,people),used=new Set<number>(),assigned=new Map<number,typeof seats[number]&{friend?:string}>();
- const ranked=(i:number)=>seats.map((s,n)=>({s,n})).filter(v=>!used.has(v.n)).sort((a,b)=>{
+ const ranked=(i:number)=>seats.map((s,n)=>({s,n})).filter(v=>!used.has(v.n)&&(!v.s.square||squareArrivalReady(v.s.placedAt,i,at))).sort((a,b)=>{
   const sociability=residentPersonality(d,i).sociability,score=(s:typeof a.s)=>s.square?(sociability-50)*.25:0;return score(b.s)-score(a.s)||a.n-b.n;
  });
  for(const i of order){if(assigned.has(i))continue;const friend=residentFriends(d,i).find(f=>f.score>=friendThreshold&&people.includes(f.index)&&!assigned.has(f.index));
-  if(friend){const pair=ranked(i).find(v=>seats.some((s,n)=>n!==v.n&&!used.has(n)&&s.decor===v.s.decor));if(pair){const other=seats.findIndex((s,n)=>n!==pair.n&&!used.has(n)&&s.decor===pair.s.decor);used.add(pair.n);used.add(other);assigned.set(i,{...pair.s,...(meetingWindow?{friend:residentName(d,friend.index,islandCottages[friend.index].resident)}:{})});assigned.set(friend.index,{...seats[other],...(meetingWindow?{friend:residentName(d,i,islandCottages[i].resident)}:{})});continue;}}
+  if(friend){const pair=ranked(i).find(v=>ranked(friend.index).some(q=>q.n!==v.n&&q.s.decor===v.s.decor));if(pair){const other=ranked(friend.index).find(q=>q.n!==pair.n&&q.s.decor===pair.s.decor)!.n;used.add(pair.n);used.add(other);assigned.set(i,{...pair.s,...(meetingWindow?{friend:residentName(d,friend.index,islandCottages[friend.index].resident)}:{})});assigned.set(friend.index,{...seats[other],...(meetingWindow?{friend:residentName(d,i,islandCottages[i].resident)}:{})});continue;}}
   const single=ranked(i)[0];if(single){used.add(single.n);assigned.set(i,single.s);}
  }
  return assigned;

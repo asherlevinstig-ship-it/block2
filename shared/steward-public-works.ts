@@ -25,7 +25,7 @@ function healthy(d:IslandDevelopment){const pop=kingdomPopulation(d);return d.me
 function spendingRoom(d:IslandDevelopment){const wages=d.residents.reduce((n,w)=>n+publicResidentWage(d,w)*2+w.arrears+Math.ceil(w.wageAccrued),0);return Math.max(0,d.economy.treasury-d.steward.reserve-wages-20);}
 function event(d:IslandDevelopment,at:number,text:string){const state=d.steward.publicWorks!;state.events.push({at,text});state.events=state.events.slice(-5);}
 function eligible(d:IslandDevelopment){return d.steward.enabled&&!!d.steward.initializedAt&&hallBuilt(d)&&d.residents.some((_,i)=>residentPresent(d,i));}
-export function publicWorksSite(d:IslandDevelopment){const t=d.steward.publicWorks?.task;return t?{key:'public-works',id:'public-works',name:name[t.kind],x:t.x,z:t.z,w:0,d:0,entrance:{x:t.x,z:t.z},needWood:0,needStone:0,wood:0,stone:0}:undefined;}
+export function publicWorksSite(d:IslandDevelopment){const t=d.steward.publicWorks?.task;return t?{key:'public-works',id:'public-works',name:name[t.kind],x:t.x,z:t.z,w:0,d:0,entrance:{x:t.x+(t.kind==='village-square'?2.6:0),z:t.z},needWood:0,needStone:0,wood:0,stone:0}:undefined;}
 /** Reserve a single affordable project. No menus or approval records are involved. */
 export function planStewardPublicWorks(h:{wood:number},d:IslandDevelopment,at:number){
  if(!eligible(d))return false;const s=d.steward.publicWorks??={nextAt:0,done:[],events:[]};if(s.task||at<s.nextAt)return false;s.nextAt=at+civicInterval;
