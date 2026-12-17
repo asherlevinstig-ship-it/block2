@@ -1,3 +1,4 @@
+import {townUpgradeComplete} from './town-upgrades-model';
 import {recordHospitality} from './hospitality-finance';
 import {shopReplenishment} from './shop-replenishment';
 import type {IslandDevelopment} from './island-development';
@@ -5,7 +6,7 @@ import {hasIslandBuilding,islandProjectEntrance} from './island-planning';
 import {kingdomPopulation} from './kingdom-population';
 import {mealCapacity} from './island-food';
 export type BreadJob='miller'|'baker';
-export const breadworksCapacity=(d:IslandDevelopment,good:'flour'|'bread')=>(good==='flour'?64:32)*(hasIslandBuilding(d,'granary')?2:1);
+export const breadworksCapacity=(d:IslandDevelopment,good:'flour'|'bread')=>(good==='flour'?64:32)*(hasIslandBuilding(d,'granary')?2:1)+(townUpgradeComplete(d,good==='flour'?'mill':'bakery')&&hasIslandBuilding(d,good==='flour'?'mill':'bakery')?(good==='flour'?32:16):0);
 export const breadReserve=(d:IslandDevelopment)=>hasIslandBuilding(d,'bakery')?Math.min(32,Math.max(8,kingdomPopulation(d).foodPerBreak*2)):0;
 export const flourReserve=(d:IslandDevelopment)=>hasIslandBuilding(d,'bakery')?8:0;
 export function breadWorkPoint(d:IslandDevelopment,job:BreadJob){const id=job==='miller'?'mill':'bakery',p=d.projects.find(p=>p.id===id&&hasIslandBuilding(d,id));return p?{...islandProjectEntrance(p),id}:undefined;}
@@ -43,11 +44,11 @@ export function advanceBreadWork(d:IslandDevelopment,job:BreadJob,at:number){
  if(job==='miller'){
   b.millAt=at;
   if(b.millWork===0){b.millWork=1;return true;}
-  d.survey.grain-=2;d.flour+=2;b.millWork=0;b.flourAt=at;b.milled=Math.min(1000000000,b.milled+1);
+  const batches=townUpgradeComplete(d,'mill')&&d.survey.grain>=4&&d.flour<=breadworksCapacity(d,'flour')-4?2:1;d.survey.grain-=2*batches;d.flour+=2*batches;b.millWork=0;b.flourAt=at;b.milled=Math.min(1000000000,b.milled+batches);
  }else{
   b.bakeAt=at;
   if(b.bakeWork===0){b.bakeWork=1;return true;}
-  d.flour-=2;recordHospitality(d,at,{flour:2});d.bread+=4;b.bakeWork=0;b.breadAt=at;b.baked=Math.min(1000000000,b.baked+1);
+  const batches=townUpgradeComplete(d,'bakery')&&d.flour>=4&&d.bread<=breadworksCapacity(d,'bread')-8?2:1;d.flour-=2*batches;recordHospitality(d,at,{flour:2*batches});d.bread+=4*batches;b.bakeWork=0;b.breadAt=at;b.baked=Math.min(1000000000,b.baked+batches);
   restockBakery(d,at);
  }
  return true;

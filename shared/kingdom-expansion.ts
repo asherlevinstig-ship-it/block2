@@ -1,3 +1,4 @@
+import {planStewardBuildingUpgrade} from './steward-building-upgrades';
 import type {IslandDevelopment} from './island-development';
 import {residentPresent,migrationDuration} from './kingdom';
 import {kingdomPopulation} from './kingdom-population';
@@ -28,6 +29,7 @@ export function planKingdomExpansion(h:{wood:number;combatLoot?:string},d:Island
  const growth=kingdomExpansion(d,at);
  if(growth.bootstrap){planStewardHousing(d,at);planDemandDevelopment(h,d,at);planPhilosophyDevelopment(d,at);return growth;}
  if(!growth.ready)return growth;
+ if(planStewardBuildingUpgrade(d,at))return growth;
  if(growth.homesFirst)planStewardHousing(d,at);
  planDemandDevelopment(h,d,at);
  planPhilosophyDevelopment(d,at);
