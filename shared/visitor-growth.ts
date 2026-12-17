@@ -1,20 +1,20 @@
 import type {IslandDevelopment} from './island-development';
-import type {CapitalVisit} from './capital-visitors';
+import type {CapitalVisit,VisitorStore} from './capital-visitors';
 import {settlerHome,settlerDecision} from './household-settlement';
 import {hasIslandBuilding} from './island-planning';
 import {visitorAttractions,type VisitorPurpose,visitorPurposes} from './visitor-attractions';
 
-export type VisitorMemory={name:string;visit:number;lastAt:number;successes:number;happy:boolean;purpose:VisitorPurpose;settlement?:'touring'|'settled'|'declined';settlementAt?:number};
+export type VisitorMemory={store?:VisitorStore;shopSuccesses?:number;name:string;visit:number;lastAt:number;successes:number;happy:boolean;purpose:VisitorPurpose;settlement?:'touring'|'settled'|'declined';settlementAt?:number};
 export const visitorMemoryDuration=3600000;
 export function readVisitorGrowth(raw:unknown):VisitorMemory[]{
- const names=new Set<string>();return (Array.isArray(raw)?raw:[]).slice(-16).reverse().flatMap((r:any)=>{if(!r||typeof r.name!=='string'||!r.name.trim()||r.name.length>20||names.has(r.name)||!Number.isSafeInteger(r.visit)||r.visit<0||r.visit>1e9||!Number.isSafeInteger(r.lastAt)||r.lastAt<=0||!Number.isSafeInteger(r.successes)||r.successes<0||typeof r.happy!=='boolean'||!visitorPurposes.includes(r.purpose))return [];names.add(r.name);return [{name:r.name,visit:r.visit,lastAt:r.lastAt,successes:Math.min(100,r.successes),happy:r.happy,purpose:r.purpose,...(['touring','settled','declined'].includes(r.settlement)&&Number.isSafeInteger(r.settlementAt)&&r.settlementAt>0?{settlement:r.settlement,settlementAt:r.settlementAt}:{})}];}).reverse();
+ const names=new Set<string>();return (Array.isArray(raw)?raw:[]).slice(-16).reverse().flatMap((r:any)=>{if(!r||typeof r.name!=='string'||!r.name.trim()||r.name.length>20||names.has(r.name)||!Number.isSafeInteger(r.visit)||r.visit<0||r.visit>1e9||!Number.isSafeInteger(r.lastAt)||r.lastAt<=0||!Number.isSafeInteger(r.successes)||r.successes<0||typeof r.happy!=='boolean'||!visitorPurposes.includes(r.purpose))return [];names.add(r.name);return [{...(['kitchen','bakery','tavern','blacksmith','tailor','potions'].includes(r.store)?{store:r.store,...(Number.isSafeInteger(r.shopSuccesses)&&r.shopSuccesses>=0&&r.shopSuccesses<=r.successes?{shopSuccesses:Math.min(100,r.shopSuccesses)}:{})}:{}),name:r.name,visit:r.visit,lastAt:r.lastAt,successes:Math.min(100,r.successes),happy:r.happy,purpose:r.purpose,...(['touring','settled','declined'].includes(r.settlement)&&Number.isSafeInteger(r.settlementAt)&&r.settlementAt>0?{settlement:r.settlement,settlementAt:r.settlementAt}:{})}];}).reverse();
 }
 /** Only authoritative completed, paid visits create positive memories. */
 export function rememberVisitor(d:IslandDevelopment,v:CapitalVisit,at:number){
  const list=d.visitors.growth??=[],old=list.find(m=>m.name===v.name);if(old&&(old.visit===v.id||old.lastAt>=at))return;
  const happy=v.outcome==='bought'&&v.paid>0&&!d.inn?.reviews.some(r=>r.name===v.name&&r.at>=v.arrivalAt&&r.at<=at&&r.score<4);
  const retry=happy&&old?.settlement==='declined'&&at-(old.settlementAt??at)>=600000;
- const next:VisitorMemory={name:v.name,visit:v.id,lastAt:at,successes:Math.min(100,(old?.successes??0)+(happy?1:0)),happy,purpose:v.purpose??'shopper',...(old?.settlement&&!retry?{settlement:old.settlement,settlementAt:old.settlementAt}:{})};
+ const next:VisitorMemory={store:v.store,shopSuccesses:Math.min(100,(old?.store===v.store&&at-old.lastAt<=visitorMemoryDuration?old.shopSuccesses??0:0)+(happy?1:0)),name:v.name,visit:v.id,lastAt:at,successes:Math.min(100,(old?.successes??0)+(happy?1:0)),happy,purpose:v.purpose??'shopper',...(old?.settlement&&!retry?{settlement:old.settlement,settlementAt:old.settlementAt}:{})};
  d.visitors.growth=[...list.filter(m=>m.name!==v.name),next].slice(-16);
 }
 export function happyVisitorMemories(d:IslandDevelopment,at:number){return (d.visitors.growth??[]).filter(m=>m.happy&&m.lastAt<=at&&at-m.lastAt<=visitorMemoryDuration);}
