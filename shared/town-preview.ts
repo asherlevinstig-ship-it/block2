@@ -1,5 +1,5 @@
 import {readCombatLoot} from './combat-loot';
-import {readIslandDevelopment} from './island-development';
+import {islandCottageSites,readIslandDevelopment} from './island-development';
 import {placementReason,islandBuildingTypes,projectComplete} from './island-planning';
 /** Explicit test-town setup; never called for ordinary new characters. */
 export function prebuildTown<T extends Record<string,any>>(profile:T,at:number){const b=readCombatLoot(profile.combatLoot),d=readIslandDevelopment(b.island);d.hall.wood=30;d.hall.builtAt||=at;d.hall.tier=Math.max(2,d.hall.tier);const added:string[]=[];
@@ -54,4 +54,41 @@ export function startFoodworksPreview(hero:{wood:number;combatLoot?:string},at:n
  loot.island=d;
  hero.combatLoot=JSON.stringify(loot);
  return true;
+}
+
+/** Settle a starter crew so a new test town can demonstrate ordinary paid construction. */
+export function prepareStarterFoodworksPreview<T extends Record<string,any>>(profile:T,at:number){
+ const loot=readCombatLoot(profile.combatLoot),d=readIslandDevelopment(loot.island);
+ const added:string[]=[];
+ d.hall.wood=30;
+ d.hall.builtAt||=at;
+ d.hall.tier=Math.max(3,d.hall.tier);
+ for(const [i,cottage] of d.cottages.slice(0,3).entries()){
+  const wasBuilt=!!cottage.builtAt;
+  if(!wasBuilt){
+   const preferred=islandCottageSites(d)[i];
+   const plots=Array.from({length:19},(_,x)=>-36+x*4).flatMap(x=>Array.from({length:20},(_,z)=>({x,z:662+z*4})));
+   plots.sort((a,b)=>Math.hypot(a.x-preferred.x,a.z-preferred.z)-Math.hypot(b.x-preferred.x,b.z-preferred.z));
+   const site=[preferred,...plots].flatMap(p=>[0,1].map(rotation=>({x:p.x,z:p.z,rotation}))).find(p=>!placementReason(d,'cottage:'+cottage.id,p.x,p.z,p.rotation,true));
+   if(!site)throw Error('No safe site for '+preferred.name);
+   Object.assign(cottage,{layout:site,wood:20,builtAt:at});
+   delete cottage.cancelled;
+   added.push('cottage:'+cottage.id);
+  }
+  if(!wasBuilt||!d.residents[i].present){
+   Object.assign(d.residents[i],{present:true,job:'rest',migration:'',migrationAt:0,hunger:100,rest:100,happiness:80,assignedAt:at,lastAt:at,foodAt:at,wageCursor:at});
+   added.push('resident:'+cottage.id);
+  }
+ }
+ if(d.kingdom.founding){
+  d.kingdom.founding.paused=true;
+  if(d.kingdom.founding.opening){
+   d.kingdom.founding.opening.ack=true;
+   delete d.kingdom.founding.opening.assignment;
+  }
+ }
+ loot.island=d;
+ const base=prebuildTown({...profile,combatLoot:JSON.stringify(loot)},at);
+ const foodworks=prepareFoodworksPreview(base.profile,at);
+ return {profile:foodworks.profile,added:[...added,...base.added,...foodworks.added]};
 }

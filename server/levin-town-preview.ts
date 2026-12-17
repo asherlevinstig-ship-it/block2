@@ -4,16 +4,21 @@ import {readCombatLoot} from '../shared/combat-loot';
 import {planFoodworksPreview} from '../shared/steward-building-upgrades';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';import {resolve} from 'node:path';
-import {dataDirectory} from './data-directory';import {kingdomProfiles,saveProfile} from './profiles';import {prebuildTown,prepareFoodworksPreview,startFoodworksPreview} from '../shared/town-preview';
+import {dataDirectory} from './data-directory';import {kingdomProfiles,saveProfile} from './profiles';import {prebuildTown,prepareFoodworksPreview,prepareStarterFoodworksPreview,startFoodworksPreview} from '../shared/town-preview';
 const target='c7d1ce10681c964f4558f9b0';
 const publicId=(key:string)=>createHash('sha256').update('kingdom:'+key).digest('hex').slice(0,24);
 /** One user-requested saved island, once. Exact public identity, no name matching. */
-async function applyPreview(migration:string,prepare:(profile:SavedProfile,at:number)=>{profile:SavedProfile;added:string[]}){const done=resolve(dataDirectory,migration+'.done.json');try{await readFile(done);return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}const match=kingdomProfiles().find(([key])=>publicId(key)===target);if(!match)return;const [key,profile]=match,at=Date.now(),result=prepare(profile,at);await mkdir(dataDirectory,{recursive:true});try{await writeFile(resolve(dataDirectory,migration+'.backup.json'),JSON.stringify({key,profile}),{flag:'wx'});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}await saveProfile(key,result.profile);await writeFile(done,JSON.stringify({id:target,at,added:result.added}));console.log('LEVIN_TOWN_PREVIEW',JSON.stringify({id:target,added:result.added}));}
+async function applyPreview(migration:string,prepare:(profile:SavedProfile,at:number)=>{profile:SavedProfile;added:string[]},kingdomId=target){const done=resolve(dataDirectory,migration+'.done.json');try{await readFile(done);return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}const match=kingdomProfiles().find(([key])=>publicId(key)===kingdomId);if(!match)return;const [key,profile]=match,at=Date.now(),result=prepare(profile,at);await mkdir(dataDirectory,{recursive:true});try{await writeFile(resolve(dataDirectory,migration+'.backup.json'),JSON.stringify({key,profile}),{flag:'wx'});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}await saveProfile(key,result.profile);await writeFile(done,JSON.stringify({id:kingdomId,at,added:result.added}));console.log('KINGDOM_TOWN_PREVIEW',JSON.stringify({id:kingdomId,added:result.added}));}
 
 export async function applyLevinTownPreview(){
  await applyPreview('levin-town-preview-20261211',prebuildTown);
  await applyPreview('levin-foodworks-preview-20261217',prepareFoodworksPreview);
  await applyPreview('levin-foodworks-start-20261217',startWaitingFoodworks);
+ await applyPreview('test-town-foodworks-20261217',(profile,at)=>{
+  const prepared=prepareStarterFoodworksPreview(profile,at);
+  const started=startWaitingFoodworks(prepared.profile,at);
+  return {profile:started.profile,added:[...prepared.added,...started.added]};
+ },'218c61e66f18a5b0788f24f6');
 
 }
 
