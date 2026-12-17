@@ -48,7 +48,7 @@ export function buildingUpgradeNotice(d:IslandDevelopment,at:number){
 /** A funded demonstration queues only the two food workshops. Ordinary builders do all work. */
 export function planFoodworksPreview(d:IslandDevelopment,at:number){
  const start=d.steward.foodworksDemoAt;
- if(!start||start===1||at<start||!d.steward.enabled||builderSites(d).length)return false;
+ if(!start||start===1||at<start||!d.steward.enabled||builderSites(d).some(site=>site.key!=='airship-dock'))return false;
  const target=['mill','bakery'].find(id=>!d.townUpgrades?.some(u=>u.target===id));
  if(!target){delete d.steward.foodworksDemoAt;return false;}
  const previous=d.townUpgrades?.find(u=>u.target==='mill');

@@ -1,16 +1,34 @@
+import type {SavedProfile} from '../shared/profile';
+import {islandDevelopment} from '../shared/island-development';
+import {readCombatLoot} from '../shared/combat-loot';
+import {planFoodworksPreview} from '../shared/steward-building-upgrades';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';import {resolve} from 'node:path';
 import {dataDirectory} from './data-directory';import {kingdomProfiles,saveProfile} from './profiles';import {prebuildTown,prepareFoodworksPreview,startFoodworksPreview} from '../shared/town-preview';
 const target='c7d1ce10681c964f4558f9b0';
 const publicId=(key:string)=>createHash('sha256').update('kingdom:'+key).digest('hex').slice(0,24);
 /** One user-requested saved island, once. Exact public identity, no name matching. */
-async function applyPreview(migration:string,prepare:typeof prebuildTown){const done=resolve(dataDirectory,migration+'.done.json');try{await readFile(done);return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}const match=kingdomProfiles().find(([key])=>publicId(key)===target);if(!match)return;const [key,profile]=match,at=Date.now(),result=prepare(profile,at);await mkdir(dataDirectory,{recursive:true});try{await writeFile(resolve(dataDirectory,migration+'.backup.json'),JSON.stringify({key,profile}),{flag:'wx'});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}await saveProfile(key,result.profile);await writeFile(done,JSON.stringify({id:target,at,added:result.added}));console.log('LEVIN_TOWN_PREVIEW',JSON.stringify({id:target,added:result.added}));}
+async function applyPreview(migration:string,prepare:(profile:SavedProfile,at:number)=>{profile:SavedProfile;added:string[]}){const done=resolve(dataDirectory,migration+'.done.json');try{await readFile(done);return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}const match=kingdomProfiles().find(([key])=>publicId(key)===target);if(!match)return;const [key,profile]=match,at=Date.now(),result=prepare(profile,at);await mkdir(dataDirectory,{recursive:true});try{await writeFile(resolve(dataDirectory,migration+'.backup.json'),JSON.stringify({key,profile}),{flag:'wx'});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}await saveProfile(key,result.profile);await writeFile(done,JSON.stringify({id:target,at,added:result.added}));console.log('LEVIN_TOWN_PREVIEW',JSON.stringify({id:target,added:result.added}));}
 
 export async function applyLevinTownPreview(){
  await applyPreview('levin-town-preview-20261211',prebuildTown);
  await applyPreview('levin-foodworks-preview-20261217',prepareFoodworksPreview);
+ await applyPreview('levin-foodworks-start-20261217',startWaitingFoodworks);
+
 }
 
 export function armLevinFoodworksPreview(key:string,hero:{wood:number;combatLoot?:string},at=Date.now()){
  return publicId(key)===target&&startFoodworksPreview(hero,at);
+}
+
+function startWaitingFoodworks<T extends Record<string,any>>(profile:T,at:number){
+ const hero={...profile,wood:Number(profile.wood)||0,combatLoot:typeof profile.combatLoot==='string'?profile.combatLoot:undefined};
+ if(!startFoodworksPreview(hero,at))return {profile,added:[]};
+ const d=islandDevelopment(hero);
+ d.steward.foodworksDemoAt=at;
+ d.steward.nextAt=at;
+ const started=planFoodworksPreview(d,at);
+ const loot=readCombatLoot(hero.combatLoot);
+ loot.island=d;
+ return {profile:{...profile,wood:hero.wood,combatLoot:JSON.stringify(loot)},added:started?['town:mill']:[]};
 }
