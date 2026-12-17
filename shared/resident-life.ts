@@ -1,5 +1,7 @@
+import {kingdomLifeOpportunities,kingdomLifeAction,type KingdomLifeActivity} from './kingdom-life-opportunities';
+import {citizenAge} from './citizen-life-model';
 import {residentOpeningVisit} from './building-opening';
-import {publicLeisureSeats} from './resident-public-life';
+import {publicLifeAvailable,publicLeisureSeats} from './resident-public-life';
 import {residentCompanyNeed} from './resident-fulfilment';
 import {philosophyDecisionBias} from './kingdom-focus-model';
 import {islandDeposits} from './island-deposits';
@@ -25,7 +27,7 @@ import {projectComplete,islandProjectEntrance,islandProjectBox} from './island-p
 import {mealSeat,kitchenSite} from './island-food';
 import {personalIslandWalkable,islandHouse} from './personal-island';
 export const residentLeisureInterval=120000,residentLifeWalkTime=18000,residentDoorTime=2500;
-export type ResidentActivity=HomeLeisureActivity|'sleep'|'nap'|'meal-wait'|'garden'|'workshop'|'shopping-street'|'tavern'|'socialise'|'bench'|'stroll'|'moving-home'|'child-care'|'school'|'opening';
+export type ResidentActivity=HomeLeisureActivity|KingdomLifeActivity|'sleep'|'nap'|'meal-wait'|'garden'|'workshop'|'shopping-street'|'tavern'|'socialise'|'bench'|'stroll'|'moving-home'|'child-care'|'school'|'opening';
 export function residentLifeTargetSafe(d:IslandDevelopment,p:{x:number;z:number}){return personalIslandWalkable(p.x,p.z,d.resources??null)&&![...citizenHomeSites(d).filter(h=>h.id.startsWith('home:')),islandHall,islandHouse,...islandCottageSites(d).filter((_,i)=>cottageBuilt(d.cottages[i])),...d.projects.map(islandProjectBox)].some(b=>Math.abs(p.x-b.x)<b.w/2+.5&&Math.abs(p.z-b.z)<b.d/2+.5);}
 type LifeChoice={moveUntil?:number;activity:ResidentActivity;target:{x:number;z:number};reason:string;seated:boolean;heading:number;inside:boolean;choice?:NpcDecision};
 function freePlan(d:IslandDevelopment,i:number,at:number):LifeChoice{const w=d.residents[i],home=islandCottageDoor(residentHomeSite(d,i)),routine=residentRoutine(d,i,at),slot=Math.max(0,Math.floor((at-routine.since)/residentLeisureInterval)),choose=<T>(values:T[])=>values.length?values[(i+slot)%values.length]:undefined;
@@ -55,7 +57,7 @@ function freePlan(d:IslandDevelopment,i:number,at:number):LifeChoice{const w=d.r
  if(discovery)offer(result('stroll',discovery.point,'Exploring the island / Looking at '+discovery.name),32,{curiosity:28,caution:-8});
  const candidates=[{x:islandHall.board.x-4+(i%4)*2.2,z:islandHall.board.z+2+Math.floor(i/4)*1.8},{x:home.x+(i%2?2:-2),z:home.z+1}].filter(p=>residentLifeTargetSafe(d,p));
  const walk=choose(candidates)??home;offer(result('stroll',walk,'Taking a quiet walk'),20,{curiosity:10,caution:-5});
- const traits=residentPersonality(d,i);const selected=chooseNpcAction(traits,options.map(o=>({...o,base:o.base+(o.urgent?0:philosophyDecisionBias(d.steward.cards,traits,o.value.activity==='shopping-street'?'enterprise':o.value.activity==='workshop'?'workbench':o.value.activity==='socialise'||o.value.activity==='tavern'?'community':o.value.activity==='stroll'?'explore':o.value.activity))})),at,w.mind?.leisure,w.mind?.failures);
+ const traits=residentPersonality(d,i),hobbyists=d.residents.map((v,j)=>({v,j,p:residentPersonality(d,j)})).filter(({v,j})=>publicLifeAvailable(d,j,at)&&(!v.citizen?.life||citizenAge(v.citizen.life,at)>=18)).sort((a,b)=>(b.p.caution+b.p.diligence)-(a.p.caution+a.p.diligence)||a.j-b.j),hobbySlot=hobbyists.findIndex(v=>v.j===i);for(const o of kingdomLifeOpportunities(d,{index:hobbySlot<2?hobbySlot:8,traits,adult:!w.citizen?.life||citizenAge(w.citizen.life,at)>=18,home},at,p=>residentLifeTargetSafe(d,p)))options.push({...o,value:{...o.value,seated:false,inside:false},base:o.base-philosophyDecisionBias(d.steward.cards,traits,kingdomLifeAction(o.value.activity))});const selected=chooseNpcAction(traits,options.map(o=>({...o,base:o.base+(o.urgent?0:philosophyDecisionBias(d.steward.cards,traits,kingdomLifeAction(o.value.activity)))})),at,w.mind?.leisure,w.mind?.failures);
  return selected?{...selected.opportunity.value,choice:selected.decision}:result('stroll',home,'Waiting for a safe route');
 }
 /** Choices are deterministic from saved needs, personality and the shared clock. They never change jobs or spend stock. */
