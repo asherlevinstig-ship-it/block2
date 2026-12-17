@@ -6,18 +6,25 @@ import {hallUpgradeFunds} from './island-hall-upgrades';
 import {readCombatLoot} from './combat-loot';
 export function townUpgradeTargets(d:IslandDevelopment){return [
  ...citizenHomeSites(d).filter(h=>citizenHomeBuilt(d,h.id)).map(h=>({...h,target:h.id,kind:'townhouse' as const,entrance:islandCottageDoor(h)})),
- ...d.projects.filter(p=>['kitchen','trading-house'].includes(p.id)&&hasIslandBuilding(d,p.id)).map(p=>({...islandProjectBox(p),target:p.id,name:p.id==='kitchen'?'Kitchen':'Trading House',kind:p.id==='kitchen'?'cookhouse' as const:'market-hall' as const,entrance:islandProjectEntrance(p)}))];}
+ ...d.projects.filter(p=>['kitchen','trading-house','blacksmith','tailor','potions'].includes(p.id)&&hasIslandBuilding(d,p.id)).map(p=>({...islandProjectBox(p),target:p.id,name:p.id==='kitchen'?'Kitchen':p.id==='trading-house'?'Trading House':p.id==='blacksmith'?'Blacksmith':p.id==='tailor'?'Tailor':'Potion Shop',kind:p.id==='kitchen'?'cookhouse' as const:p.id==='trading-house'?'market-hall' as const:'workshop-annex' as const,entrance:islandProjectEntrance(p)}))];}
 export function townUpgradeSites(d:IslandDevelopment){return (d.townUpgrades??[]).flatMap(u=>{const t=townUpgradeTargets(d).find(t=>t.target===u.target),r=townUpgradeRecipe(u.kind);return !townUpgradeComplete(d,u.target)&&t&&r?[{...t,id:townUpgradeKey(u.target),key:townUpgradeKey(u.target),name:r.name+' upgrade',needWood:r.wood,needStone:r.stone,wood:u.wood,stone:u.stone,finishing:u.work/r.work,rotation:t.rotation??0}]:[];});}
 export function startTownUpgrade(h:any,p:any,at:number){
  const fail=(message:string)=>({ok:false,message}),d=islandDevelopment(h),t=townUpgradeTargets(d).find(t=>t.target===p?.target),r=t&&townUpgradeRecipe(t.kind);
- if(!t||!r)return fail('Choose a completed cottage, Kitchen or Trading House.');
+ if(!t||!r)return fail('Choose a completed cottage, Kitchen, Trading House or workshop.');
  if(h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree||Math.hypot(h.x-t.entrance.x,h.z-t.entrance.z)>4)return fail('Approach the building entrance on foot to approve its upgrade.');
+ const result=commissionTownUpgrade(d,t.target,at);if(!result.ok)return result;d.steward.nextAt=at;
+ const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:r.name+' commissioned. Builders need '+r.wood+' timber, '+r.stone+' stone, then '+r.work+' finishing efforts. The existing building stays open.'};
+}
+/** Shared authoritative commissioning; automatic callers supply their stricter budget guard. */
+export function commissionTownUpgrade(d:IslandDevelopment,target:string,at:number){
+ const t=townUpgradeTargets(d).find(t=>t.target===target),r=t&&townUpgradeRecipe(t.kind),fail=(message:string)=>({ok:false,message});
+ if(!t||!r)return fail('Choose a completed building.');
  if(d.hall.tier<r.hall||!d.hall.builtAt)return fail('Upgrade the Town Hall to Tier '+r.hall+' first.');
  if(d.townUpgrades?.some(u=>u.target===t.target))return fail('This building is already upgraded or its upgrade is under construction.');
  if(hallUpgradeFunds(d)<r.gold)return fail('Needs '+r.gold+' treasury gold above reserves, earned wages and two public paydays.');
  d.economy.treasury-=r.gold;d.economy.ledger=[...d.economy.ledger,{at,kind:'development' as const,amount:r.gold}].slice(-96);
- (d.townUpgrades??=[]).push({target:t.target,kind:r.kind,startedAt:at,wood:0,stone:0,work:0,completedAt:0});d.steward.nextAt=at;
- const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:r.name+' commissioned. Builders need '+r.wood+' timber, '+r.stone+' stone, then '+r.work+' finishing efforts. The existing building stays open.'};
+ (d.townUpgrades??=[]).push({target:t.target,kind:r.kind,startedAt:at,wood:0,stone:0,work:0,completedAt:0});
+ return {ok:true,message:r.name+' commissioned.'};
 }
 export function advanceTownUpgrade(h:{wood:number},d:IslandDevelopment,key:string,at:number,allowance={wood:3,stone:1}){
  const u=d.townUpgrades?.find(u=>townUpgradeKey(u.target)===key),r=u&&townUpgradeRecipe(u.kind);if(!u||!r||townUpgradeComplete(d,u.target)||!townUpgradeSites(d).some(s=>s.key===key))return false;
