@@ -32,12 +32,15 @@ export function planStewardBuildingUpgrade(d:IslandDevelopment,at:number){
   if(t.kind==='bakehouse'&&hasIslandBuilding(d,'mill')&&d.flour>=4&&staffing('baker'))return [{...t,score:75+(trade?50:0)+(green?20:0)}];
   return [];
  }).sort((a,b)=>b.score-a.score||a.target.localeCompare(b.target));
- for(const t of candidates){const recipe=townUpgradeRecipe(t.kind)!;if(cash.available-recipe.gold<Math.max(120,(cash.payroll+6)*6+36))continue;if(commissionTownUpgrade(d,t.target,at).ok)return {target:t.target,kind:t.kind,name:recipe.name};}
+ for(const t of candidates){const recipe=townUpgradeRecipe(t.kind)!;if(cash.available-recipe.gold<Math.max(120,(cash.payroll+6)*6+36))continue;if(commissionTownUpgrade(d,t.target,at).ok){
+  d.townUpgrades!.at(-1)!.stewardReason=t.kind==='townhouse'?'housing':t.kind==='grain-house'?'flour':'bread';
+  return {target:t.target,kind:t.kind,name:recipe.name};
+ }}
 }
 
 /** A small completion event, based only on finished, still-present buildings. */
 export function buildingUpgradeNotice(d:IslandDevelopment,at:number){
  const targets=townUpgradeTargets(d),u=(d.townUpgrades??[]).filter(u=>townUpgradeComplete(d,u.target)&&targets.some(t=>t.target===u.target)&&at>=u.completedAt&&at<u.completedAt+8000).sort((a,b)=>b.completedAt-a.completedAt||a.target.localeCompare(b.target))[0];
  if(!u)return;const recipe=townUpgradeRecipe(u.kind)!;
- return {id:'building-upgrade:'+(d.worldSlot??'solo')+':'+u.target+':'+u.completedAt,text:recipe.name+' complete! '+(u.kind==='townhouse'?'Room for three more neighbours.':u.kind==='grain-house'?'Your Mill can handle bigger batches.':u.kind==='bakehouse'?'Your Bakery can handle bigger batches.':'Your village has more capacity.')};
+ return {id:'building-upgrade:'+(d.worldSlot??'solo')+':'+u.target+':'+u.completedAt,text:(targets.find(t=>t.target===u.target)?.name??recipe.name)+' upgraded to '+recipe.name+'. '+(u.kind==='townhouse'?'Room for three more neighbours.':u.kind==='grain-house'?'Your Mill can handle bigger batches.':u.kind==='bakehouse'?'Your Bakery can handle bigger batches.':'Your village has more capacity.')};
 }
