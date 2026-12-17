@@ -32,6 +32,9 @@ export function restockBakery(d:IslandDevelopment,at:number){
 export function bakeryProductionGoal(d:IslandDevelopment,at:number){return Math.min(breadworksCapacity(d,'bread'),breadReserve(d)+(hasIslandBuilding(d,'bakery')&&shopReplenishment(d,'bakery',at).automatic?shopReplenishment(d,'bakery',at).missing:0));}
 export function bakeryWorkNeeded(d:IslandDevelopment,at:number){return bakeryRestockAmount(d,at)>0||d.bread<bakeryProductionGoal(d,at);}
 
+/** Request enough flour for the next local/shelf batch without filling storage by default. */
+export function millingWorkNeeded(d:IslandDevelopment,at:number){return bakeryWorkNeeded(d,at)&&d.flour<Math.min(flourReserve(d),Math.max(2,Math.ceil(Math.max(0,bakeryProductionGoal(d,at)-d.bread)/4)*2));}
+
 /** Existing surplus can be stocked in one work effort, even when baking is blocked. */
 export function advanceBreadWork(d:IslandDevelopment,job:BreadJob,at:number){
  if(job==='baker'&&restockBakery(d,at)>0)return true;
