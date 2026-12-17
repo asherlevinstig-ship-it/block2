@@ -1,0 +1,24 @@
+import {exportGoods,type ExportGood} from './kingdom-export-orders-model';
+import type {ContractParty} from './kingdom-contracts';
+import {publicSupplyRequests} from './kingdom-supply-requests';
+import {islandDevelopment,type IslandDevelopment,type ResidentJob} from './island-development';
+import {readCombatLoot} from './combat-loot';
+import {marketStock,marketReserve,marketGoods,nearMarketBoard} from './kingdom-market';
+import {hasIslandBuilding} from './island-planning';
+import {constructionSupplyReserve} from './construction-supply';
+import {mealCapacity,vegetableCapacity} from './island-food';
+import {discoveredDeposit} from './island-deposits';
+export type ExportOpportunity={buyer:string;name:string;good:ExportGood;quantity:number;price:number;gold:number;reason:string};
+export function exportOrderCatalog(parties:{id:string;owner:string;name:string;wood:number;combatLoot:string}[],own:string,search='',good='',at=Date.now()){
+ const query=search.toLowerCase().slice(0,60);return parties.filter(p=>p.id!==own).flatMap(p=>publicSupplyRequests(p,islandDevelopment(p),at).filter(r=>exportGoods.includes(r.good as ExportGood)&&(!good||r.good===good)&&(!query||(p.name+' '+r.name).toLowerCase().includes(query))).map(r=>({buyer:p.id,name:p.name,good:r.good as ExportGood,quantity:r.quantity,price:r.unitPrice,gold:r.maxGold,reason:r.reason}))).sort((a,b)=>b.gold-a.gold||a.buyer.localeCompare(b.buyer)||a.good.localeCompare(b.good)).slice(0,12);
+}
+export function exportReserve(d:IslandDevelopment,good:ExportGood){const construction=constructionSupplyReserve(d);return Math.max(marketReserve(d,good),good==='wood'?construction.wood:good==='stone'?construction.stone:0);}
+export function exportRemaining(d:IslandDevelopment){const o=d.market.exportOrder;return o?.active?Math.max(0,o.quantity-o.shipped):0;}
+export function exportOrderJob(d:IslandDevelopment,good:ExportGood):ResidentJob|undefined{return good==='wood'?'wood':good==='stone'&&(!d.resources||discoveredDeposit(d,'stone'))?'stone':good==='vegetables'&&(hasIslandBuilding(d,'vegetable-patch')||discoveredDeposit(d,'farmer'))?'farmer':good==='meals'&&hasIslandBuilding(d,'kitchen')?'cook':good==='herbs'&&(hasIslandBuilding(d,'herb-garden')||discoveredDeposit(d,'gardener'))?'gardener':good==='potions'&&hasIslandBuilding(d,'potions')?'alchemist':undefined;}
+export function exportProductionNeed(h:{wood:number},d:IslandDevelopment){const o=d.market.exportOrder,remaining=exportRemaining(d);if(!o||!remaining||!d.steward.enabled)return;const target=exportReserve(d,o.good)+remaining;if(marketStock(h,d,o.good)>=target)return;return {good:o.good,target,job:exportOrderJob(d,o.good),name:marketGoods.find(g=>g.id===o.good)!.name};}
+export function chooseExportOrder(h:{wood:number;x:number;z:number;health:number;rideMode:string;combatLoot?:string},p:any,target:ContractParty|undefined,at:number){
+ const d=islandDevelopment(h),fail=(message:string)=>({ok:false,message});if(!nearMarketBoard(h,d)||h.health<=0||h.rideMode!=='off')return fail('Visit your Market Board on foot to choose an order.');
+ if(p.action==='export-cancel'){if(!d.market.exportOrder)return fail('No selected order.');d.market.exportOrder.active=false;}
+ else{if(!target||!exportGoods.includes(p.good)||!d.steward.enabled||!hasIslandBuilding(d,'airship-dock'))return fail('Enable your Steward and complete an Airship Dock first.');const previous=d.market.exportOrder;if(previous&&(previous.active&&previous.delivered<previous.quantity||previous.shipped>previous.delivered))return fail('Finish or cancel your current order. Sent cargo must arrive before choosing another.');const buyer=islandDevelopment(target.hero),request=publicSupplyRequests(target.hero,buyer,at).find(r=>r.good===p.good);if(!request||request.unitPrice!==p.price||request.quantity!==p.quantity)return fail('That request changed. Refresh kingdom orders.');const capacity=p.good==='meals'?mealCapacity(d):p.good==='vegetables'?vegetableCapacity(d):p.good==='herbs'?30:4294967295;if(capacity<=exportReserve(d,p.good))return fail('Increase storage or lower your saved trade reserve before exporting these goods.');if(!exportOrderJob(d,p.good)&&marketStock(h,d,p.good)-exportReserve(d,p.good)<p.quantity)return fail('Build or discover the workplace for these goods first.');d.market.exportOrder={id:at,buyer:target.id,name:buyer.visitorAccess.name==='Island Kingdom'?(target.hero.name??'Neighbour')+' Kingdom':buyer.visitorAccess.name,good:p.good,quantity:request.quantity,price:request.unitPrice,shipped:0,delivered:0,gold:0,active:true,startedAt:at,deliveredAt:0};d.steward.nextAt=at;}
+ const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:p.action==='export-cancel'?'New shipments stopped. Cargo already paid for will still arrive.':'Order selected. Your Steward will prepare surplus and arrange shipping.'};
+}

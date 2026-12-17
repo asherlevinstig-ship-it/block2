@@ -1,3 +1,4 @@
+import {exportOrderCatalog,chooseExportOrder} from '../shared/kingdom-export-orders';
 import {startTownUpgrade} from '../shared/town-upgrades';
 import {frontierRegion} from '../shared/frontier-model';
 import {frontierPlayerAction} from '../shared/frontier-actions';
@@ -125,7 +126,8 @@ export class SharedKingdomWorld{
  on('island-shop',(c,p)=>this.change(c,p,h=>islandShopAction(h,p),'island-shop-result'));
  on('kingdom-market',async(c,p)=>{
   const buyer=this.room.state.players.get(c.sessionId),key=this.keys.get(c.sessionId);if(!buyer||!key)return this.result(c,{ok:false,message:'Connect to the shared kingdom world first.'},'kingdom-market-result');
-  if(p?.action==='list'){const now=Date.now();if(now-(this.marketQueries.get(c.sessionId)??0)<250)return this.result(c,{ok:false,browse:true,message:'Wait a moment before refreshing offers.'},'kingdom-market-result');this.marketQueries.set(c.sessionId,now);c.send('kingdom-market-page',{...marketCatalog(this.views(),p),queryId:Number.isSafeInteger(p.queryId)?p.queryId:undefined});return;}
+  if(p?.action==='list'){const now=Date.now();if(now-(this.marketQueries.get(c.sessionId)??0)<250)return this.result(c,{ok:false,browse:true,message:'Wait a moment before refreshing offers.'},'kingdom-market-result');this.marketQueries.set(c.sessionId,now);const views=this.views();c.send('kingdom-market-page',{...marketCatalog(views,p),orders:exportOrderCatalog(views,kingdomId(key),typeof p.search==='string'?p.search:'',typeof p.good==='string'?p.good:''),queryId:Number.isSafeInteger(p.queryId)?p.queryId:undefined});return;}
+  if(p?.action==='export-select'||p?.action==='export-cancel'){if(p.buyer===kingdomId(key))return this.result(c,{ok:false,message:'Choose another kingdom’s order.'},'kingdom-market-result');const target=typeof p.buyer==='string'?this.records.get(p.buyer):undefined;if(target)target.hero=worldCharacters.get(target.key)??target.hero;return this.change(c,p,h=>chooseExportOrder(h,p,target&&{id:p.buyer,key:target.key,slot:target.slot,hero:target.hero},Date.now()),'kingdom-market-result');}
   if(p?.action!=='buy'){return this.change(c,p,h=>marketOwnerAction(h,p),'kingdom-market-result');}
   const at=kingdomAt(buyer.x,buyer.z),host=at&&this.records.get(at.id);if(!host||at!.id!==p.sellerId||key===host.key)return this.result(c,{ok:false,message:'Travel to the seller’s Kingdom Market Board to collect.'},'kingdom-market-result');
   if(this.locks.has(key)||this.locks.has(host.key))return this.result(c,{ok:false,message:'A market transaction is saving. Please retry.'},'kingdom-market-result');
