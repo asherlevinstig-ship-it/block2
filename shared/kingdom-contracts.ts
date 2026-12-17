@@ -1,7 +1,8 @@
 import {recordToolStock,toolStockBatch,consumeToolStock} from './tool-stock-model';
+import {foodSupplyPlan} from './kingdom-food-plan';
 import {exportOrderUnlocked} from './kingdom-order-reputation';
 import {exportReserve,exportRemaining} from './kingdom-export-orders';
-import {farmhouseReady,kitchenIngredient} from './farmhouse';
+import {farmhouseReady} from './farmhouse';
 import {recordProsperityTrade} from './kingdom-prosperity-record';
 import {retailProductionTargets} from './shop-replenishment';
 import {availableListingStock} from './retail-stock-model';
@@ -23,15 +24,17 @@ import {localSpecialistJob} from './kingdom-specialities';
 import {alliedSupplyGoods,type AlliedSupplyGood} from './allied-supplies-model';
 import {alliedExportOffer,alliedSupplyPermission} from './allied-supplies';
 import {snapshotProfile} from './profile';
-import {type IslandDevelopment,islandDevelopment} from './island-development';import {readCombatLoot} from './combat-loot';import {enterpriseActive} from './kingdom-enterprise-model';import {enterpriseRecipe,enterpriseReserve,enterpriseStockTarget} from './kingdom-enterprise';import {marketGoods,marketStock,marketReserve,type MarketGood} from './kingdom-market';import {isSpecialistGood,adjustSpecialist,specialistCapacity} from './island-industry-model';import {hasIslandBuilding,islandProjectEntrance} from './island-planning';import {kingdomOrigin} from './kingdom-atlas';import {kingdomPopulation} from './kingdom-population';import {residentWage} from './resident-economy';import {residentPresent} from './kingdom';import {mealCapacity,vegetableCapacity} from './island-food';import {contractGoods,type ContractGood,type SupplyContracts} from './kingdom-contracts-model';import {builderSites} from './resident-building';
+import {type IslandDevelopment,islandDevelopment} from './island-development';import {readCombatLoot} from './combat-loot';import {enterpriseActive} from './kingdom-enterprise-model';import {enterpriseRecipe,enterpriseReserve,enterpriseStockTarget} from './kingdom-enterprise';import {marketGoods,marketStock,marketReserve,type MarketGood} from './kingdom-market';import {isSpecialistGood,adjustSpecialist,specialistCapacity} from './island-industry-model';import {hasIslandBuilding,islandProjectEntrance} from './island-planning';import {kingdomOrigin} from './kingdom-atlas';import {residentWage} from './resident-economy';import {residentPresent} from './kingdom';import {mealCapacity,vegetableCapacity} from './island-food';import {contractGoods,type ContractGood,type SupplyContracts} from './kingdom-contracts-model';import {builderSites} from './resident-building';
 export type ContractHero={combatLoot?:string;wood:number;name?:string};
 export type ContractParty={id:string;key:string;slot:number;hero:ContractHero};
 export const contractInterval=300000;
 export function contractLimit(d:IslandDevelopment,good:ContractGood){const price=marketGoods.find(g=>g.id===good)!.npcBudget;return Math.max(1,Math.floor(price*(d.steward.contracts?.pricePercent??100)/100));}
 export function contractNeeds(h:{wood:number},d:IslandDevelopment,at=Date.now()){
- const result:{good:ContractGood;target:number;missing:number;maxPrice:number;reason:string;workshop?:SupplyWorkshop}[]=[],population=kingdomPopulation(d);
+ const result:{good:ContractGood;target:number;missing:number;maxPrice:number;reason:string;workshop?:SupplyWorkshop}[]=[];
  const add=(good:ContractGood,target:number,reason='Maintain supply reserves',workshop?:SupplyWorkshop)=>{const existing=result.find(v=>v.good===good);if(existing){existing.target=Math.max(existing.target,target);existing.missing=Math.max(0,existing.target-marketStock(h,d,good));return;}const missing=Math.max(0,target-marketStock(h,d,good));if(missing)result.push({good,target,missing,maxPrice:contractLimit(d,good),reason,...(workshop?{workshop}:{})});};
- if(hasIslandBuilding(d,'kitchen')&&population.specialists&&d.meals<population.foodPerBreak){add('meals',Math.min(mealCapacity(d),Math.max(3,population.foodPerBreak*2)),'Feed residents');if(!kitchenIngredient(d))add('vegetables',Math.min(vegetableCapacity(d),Math.max(6,population.foodPerBreak*2)),'Supply the Kitchen');}
+ const food=foodSupplyPlan(d,at);
+ if(food.shortage)add('meals',food.mealTarget,'Feed residents');
+ if(food.needsIngredients){add('vegetables',food.ingredientTarget,'Supply the Kitchen');add('grain',food.ingredientTarget,'Supply the Kitchen');}
  if(d.steward.contracts?.tools&&hasIslandBuilding(d,'airship-dock')){const need=gatheringToolRecipients(d,at).length;if(need)add(d.steward.contracts.toolTier==='tempered'?'temperedKits':'travelTools',Math.min(8,need),d.steward.contracts.toolTier==='tempered'?'Upgrade gathering residents (+15% work)':'Equip gathering residents (+5% work)');}
  if(forgeUpgradeNeed(d,'ironOre')>0&&!localSpecialistJob(d.resources,'ironOre'))add('ironOre',forgeUpgradeNeed(d,'ironOre'),'Upgrade the Master Forge');
  if(squareBenchNeeded(d))for(const [good,target]of [['heartwood',4],['ironOre',2]] as const)if(!localSpecialistJob(d.resources,good))add(good,target,'Furnish the residents square');
