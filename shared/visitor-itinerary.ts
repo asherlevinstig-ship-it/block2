@@ -1,3 +1,5 @@
+import {publicBenchSeats} from './island-social';
+import {publicLeisureSeats} from './resident-public-life';
 import {innPoint} from './kingdom-inn';
 import type {IslandDevelopment} from './island-development';
 import {visitorShopPoint,visitorWalk,type CapitalVisit} from './capital-visitors';
@@ -9,6 +11,7 @@ export function visitorItinerary(d:IslandDevelopment,t:CapitalVisit){const dock=
  if(t.leisure&&t.leisure!=='none'&&t.outcome==='bought'){
  const benches=d.decor.filter(p=>(p.kind==='bench'||p.kind==='heartwood-bench'||p.kind==='oak-bench'||p.kind==='royal-bench'||p.kind==='residents-square')&&p.placedAt<=t.arrivalAt),reserved=new Set(d.residents.flatMap((w,i)=>w.present&&d.cottages[i]?.builtAt>0&&d.cottages[i].wood>=20&&w.job==='rest'&&benches.length?[benches[i%benches.length].id]:[])),available=benches.filter(b=>!reserved.has(b.id)),rank=d.visitors.active.filter(v=>v.id<t.id&&v.arrivalAt<t.endAt&&v.endAt>t.arrivalAt&&v.outcome==='bought'&&(v.leisure==='sit'||v.leisure==='eat')).length,bench=available[rank];
  if((t.leisure==='sit'||t.leisure==='eat')&&bench)stop={id:bench.id,x:bench.x,z:bench.z,heading:-bench.rotation*90,kind:t.leisure};
+ if(!stop&&(t.leisure==='sit'||t.leisure==='eat')){const occupied=[...publicLeisureSeats(d,t.arrivalAt).values()],seats=publicBenchSeats(d).filter(s=>s.square&&s.placedAt<=t.arrivalAt&&!occupied.some(p=>Math.hypot(p.x-s.x,p.z-s.z)<.4)),slot=d.visitors.active.filter(v=>v.id<t.id&&v.outcome==='bought'&&v.endAt>t.arrivalAt&&(v.leisure==='sit'||v.leisure==='eat')).length,s=seats[slot];if(s)stop={id:s.decor+':'+slot,x:s.x,z:s.z,heading:s.heading,kind:t.leisure};}
  if(!stop){const landmark=d.decor.filter(p=>(p.kind==='fountain'||p.kind==='statue')&&p.placedAt<=t.arrivalAt).sort((a,b)=>Math.hypot(a.x-shop.x,a.z-shop.z)-Math.hypot(b.x-shop.x,b.z-shop.z))[0];if(landmark)stop={id:landmark.id,x:landmark.x+Math.sin(t.id*2)*2.8,z:landmark.z+Math.cos(t.id*2)*2.8,heading:Math.atan2(-Math.sin(t.id*2),-Math.cos(t.id*2))*180/Math.PI,kind:'explore'};}}
  const to=stop&&path(d,shop,stop),back=stop&&path(d,stop,dock),walk=Math.max(1,t.endAt-t.buyAt-8000);if(!stop||!to||!back||length(to)+length(back)>90)return {lodge,outward,direct,browseHeading,reachable:outward.length>1};
  return {lodge,outward,direct,browseHeading,reachable:outward.length>1,stop,to,back,stopAt:t.buyAt+walk*length(to)/Math.max(1,length(to)+length(back)),leaveAt:t.buyAt+walk*length(to)/Math.max(1,length(to)+length(back))+8000};}
