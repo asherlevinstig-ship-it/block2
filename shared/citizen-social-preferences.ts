@@ -1,3 +1,7 @@
+import {publicLeisureSeats} from './resident-public-life';
+import {publicBenchSeats} from './island-social';
+import {leisureSeatScore,citizenLeisureTraits} from './leisure-preferences';
+import {squareArrivalReady} from './public-square-growth';
 import {citizenSupplyBusy} from './citizen-supply-model';
 import type {IslandDevelopment} from './island-development';import type {HouseholdCitizen} from './household-citizens-model';import {citizenWorldAway,citizenSettlingIn} from './citizen-world-mobility-model';import {citizenLivingBusy} from './citizen-living-model';import {citizenCareerBusy} from './citizen-career-model';import {activeChildCare} from './citizen-families-model';import {activeHomeMove} from './citizen-residence';import {schoolBusy} from './kingdom-school-model';import {citizenHomeBuilt} from './citizen-housing';
 const cache=new WeakMap<IslandDevelopment,{at:number;pairs:Map<string,HouseholdCitizen>;order:string[]}>();
@@ -7,3 +11,15 @@ function matching(d:IslandDevelopment,at:number){const previous=cache.get(d);if(
 export function citizenCompanion(d:IslandDevelopment,c:HouseholdCitizen,at:number){return matching(d,at).pairs.get(c.id);}
 export function citizenSocialSeatIndex(d:IslandDevelopment,c:HouseholdCitizen,at:number){return matching(d,at).order.indexOf(c.id);}
 export function citizenSocialSummary(d:IslandDevelopment,c:HouseholdCitizen){const map=new Map((d.population.citizens??[]).map(v=>[v.id,v])),best=[...(c.social?.bonds??[])].filter(b=>map.has(b.id)).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id))[0];if(!best)return;const other=map.get(best.id)!,memory=[...(c.social?.memories??[])].reverse().find(m=>m.person===best.id);return {name:other.name,score:best.score,rank:best.score>=60?'Close friend':best.score>=20?'Friend':'Getting acquainted',reason:memory?({meal:'Shared a meal',conversation:'Spent time together',work:'Worked together','help-given':'Helped with building','help-received':'Received building help'}[memory.kind]):undefined};}
+
+/** Reserve actual available seats once for the whole roster. Friends prefer a
+ * shared bench; all allocations exclude named residents and each other. */
+const seatsCache=new WeakMap<IslandDevelopment,{at:number;seats:Map<string,ReturnType<typeof publicBenchSeats>[number]>}>();
+export function citizenPublicSeats(d:IslandDevelopment,at:number){
+ const cached=seatsCache.get(d);if(cached?.at===at)return cached.seats;const result=new Map<string,ReturnType<typeof publicBenchSeats>[number]>(),reserved=new Set([...publicLeisureSeats(d,at).values()].map(p=>p.x+','+p.z)),seats=publicBenchSeats(d).filter(s=>s.placedAt<=at&&!reserved.has(s.x+','+s.z)),people=d.population.citizens??[],order=matching(d,at).order,byId=new Map(people.map(c=>[c.id,c])),indices=new Map(people.map((c,i)=>[c.id,i])),used=new Set<number>();
+ const rank=(c:HouseholdCitizen)=>seats.map((s,n)=>({s,n})).filter(v=>!used.has(v.n)&&(!v.s.square||squareArrivalReady(v.s.placedAt,(indices.get(c.id)??0)+3,at))).sort((a,b)=>leisureSeatScore(d,citizenLeisureTraits(c),c.id,b.s)-leisureSeatScore(d,citizenLeisureTraits(c),c.id,a.s)||a.n-b.n);
+ for(const id of order){if(used.size>=seats.length)break;const c=byId.get(id);if(!c||result.has(id)||!citizenSocialAvailable(d,c,at))continue;const friend=citizenCompanion(d,c,at),ranked=rank(c);
+  if(friend&&!result.has(friend.id)){const pair=ranked.find(v=>rank(friend).some(q=>q.n!==v.n&&q.s.decor===v.s.decor));if(pair){const other=rank(friend).find(q=>q.n!==pair.n&&q.s.decor===pair.s.decor)!;used.add(pair.n);used.add(other.n);result.set(c.id,pair.s);result.set(friend.id,other.s);continue;}}
+  const single=ranked[0];if(single){used.add(single.n);result.set(c.id,single.s);}
+ }seatsCache.set(d,{at,seats:result});return result;
+}
