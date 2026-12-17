@@ -28,7 +28,9 @@ export function visitorSettlementProspect(d:IslandDevelopment,at:number){
  const interests=new Map<VisitorPurpose,boolean>();return happyVisitorMemories(d,at).find(m=>{if(at-m.lastAt<60000||m.settlement||knownHere(d,m.name,at)||m.purpose==='shopper'&&m.successes<2)return false;if(!interests.has(m.purpose))interests.set(m.purpose,!!visitorHomeInterest(d,m.purpose,at));return interests.get(m.purpose);});
 }
 export function visitorThought(d:IslandDevelopment,v:CapitalVisit,at:number){
- if(at<v.buyAt||v.outcome!=='bought'||v.paid<=0||at>=v.endAt)return;
+ if(at<v.buyAt||at>=v.endAt||v.outcome==='pending')return;
+ if(v.outcome!=='bought'){const reactions={empty:'The shelves are empty. I’ll try another shop.',expensive:'Too expensive for me.',closed:'The shop is closed.',unreachable:'I can’t reach the shop.',crowded:'No room here today.'};const text=reactions[v.outcome as keyof typeof reactions];return text?{emoji:'😞',text}:undefined;}
+ if(v.paid<=0)return;
  const interest=visitorHomeInterest(d,v.purpose??'shopper',at);
  if(interest)return {emoji:interest==='guild'?'⚔️':'🏡',text:interest==='guild'?'I could live here and seek Guild work.':'I’d like to live here.'};
  const m=d.visitors.growth?.find(m=>m.name===v.name);

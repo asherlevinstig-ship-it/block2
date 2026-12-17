@@ -1,3 +1,4 @@
+import {completeTravellingVisitor} from './supplier-visitors';
 import {philosophyFit} from './kingdom-focus-model';
 import {citizenGiftAttraction,citizenGiftBond} from './citizen-gift-life';
 import {citizenLivingBusy,citizenFurnitureKey,citizenLivingBenefit} from './citizen-living-model';
@@ -147,7 +148,7 @@ export async function advanceHouseholdTravelShopping(parties:MigrationParty[],lo
      }
      if(at>=t.endAt&&t.outcome!=='pending'){
       if(t.outcome==='bought'){if(t.store==='kitchen'){m.fedUntil=at+300000;a.population.shopping.packedMeals++;}else m.goods[t.store]=Math.max(m.goods[t.store],t.good?kitQuality(t.good):1);}
-      t.returnedAt=at;if(c.work)c.work.lastAt=at;
+      if(b)completeTravellingVisitor(b,t,at);t.returnedAt=at;if(c.work)c.work.lastAt=at;
      }
     }
     const left=write(source,a),right=host&&b?write(host,b):undefined;await save([[source.key,left],...(host&&right?[[host.key,right] as [string,Record<string,any>]]:[])]);source.hero.combatLoot=left.combatLoot;d=a;cache.set(source.id,a);if(host&&right&&b){host.hero.combatLoot=right.combatLoot;cache.set(host.id,b);}
