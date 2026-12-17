@@ -1,3 +1,4 @@
+import {toolStockBatch,consumeToolStock} from './tool-stock-model';
 import {tavernOpen,tavernCrowded} from './tavern-service';
 import {recordProsperityTrade} from './kingdom-prosperity-record';
 import {availableShelfStock} from './retail-stock-model';
@@ -51,7 +52,7 @@ export function giveTravelGoods(h:{x:number;z:number;health:number;rideMode:stri
  if(Math.hypot(h.x-8,h.z-704)>3.2||h.health<=0||h.rideMode!=='off')return {ok:false,message:'Visit your Town Hall on foot to give supplies.'};
  const tools=p.store==='blacksmith',cloak=p.store==='tailor';if(!tools&&!cloak)return {ok:false,message:'Choose tools or a cloak.'};
  if(tools?(!d.travelTools||w.goods.blacksmith):(!d.travelCloaks||w.goods.tailor))return {ok:false,message:'No spare item available, or this resident already owns one.'};
- if(tools){d.travelTools--;w.goods.blacksmith=1;}else{d.travelCloaks--;w.goods.tailor=1;}
+ if(tools){const batch=toolStockBatch(d,'travelTools',1);consumeToolStock(d,'travelTools',1);d.travelTools--;w.goods.blacksmith=1;if(batch.maker)w.equipmentMaker=batch.maker;else delete w.equipmentMaker;if(batch.supplier)w.equipmentOrigin={supplier:batch.supplier,at:Date.now()};else delete w.equipmentOrigin;}else{d.travelCloaks--;w.goods.tailor=1;}
  const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);
  return {ok:true,message:islandCottages[i].resident+' received '+(tools?'travel tools · +5% work speed.':'a travel cloak · +4 happiness target.')};
 }
