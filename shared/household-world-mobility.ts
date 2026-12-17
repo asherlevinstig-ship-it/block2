@@ -1,3 +1,4 @@
+import {demandHouseholdJob} from './demand-employment';
 import {completeTravellingVisitor} from './supplier-visitors';
 import {philosophyFit} from './kingdom-focus-model';
 import {citizenGiftAttraction,citizenGiftBond} from './citizen-gift-life';
@@ -79,7 +80,7 @@ export function householdWorkOffer(d:IslandDevelopment,c:HouseholdCitizen,at:num
  if(!d.population.workforce?.enabled||!d.steward.enabled||!d.economy.startedAt)return;const reservedOffer=d.population.worldArrivals?.find(r=>r.uid===c.id&&(r.funding??0)>=householdOfferWages&&(!promised||r.job===promised));if(reservedOffer&&householdWorkplace(d,reservedOffer.job))return reservedOffer.job;if(own){const job=c.work?.settlement&&at<c.work.settlement.until?c.work.settlement.job:c.work?.job;if(job&&job!=='rest'&&householdWorkplace(d,job as CitizenJob)&&((c.work?.settlement?.credit??0)>0||d.economy.treasury>d.steward.reserve+4))return job as CitizenJob;}
  const payroll=d.residents.reduce((n,w)=>n+w.arrears+Math.ceil(w.wageAccrued),0),active=adults(d,at).filter(c=>c.work?.task).length,reserved=d.population.worldArrivals?.length??0;
  if(d.economy.treasury-d.steward.reserve-payroll<(active+reserved+2)*2)return;
- const preferred=promised??c.work?.manual??(c.work?.job!=='rest'?c.work?.job:undefined),choices:CitizenJob[]=promised?[promised]:[...(preferred?[preferred]:[]),'cook','farmer','wood','stone','build'];
+ const preferred=promised??c.work?.manual??(c.work?.job!=='rest'?c.work?.job:undefined),choices:CitizenJob[]=promised?[promised]:[...(demandHouseholdJob(d,at)?[demandHouseholdJob(d,at)!]:[]),...(preferred?[preferred]:[]),'cook','farmer','wood','stone','build'];
  for(const job of [...new Set(choices)]){
   const taken=adults(d,at).filter(v=>(!own||v.id!==c.id)&&(v.work?.job===job||v.work?.settlement?.job===job&&at<v.work.settlement.until)&&!citizenWorldAway(v,at)).length+(d.population.worldArrivals??[]).filter(r=>r.uid!==c.id&&r.job===job).length;
   if(taken>=(job==='cook'?2+(d.hall.tier>=3?2:0)+(hasIslandBuilding(d,'granary')?2:0):4))continue;
@@ -92,7 +93,7 @@ function migrationHome(d:IslandDevelopment,uid:string){
 }
 export function householdKingdomFit(source:IslandDevelopment,c:HouseholdCitizen,target:IslandDevelopment,at:number,promised?:CitizenJob){
  const p=c.personalityProfile??seededNpcPersonality(c.id),q=kingdomQuality(target,at),food=householdFoodReliability(target,at),job=householdWorkOffer(target,c,at,source===target,promised);
- const gift=food>=40&&q.safety>=70?citizenGiftAttraction(target,c.life,p,job??'rest'):0,bond=source===target?citizenGiftBond(source,c.life,c.work?.job??'rest',at).retention:0;const belief=philosophyFit(food>=40&&q.safety>=70?target.steward.cards:undefined,p);return {score:belief.score+gift+bond+(source===target?Math.min(5,citizenLivingBenefit(c,source,at)):0)+livingCostInfluence(target,at,job?2.5:0)+food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+q.services*.15+q.surroundings*.1,job,food,reason:(job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.')+(gift?' Suitable facilities for my awakened gift.':'')+(belief.reason?' '+belief.reason:'')};
+ const gift=food>=40&&q.safety>=70?citizenGiftAttraction(target,c.life,p,job??'rest'):0,bond=source===target?citizenGiftBond(source,c.life,c.work?.job??'rest',at).retention:0;const belief=philosophyFit(food>=40&&q.safety>=70?target.steward.cards:undefined,p);return {score:belief.score+gift+bond+(source===target?Math.min(5,citizenLivingBenefit(c,source,at)):0)+livingCostInfluence(target,at,job?2.5:0)+food*(.25+p.caution*.001)+q.safety*.2+(job?25:0)+(source!==target&&job===demandHouseholdJob(target,at)?8:0)+q.services*.15+q.surroundings*.1,job,food,reason:(job?'A ready home, reliable meals and funded '+job+' work.':'No funded work matching available workplaces.')+(gift?' Suitable facilities for my awakened gift.':'')+(belief.reason?' '+belief.reason:'')};
 }
 export function householdMigrationReadiness(d:IslandDevelopment,c:HouseholdCitizen,at:number){
  if((c.mobility?.nextReviewAt??0)>at)return 'Reviewing the previous decision before considering another move.';
