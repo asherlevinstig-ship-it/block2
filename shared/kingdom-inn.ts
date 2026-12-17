@@ -1,3 +1,5 @@
+import {recommendedRoomPrice} from './hospitality-choice-model';
+import {personalIslandRegion} from './personal-island';
 import {residentFurnishingNow} from './resident-furnishing';import {residentShoppingNow} from './resident-economy';
 import {visitorShopPoint} from './capital-visitors';import {residentPath} from './resident-navigation';import {migrationPoint} from './kingdom';
 import type {IslandDevelopment} from './island-development';import {islandDevelopment,islandHall,islandCottages} from './island-development';
@@ -15,4 +17,29 @@ export function innCheckoutDue(d:IslandDevelopment){return Math.min(Infinity,...
 export function finishInnStays(d:IslandDevelopment,at:number){let changed=false;for(const t of d.visitors.active){const stay=t.lodging;if(!stay||stay.reviewed||stay.checkoutAt>at)continue;stay.reviewed=true;changed=true;const inn=d.inn,room=inn?.rooms[stay.room];if(!inn||!room?.guest||room.guest.name!==t.name||room.guest.arrivalAt!==t.arrivalAt)continue;const goodService=room.servicedAt>=stay.checkInAt,comfort=kingdomQuality(d,at).surroundings,score=Math.max(1,Math.min(5,1+(goodService?2:0)+(comfort>=50?1:0)+(stay.paid<=6?1:0)));inn.reviews=[...inn.reviews,{id:room.guest.id,name:t.name,at:stay.checkoutAt,paid:stay.paid,score,reason:(goodService?'The host looked after my stay.':'I could not find the host during my stay.')+(comfort>=50?' Comfortable surroundings.':' The surroundings could be more welcoming.')+(stay.paid>6?' The room felt expensive.':' Good value room and supper.')}].slice(-12);delete room.guest;room.ready=false;room.work=0;room.preparedAt=0;d.kingdom.reputation=Math.max(0,Math.min(100,d.kingdom.reputation+(score>=4?1:-1)));}return changed;}
 export function innStatus(d:IslandDevelopment,at:number){if(!innPoint(d))return 'Build an Inn from Construction · Hall Tier 2.';const inn=d.inn,ready=inn?.rooms.filter(r=>r.ready&&!r.guest).length??0,busy=inn?.rooms.filter(r=>r.guest).length??0;return (innStaff(d,at)<0?'Reception closed · Assign a rested Innkeeper.':'Reception open')+' · '+busy+'/2 rooms occupied · '+ready+' ready · '+(inn?.price??6)+' gold for room & supper.';}
 export function innSettlementGuest(d:IslandDevelopment,at:number){return d.inn?.reviews.find(r=>r.score>=4&&!r.settlement&&r.at+60000<=at&&at-r.at<=4800000&&!d.population.citizens?.some(c=>c.name===r.name)&&!d.residents.some((w,i)=>residentPresent(d,i)&&(w.citizen?.name??islandCottages[i].resident)===r.name));}
-export function innAction(h:{x:number;z:number;health:number;rideMode:string;castAt:number;woodcutTree:string;combatLoot?:string},payload:unknown){const d=islandDevelopment(h),p=payload as {action?:unknown;price?:unknown},point=innPoint(d);if(!point||Math.min(Math.hypot(h.x-point.x,h.z-point.z),Math.hypot(h.x-islandHall.board.x,h.z-islandHall.board.z))>4||h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree)return {ok:false,message:'Manage the Inn beside its reception or your Town Hall board.'};if(p?.action!=='inn-price'||!Number.isInteger(p.price)||Number(p.price)<1||Number(p.price)>20)return {ok:false,message:'Choose a whole room price from 1 to 20 gold.'};(d.inn??=newKingdomInn()).price=Number(p.price);const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:'Inn price saved · '+p.price+' gold per room with supper.'};}
+/** Conditions a guest can act on before booking or at the counter. */
+export function innGuestProblem(d:IslandDevelopment,at:number,budget:number){
+ const inn=d.inn;
+ if(!inn?.rooms.some(room=>room.ready&&!room.guest&&room.preparedAt<=at))return 'room-stock' as const;
+ if(inn.price>budget)return 'room-price' as const;
+ if(innStaff(d,at)<0)return 'reception' as const;
+}
+
+export function innAction(h:{x:number;z:number;health:number;rideMode:string;castAt:number;woodcutTree:string;combatLoot?:string},payload:unknown,now=Date.now()){
+ const d=islandDevelopment(h),p=payload as {action?:unknown;price?:unknown},point=innPoint(d);
+ const fromReport=p?.action==='inn-lower-from-report';
+ const nearInn=point&&Math.min(Math.hypot(h.x-point.x,h.z-point.z),Math.hypot(h.x-islandHall.board.x,h.z-islandHall.board.z))<=4;
+ if(!point||!(fromReport?personalIslandRegion(h.x,h.z):nearInn)||h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree)return {ok:false,message:fromReport?'Stand on foot in your kingdom to update the room price.':'Manage the Inn beside its reception or your Town Hall board.'};
+ let price:number;
+ if(fromReport){
+  const target=recommendedRoomPrice(d.visitors.hospitalityChoices,d.inn?.price??6,now);
+  if(target===undefined)return {ok:false,message:'The room price already fits the latest feedback, or the feedback expired.'};
+  price=target;
+ }else{
+  if(p?.action!=='inn-price'||!Number.isInteger(p.price)||Number(p.price)<1||Number(p.price)>20)return {ok:false,message:'Choose a whole room price from 1 to 20 gold.'};
+  price=Number(p.price);
+ }
+ (d.inn??=newKingdomInn()).price=price;
+ const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);
+ return {ok:true,message:'Inn price saved · '+price+' gold per room with supper.'};
+}

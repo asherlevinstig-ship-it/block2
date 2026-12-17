@@ -1,9 +1,9 @@
-import {hospitalityTravellers,hospitalityInterval,type HospitalityChoice} from './hospitality-choice-model';
+import {hospitalityTravellers,hospitalityInterval,type HospitalityChoice,type HospitalityProblem} from './hospitality-choice-model';
 import {islandDevelopment,hallBuilt,type IslandDevelopment} from './island-development';
 import {hasIslandBuilding} from './island-planning';
 import {kingdomSafety} from './kingdom-standing';
 import {migrationPoint} from './kingdom';
-import {innPoint,innStaff} from './kingdom-inn';
+import {innPoint,innGuestProblem} from './kingdom-inn';
 import {planVisitorSquare,visitorWalkingPath} from './visitor-square';
 import {visitorShopPoint,visitorWalk,visitorBrowse,visitorReturn,type CapitalVisit} from './capital-visitors';
 import {availableShelfStock,reserveShopStock,capitalShopClaim} from './retail-stock-model';
@@ -18,7 +18,7 @@ const recent=(event:number,at:number)=>event<=at&&at-event<=3600000;
 const nameOf=(party:HospitalityKingdom,d:IslandDevelopment)=>d.visitorAccess.name==='Island Kingdom'?(party.hero.name??'Adventurer')+'’s Kingdom':d.visitorAccess.name;
 
 function addChoice(d:IslandDevelopment,choice:HospitalityChoice) {
- d.visitors.hospitalityChoices=[...(d.visitors.hospitalityChoices??[]),choice].slice(-8);
+ d.visitors.hospitalityChoices=[...(d.visitors.hospitalityChoices??[]),choice].slice(-16);
 }
 
 function memory(d:IslandDevelopment,name:Traveller,at:number) {
@@ -29,13 +29,13 @@ function memory(d:IslandDevelopment,name:Traveller,at:number) {
  return {returning:!unhappy&&(!!shop?.happy||!!review&&review.score>=4),unhappy,at:Math.max(shop?.lastAt??0,review?.at??0)};
 }
 
-function roomBlock(d:IslandDevelopment,at:number,budget:number) {
- if(!innPoint(d)||!d.inn)return 'no Inn was ready';
- if(!d.inn.rooms.some(r=>r.ready&&!r.guest&&r.preparedAt<=at))return 'no room was ready';
- if(d.inn.price>budget)return 'the room cost too much';
- if(innStaff(d,at)<0)return 'reception was closed';
- return '';
-}
+const problemText:Record<HospitalityProblem,string>={
+ 'bakery-stock':'the Bakery was sold out',
+ 'bakery-price':'the bread cost too much',
+ 'room-stock':'no room was ready',
+ 'room-price':'the room cost too much',
+ reception:'reception was closed',
+};
 
 /** One comparing traveller per five-minute departure window. Both reports and the reserved loaf commit together. */
 export async function dispatchHospitalityTraveller(parties:HospitalityKingdom[],routes:FerryRoute[],locks:Set<string>,save:(entries:[string,Record<string,any>][])=>Promise<unknown>,at:number) {
@@ -51,8 +51,8 @@ export async function dispatchHospitalityTraveller(parties:HospitalityKingdom[],
   if(!hallBuilt(d)||!d.visitors.startedAt||!hasIslandBuilding(d,'airship-dock')||!hasIslandBuilding(d,'bakery')||kingdomSafety(d,at)<55||d.kingdom.reputation<35)return [];
   const route=planCitizenFerryJourney(routes,hearthgateMooring.id,p.id,at+15000),arrivalAt=route?.at(-1)?.arrivalAt;
   if(!arrivalAt||arrivalAt>at+180000)return [];
-  const shelf=d.visitors.shelves.bakery,history=memory(d,name,at),room=roomBlock(d,at,roomBudget),available=availableShelfStock(d,'bakery',at);
-  const problem=!available?'the Bakery was sold out':shelf.price>budget?'the bread cost too much':room;
+  const shelf=d.visitors.shelves.bakery,history=memory(d,name,at),room=innPoint(d)?innGuestProblem(d,at,roomBudget):'no-inn',available=availableShelfStock(d,'bakery',at);
+  const problem:HospitalityProblem|undefined=!available?'bakery-stock':shelf.price>budget?'bakery-price':room==='no-inn'?undefined:room;
   const buyAt=arrivalAt+visitorWalk+visitorBrowse,id=d.visitors.nextId;
   const visit:CapitalVisit={id,name,store:'bakery',purpose:'guest',arrivalAt,buyAt,endAt:buyAt+visitorReturn,budget,roomBudget,outcome:'pending',paid:0,leisure:'eat',reason:history.returning?'returning':'welcome',...(history.returning?{returning:true as const}:{})};
   const space=d.visitors.active.length<6&&id<1e9;
@@ -81,7 +81,7 @@ export async function dispatchHospitalityTraveller(parties:HospitalityKingdom[],
   visit.hospitality=true;
   d.visitors.active.push(visit);d.visitors.nextId++;d.visitors.totalVisitors=Math.min(1e9,d.visitors.totalVisitors+1);
   addChoice(d,{at,name,selected:true,text});
-  if(alternate)addChoice(alternate.d,{at,name,selected:false,text:name+' chose '+nameOf(p,d)+' because '+alternate.problem+' here.'});
+  if(alternate)addChoice(alternate.d,{at,name,selected:false,problem:alternate.problem,...(alternate.problem==='room-price'?{roomBudget}:{}),text:name+' chose '+nameOf(p,d)+' because '+problemText[alternate.problem!]+' here.'});
   const entries=affected.map(({p,d}):[string,Record<string,any>]=>{const book=readCombatLoot(p.hero.combatLoot);book.island=d;return [p.key,{...p.hero,combatLoot:JSON.stringify(book)}];});
   await save(entries);
   for(let i=0;i<affected.length;i++)affected[i].p.hero.combatLoot=entries[i][1].combatLoot;
