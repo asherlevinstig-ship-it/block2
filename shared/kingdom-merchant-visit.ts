@@ -1,3 +1,4 @@
+import {recordHospitality} from './hospitality-finance';
 import {tavernOpen} from './tavern-service';
 import {recordProsperityTrade} from './kingdom-prosperity-record';
 import {availableShelfStock,reserveShopStock,releaseShopStock,captainShopClaim,noteRetailDemand} from './retail-stock-model';
@@ -29,7 +30,7 @@ export function advanceMerchantVisit(d:IslandDevelopment,at:number){
  else if(!availableShelfStock(d,v.store,at,captainShopClaim(v.id,v.startedAt)))outcome='empty';
  else if(shelf.price>v.priceLimit||shelf.price>c.purse)outcome='expensive';
  else if(d.economy.treasury+shelf.price>4294967295||!businessCanSell(d,v.store,shelf.price))outcome='full';
- if(outcome==='bought'){recordProsperityTrade(d,'export',shelf.price,at);c.purse-=shelf.price;v.paid=shelf.price;const income=businessSale(d,v.store,shelf.price,at);d.economy.treasury+=income;shelf.stock--;d.economy.localSales++;d.economy.ledger.push({at,kind:'merchant-retail-sale',amount:income,store:v.store,payer:r.name});d.economy.ledger=d.economy.ledger.slice(-96);recordTradeProof(d,v.store,1,at);if(v.store==='kitchen'||v.store==='bakery'||v.store==='tavern')c.hunger=Math.min(100,c.hunger+55);else c.goods[v.store]=1;c.welcome=Math.min(3,c.welcome+1);}
+ if(outcome==='bought'){recordProsperityTrade(d,'export',shelf.price,at);c.purse-=shelf.price;v.paid=shelf.price;const income=businessSale(d,v.store,shelf.price,at);d.economy.treasury+=income;if(v.store==='bakery')recordHospitality(d,at,{bakerySales:v.paid,credited:income});shelf.stock--;d.economy.localSales++;d.economy.ledger.push({at,kind:'merchant-retail-sale',amount:income,store:v.store,payer:r.name});d.economy.ledger=d.economy.ledger.slice(-96);recordTradeProof(d,v.store,1,at);if(v.store==='kitchen'||v.store==='bakery'||v.store==='tavern')c.hunger=Math.min(100,c.hunger+55);else c.goods[v.store]=1;c.welcome=Math.min(3,c.welcome+1);}
  else if(outcome!=='full')c.welcome=Math.max(-3,c.welcome-1);
  v.outcome=outcome;releaseShopStock(d,captainShopClaim(v.id,v.startedAt));if(outcome==='empty')noteRetailDemand(d,v.store,at,'missed');
  // A late/offline resolution must leave real time for the return walk and boarding.

@@ -1,3 +1,4 @@
+import {recordHospitality} from './hospitality-finance';
 import {shopReplenishment} from './shop-replenishment';
 import type {IslandDevelopment} from './island-development';
 import {hasIslandBuilding,islandProjectEntrance} from './island-planning';
@@ -43,7 +44,7 @@ export function advanceBreadWork(d:IslandDevelopment,job:BreadJob,at:number){
  }else{
   b.bakeAt=at;
   if(b.bakeWork===0){b.bakeWork=1;return true;}
-  d.flour-=2;d.bread+=4;b.bakeWork=0;b.breadAt=at;b.baked=Math.min(1000000000,b.baked+1);
+  d.flour-=2;recordHospitality(d,at,{flour:2});d.bread+=4;b.bakeWork=0;b.breadAt=at;b.baked=Math.min(1000000000,b.baked+1);
   restockBakery(d,at);
  }
  return true;

@@ -1,3 +1,4 @@
+import {recordHospitalityMeal} from './hospitality-finance';
 import {supplyBreadMeals} from './breadworks';
 import {farmhousePreferred,farmhousePoint,advanceWheatWork,farmhouseReady,kitchenIngredient,consumeKitchenIngredients,wheatFieldView} from './farmhouse';
 import {townUpgradeComplete} from './town-upgrades-model';
@@ -33,9 +34,9 @@ export function advanceResidentFood(d:IslandDevelopment,i:number,at:number){
  w.foodAt=Math.max(w.foodAt,origin,d.cottages[i].builtAt,w.migration==='arriving'?w.migrationAt:0);
  const due=origin+Math.floor((at-origin)/mealInterval)*mealInterval;
  if(due<=w.foodAt||due<=origin)return false;
- if(w.fedUntil>due){w.foodAt=due;return true;}
+ if(w.fedUntil>due){w.foodAt=due;recordHospitalityMeal(d,due,true);return true;}
  const missed=Math.floor((due-w.foodAt)/mealInterval)||1;w.foodAt=due;w.hunger=Math.max(0,w.hunger-20*missed);w.mealAt=due;
- supplyBreadMeals(d,1);if(d.meals>0){d.meals--;w.hunger=Math.min(100,w.hunger+60);w.fedUntil=due+mealInterval;}return true;
+ supplyBreadMeals(d,1);if(d.meals>0){d.meals--;w.hunger=Math.min(100,w.hunger+60);w.fedUntil=due+mealInterval;}recordHospitalityMeal(d,due,w.fedUntil>due);return true;
 }
 export function residentWorkRate(d:IslandDevelopment,i:number,at:number){const w=d.residents[i],base=!kitchenSite(d)?1:w.fedUntil>at?1.1:w.hunger<=20?.75:1;return improvementWorkRate(d,w.job)*citizenWorkMagic(w.citizen?.life,w.job,at)*residentRestRate(d,i)*base*(w.goods.blacksmith>=3?1.15:w.goods.blacksmith>=2?1.1:w.goods.blacksmith?1.05:1)*(1+residentWorkBonus(d,i)/100);}
 export function foodCondition(d:IslandDevelopment,i:number,now=Date.now()){const w=d.residents[i];if(!kitchenSite(d))return 'Food needs begin when your Kitchen is complete';return 'Hunger '+w.hunger+'/100 · '+(residentMealBreak(d,i,now)?'Meal break':w.fedUntil>now?'Well fed · +10% work':w.hunger<=20?'Hungry · 75% work speed':'Normal work speed');}
