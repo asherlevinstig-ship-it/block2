@@ -44,3 +44,17 @@ export function buildingUpgradeNotice(d:IslandDevelopment,at:number){
  if(!u)return;const recipe=townUpgradeRecipe(u.kind)!;
  return {id:'building-upgrade:'+(d.worldSlot??'solo')+':'+u.target+':'+u.completedAt,text:(targets.find(t=>t.target===u.target)?.name??recipe.name)+' upgraded to '+recipe.name+'. '+(u.kind==='townhouse'?'Room for three more neighbours.':u.kind==='grain-house'?'Your Mill can handle bigger batches.':u.kind==='bakehouse'?'Your Bakery can handle bigger batches.':'Your village has more capacity.')};
 }
+
+/** A funded demonstration queues only the two food workshops. Ordinary builders do all work. */
+export function planFoodworksPreview(d:IslandDevelopment,at:number){
+ const start=d.steward.foodworksDemoAt;
+ if(!start||start===1||at<start||!d.steward.enabled||builderSites(d).length)return false;
+ const target=['mill','bakery'].find(id=>!d.townUpgrades?.some(u=>u.target===id));
+ if(!target){delete d.steward.foodworksDemoAt;return false;}
+ const previous=d.townUpgrades?.find(u=>u.target==='mill');
+ if(previous&&at<previous.completedAt+120000)return false;
+ const cash=kingdomFinance(d,at),recipe=townUpgradeRecipe(target==='mill'?'grain-house':'bakehouse')!;
+ if(cash.arrears||cash.available-recipe.gold<Math.max(120,cash.payroll*6+36))return false;
+ if(d.meals+d.bread*2<kingdomPopulation(d).foodPerBreak)return false;
+ return commissionTownUpgrade(d,target,at).ok;
+}

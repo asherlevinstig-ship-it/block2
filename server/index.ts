@@ -1,4 +1,4 @@
-import {applyLevinTownPreview} from './levin-town-preview';
+import {applyLevinTownPreview,armLevinFoodworksPreview} from './levin-town-preview';
 import {prepareHallUpgrade} from '../shared/hall-preparation';
 import {renameKingdom} from '../shared/kingdom-visits';
 import {citizenWorkforceAction} from '../shared/citizen-workforce';
@@ -453,7 +453,7 @@ class SkyreachRoom extends Room {
     const guest=!!this.islandOwner&&this.islandOwner!==key;if(guest){const host=kingdomHosts.get(publicKingdomId(this.islandOwner!));if(!host||host.room!==this||!islandDevelopment(host.hero).visitorAccess.open||!consumeVisit(key,publicKingdomId(this.islandOwner!),options?.kingdomTicket))throw Error('This kingdom is closed or your boarding pass expired.');}
     if(activeProfiles.has(key))throw new Error('This character is already playing in another tab. Disconnect there first.');
     const shuttle=options?.islandAirshipTicket!==undefined;if(shuttle&&(this.guildId||!consumeIslandAirshipTicket(key,this.islandOwner?'island':'world',options?.islandAirshipTicket)))throw Error('This shuttle boarding pass is invalid or expired.');const returning=options?.guildTicket!==undefined;if(this.guildId&&badgeFor(guildData(),guildKey(key))?.id!==this.guildId)throw new Error('This hall belongs to another guild.');if((this.guildId||returning)&&!consumeGuildTravel(key,this.guildId,options?.guildTicket))throw new Error('Re-enter through the Guild Hall to get a fresh travel pass.');
-    activeProfiles.add(key);this.homeKeys.set(client.sessionId,key);character.homeItems=loadHome(key);const saved=loadProfile(key);Object.assign(character,characterStart(saved));restoreProfile(character,saved);const kingdomStarted=startKingdom(character);const commerceStarted=startVisitorCommerce(character);const economyStarted=startResidentEconomy(character);const profilesStarted=startResidentProfiles(character);const schedulesStarted=startResidentSchedules(character);const populationStarted=startHouseholdPopulation(character);const residentCatchup=advanceResidents(character)||populationStarted||kingdomStarted||commerceStarted||economyStarted||profilesStarted||schedulesStarted;syncStealthPath(character);syncTrackerPaths(character);syncGuild(key,character);if(!localTestingAllowed(process.env)){const b=readLuminousPowers(character.powers);delete b.testingAbilities;character.powers=JSON.stringify(b);}
+    activeProfiles.add(key);this.homeKeys.set(client.sessionId,key);character.homeItems=loadHome(key);const saved=loadProfile(key);Object.assign(character,characterStart(saved));restoreProfile(character,saved);const kingdomStarted=startKingdom(character);const commerceStarted=startVisitorCommerce(character);const economyStarted=startResidentEconomy(character);const profilesStarted=startResidentProfiles(character);const schedulesStarted=startResidentSchedules(character);const populationStarted=startHouseholdPopulation(character);const residentCatchup=advanceResidents(character)||populationStarted||kingdomStarted||commerceStarted||economyStarted||profilesStarted||schedulesStarted;const foodworksArmed=!guest&&!this.guildId&&!this.kingdomRun&&armLevinFoodworksPreview(key,character);syncStealthPath(character);syncTrackerPaths(character);syncGuild(key,character);if(!localTestingAllowed(process.env)){const b=readLuminousPowers(character.powers);delete b.testingAbilities;character.powers=JSON.stringify(b);}
     if(this.islandOwner&&!guest){const savedTrees=islandDevelopment(character).trees;for(const t of this.state.timberTrees){const old=savedTrees.find(s=>s.id===t.id);if(old)Object.assign(t,old);}}
     if (typeof options?.name === 'string') character.name = options.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 20) || character.name;
     if(this.kingdomRun)Object.assign(character,kingdomDungeonSpawn,{vaultOpen:this.kingdomRun.build,vaultEntranceOpen:this.kingdomRun.build,rideMode:'off',walkVX:0,walkVZ:0,castAt:0,woodcutTree:'',swordDrawn:false});else if(this.guildId)Object.assign(character,guildRoomSpawn,{rideMode:'off',walkVX:0,walkVZ:0,castAt:0,woodcutTree:'',swordDrawn:false});else if(returning)Object.assign(character,guildHall,{rideMode:'off',walkVX:0,walkVZ:0});else Object.assign(character,this.islandOwner?personalSpawn:world.spawn,{rideMode:'off',walkVX:0,walkVZ:0});
@@ -464,7 +464,7 @@ class SkyreachRoom extends Room {
     worldCharacters.set(key,character);if(this.kingdomRun?.build){const state=JSON.parse(this.state.kingdomDungeon),g=islandDevelopment(character).dungeon;state.layout=g.layout;state.revision=g.revision;this.state.kingdomDungeon=JSON.stringify(state);}
     registerGuildChat(client.sessionId,{key,name:()=>character.name,hall:()=>this.guildId,send:(channel,payload)=>client.send(channel,payload)});
     const grantedParachute=process.env.NODE_ENV!=='production'&&grantParachute(character);
-    if(!hasCharacterProfile(saved)||grantedParachute||residentCatchup)void this.persist(client.sessionId,character);
+    if(!hasCharacterProfile(saved)||grantedParachute||residentCatchup||foodworksArmed)void this.persist(client.sessionId,character);
   }
   private nextKingdomView=0;
   private syncKingdomHost(){if(!this.islandOwner)return;const host=kingdomHosts.get(publicKingdomId(this.islandOwner));if(!host||host.room!==this)return;const d=islandDevelopment(host.hero),text=JSON.stringify({id:publicKingdomId(this.islandOwner),name:d.visitorAccess.name,owner:host.hero.name,wood:host.hero.wood,combatLoot:JSON.stringify({version:1,island:d})});if(this.state.kingdomHost!==text)this.state.kingdomHost=text;}
@@ -596,7 +596,7 @@ class SkyreachRoom extends Room {
 }
 
 await applyLevinTownPreview();
-const server = new Server({ transport: new WebSocketTransport(), greet: false, express:app=>{app.get('/health',(_req:unknown,res:{json(value:unknown):void})=>res.json({ok:true,service:'skyreach-server',build:process.env.SKYREACH_BUILD??'upgrade-cues-20261217'}));} });
+const server = new Server({ transport: new WebSocketTransport(), greet: false, express:app=>{app.get('/health',(_req:unknown,res:{json(value:unknown):void})=>res.json({ok:true,service:'skyreach-server',build:process.env.SKYREACH_BUILD??'levin-foodworks-20261217'}));} });
 server.define('kingdom-dungeon',SkyreachRoom).filterBy(['dungeonRun']);server.define(kingdomWorldRoom,SkyreachRoom);server.define('guild-hall',SkyreachRoom).filterBy(['guildId']);
 await server.listen(Number(process.env.PORT ?? 2567), process.env.HOST ?? (process.env.NODE_ENV==='production'?'0.0.0.0':'127.0.0.1'));
 
