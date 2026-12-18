@@ -1,4 +1,4 @@
-import {recordHospitalityMeal} from './hospitality-finance';
+import {cookhouseActiveAt,recordHospitality,recordHospitalityMeal} from './hospitality-finance';
 import {supplyBreadMeals} from './breadworks';
 import {farmhousePreferred,farmhousePoint,advanceWheatWork,farmhouseReady,kitchenIngredient,consumeKitchenIngredients,wheatFieldView} from './farmhouse';
 import {townUpgradeComplete} from './town-upgrades-model';
@@ -42,8 +42,19 @@ export function residentWorkRate(d:IslandDevelopment,i:number,at:number){const w
 export function foodCondition(d:IslandDevelopment,i:number,now=Date.now()){const w=d.residents[i];if(!kitchenSite(d))return 'Food needs begin when your Kitchen is complete';return 'Hunger '+w.hunger+'/100 · '+(residentMealBreak(d,i,now)?'Meal break':w.fedUntil>now?'Well fed · +10% work':w.hunger<=20?'Hungry · 75% work speed':'Normal work speed');}
 export function advanceFoodWork(d:IslandDevelopment,i:number,at=Date.now()){const w=d.residents[i],job=w.job;if(job!=='farmer'&&job!=='cook')return false;const id=job==='farmer'?'vegetable-patch':'kitchen';if(!hasIslandBuilding(d,id)&&!discoveredDeposit(d,job)&&!(job==='farmer'&&farmhouseReady(d))||!residentOnDuty(d,i,at))return false;
  if(job==='farmer'){if(farmhousePreferred(d))return advanceWheatWork(d,at);if(!hasIslandBuilding(d,'vegetable-patch')&&!discoveredDeposit(d,'farmer'))return false;if(d.vegetables>=vegetableCapacity(d)&&!(discoveredDeposit(d,'farmer')?.special&&specialistHarvestWanted(d,'grain',at)))return false;if(++d.cropGrowth>=3){d.cropGrowth=0;const amount=Math.max(0,Math.min(vegetableCapacity(d)-d.vegetables,resourceHarvest(d.resources,'fertility',3)));d.vegetables+=amount;d.cropHarvestAt=at;d.cropHarvestAmount=amount;const deposit=discoveredDeposit(d,'farmer'),grain=deposit?.special?Math.max(1,Math.floor(resourceHarvest(d.resources,'fertility',3)/2)):0;d.survey.grain=Math.min(4294967295,d.survey.grain+grain);if(deposit)recordExtraction(d,'soil',w.id,at,'+'+amount+' vegetables'+(grain?' / +'+grain+' meadow grain':''));}}
- else {if(d.meals>=mealCapacity(d)||!kitchenIngredient(d)){d.cookWork=0;return false;}if(++d.cookWork>=2){d.cookWork=0;consumeKitchenIngredients(d);const amount=Math.min(mealCapacity(d)-d.meals,residentJobPerks(d,i).meals+(townUpgradeComplete(d,'kitchen')?1:0));d.meals+=amount;d.mealCookedAt=at;d.mealCookedAmount=amount;}}
+ else {if(d.meals>=mealCapacity(d)||!kitchenIngredient(d)){d.cookWork=0;return false;}if(++d.cookWork>=2){d.cookWork=0;const amount=cookMealBatch(d,residentJobPerks(d,i).meals,at);d.mealCookedAt=at;d.mealCookedAmount=amount;}}
  return true;
+}
+/** Count the extra portion only if the pantry actually received it. */
+export function cookMealBatch(d:IslandDevelopment,base:number,at:number){
+ const room=mealCapacity(d)-d.meals;
+ if(room<=0||!kitchenIngredient(d))return 0;
+ consumeKitchenIngredients(d);
+ const amount=Math.min(room,base+(townUpgradeComplete(d,'kitchen')?1:0));
+ const extra=amount-Math.min(room,base);
+ d.meals+=amount;
+ if(extra>0&&cookhouseActiveAt(d,at))recordHospitality(d,at,{cookhouseExtraMeals:extra});
+ return amount;
 }
 export function foodWorkStatus(d:IslandDevelopment,job:'farmer'|'cook',at=Date.now()){if(job==='farmer'&&farmhousePreferred(d)){const f=wheatFieldView(d);return 'Wheat · '+f.stage+' · '+f.work+'/4 work stages · '+f.grain+'/'+f.capacity+' grain';}if(job==='farmer')return !hasIslandBuilding(d,'vegetable-patch')&&!discoveredDeposit(d,'farmer')?'Waiting · Build a Vegetable Patch':d.vegetables>=vegetableCapacity(d)&&discoveredDeposit(d,'farmer')?.special&&specialistHarvestWanted(d,'grain',at)?'Gathering meadow grain · '+d.cropGrowth+'/3 cycles · Vegetable store full':d.vegetables>=vegetableCapacity(d)?'Waiting · Vegetable store full ('+d.vegetables+'/'+vegetableCapacity(d)+')':'Farming · Crops growing '+d.cropGrowth+'/3 cycles / '+resourceHarvest(d.resources,'fertility',3)+' per harvest';return !kitchenSite(d)?'Waiting · Build a Kitchen':d.meals>=mealCapacity(d)?'Waiting · Meal store full ('+d.meals+'/'+mealCapacity(d)+')':!kitchenIngredient(d)?'Waiting · Needs 2 vegetables or grain':'Cooking · '+d.cookWork+'/2 cycles · '+d.meals+'/'+mealCapacity(d)+' meals';}
 

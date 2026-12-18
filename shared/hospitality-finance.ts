@@ -1,8 +1,10 @@
+import {townUpgradeComplete} from './town-upgrades-model';
+import {dayPhase,worldDayDurationMs,worldDayProgress} from './day-night';
 import type {IslandDevelopment,ResidentWork} from './island-development';
 
 const bucketDuration=300000;
 const bucketLimit=48;
-const fields=['bakerySales','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages'] as const;
+const fields=['bakerySales','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed'] as const;
 type Amounts=Partial<Record<typeof fields[number],number>>;
 type Bucket=Amounts&{at:number};
 export type HospitalityFinance={startedAt:number;buckets:Bucket[]};
@@ -56,8 +58,31 @@ export function recordHospitalitySupply(d:IslandDevelopment,good:string,gold:num
 }
 
 export function recordHospitalityMeal(d:IslandDevelopment,at:number,fed:boolean,household=false){
- if(!d.projects.some(p=>(p.id==='bakery'||p.id==='inn')&&p.builtAt>0&&p.builtAt<=at))return;
- recordHospitality(d,at,{mealChecks:1,...(fed?{}:household?{householdShortages:1}:{missedMeals:1})});
+ const hospitality=d.projects.some(p=>(p.id==='bakery'||p.id==='inn')&&p.builtAt>0&&p.builtAt<=at);
+ const night=household&&cookhouseActiveAt(d,at)&&dayPhase(worldDayProgress(at))==='Night';
+ if(!hospitality&&!night)return;
+ recordHospitality(d,at,{
+  ...(hospitality?{mealChecks:1,...(fed?{}:household?{householdShortages:1}:{missedMeals:1})}:{}),
+  ...(night?{cookhouseNightBreaks:1,cookhouseNightFed:fed?1:0}:{})
+ });
+}
+
+export function cookhouseActiveAt(d:IslandDevelopment,at:number){
+ return townUpgradeComplete(d,'kitchen')&&!!d.townUpgrades?.some(u=>u.target==='kitchen'&&u.completedAt<=at);
+}
+
+export function cookhouseOutcome(d:IslandDevelopment,at:number){
+ if(!cookhouseActiveAt(d,at))return '';
+ const nightEnd=Math.round(at-worldDayProgress(at)*worldDayDurationMs),nightStart=nightEnd-worldDayDurationMs/4;
+ const recentStart=Math.floor(at/bucketDuration)*bucketDuration-5*bucketDuration;
+ let extraMeals=0,breaks=0,fed=0;
+ for(const bucket of d.economy.hospitality?.buckets??[]){
+  if(bucket.at>=recentStart&&bucket.at<=at)extraMeals+=bucket.cookhouseExtraMeals??0;
+  if(bucket.at>=nightStart&&bucket.at<nightEnd){breaks+=bucket.cookhouseNightBreaks??0;fed+=bucket.cookhouseNightFed??0;}
+ }
+ const cooking=extraMeals?'Cooked '+extraMeals+' extra meal '+(extraMeals===1?'portion':'portions')+' in recent batches':'';
+ const coverage=breaks?Math.min(fed,breaks)+'/'+breaks+' household meal breaks covered last night':'';
+ return [cooking,coverage].filter(Boolean).join(' · ');
 }
 
 export function isHospitalityJob(job:string,store?:string){return job==='miller'||job==='baker'||job==='innkeeper'||job==='shopkeeper'&&store==='bakery';}
