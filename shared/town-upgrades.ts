@@ -38,3 +38,20 @@ export function advanceTownUpgrade(h:{wood:number;x?:number;z?:number},d:IslandD
  }
  u.work=Math.min(r.work,u.work+1);if(u.work===r.work)u.completedAt=at;return true;
 }
+
+/** The oldest funded upgrade with a shortage gets first use of new quarry output. */
+export function townUpgradeWaitingForOwner(d:IslandDevelopment,key:string){
+ return d.townUpgrades?.some(upgrade=>townUpgradeKey(upgrade.target)===key&&upgrade.watchFinish)??false;
+}
+
+export function upgradeQuarryOrder(d:IslandDevelopment){
+ if(!d.steward.enabled)return;
+ return townUpgradeSites(d).find(site=>site.needStone-site.stone>d.stone);
+}
+
+export function storeQuarriedStone(d:IslandDevelopment,amount:number,at:number){
+ const order=upgradeQuarryOrder(d);
+ const harvested=Math.min(4294967295-d.stone,amount);
+ d.stone+=harvested;
+ if(order&&harvested>0)advanceTownUpgrade({wood:0},d,order.key,at,{wood:0,stone:harvested});
+}

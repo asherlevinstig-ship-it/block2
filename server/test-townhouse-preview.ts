@@ -49,3 +49,15 @@ function supplyCottage(profile:SavedProfile,at:number,target:'meadow'|'willow',l
  loot.island=d;
  return {profile:{...profile,combatLoot:JSON.stringify(loot)},added:['town:'+target+' +'+stone+' stone']};
 }
+
+export function prepareTestCookhouse(profile:SavedProfile,at:number){
+ const combatLoot=typeof profile.combatLoot==='string'?profile.combatLoot:undefined;
+ const d=islandDevelopment({combatLoot});
+ if(d.stone!==0||!d.townUpgrades?.some(u=>u.target==='willow'))return {profile,added:[]};
+ const result=commissionTownUpgrade(d,'kitchen',at);
+ if(!result.ok)return {profile,added:[]};
+ d.steward.nextAt=at;
+ const loot=readCombatLoot(combatLoot);
+ loot.island=d;
+ return {profile:{...profile,combatLoot:JSON.stringify(loot)},added:['town:kitchen · 0 stone at commissioning']};
+}
