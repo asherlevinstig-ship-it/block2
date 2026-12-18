@@ -1,3 +1,4 @@
+import {supplyTestMeadow,testTownhouseIsland} from './test-townhouse-preview';
 import type {SavedProfile} from '../shared/profile';
 import {islandDevelopment} from '../shared/island-development';
 import {readCombatLoot} from '../shared/combat-loot';
@@ -20,6 +21,7 @@ export async function applyLevinTownPreview(){
   return {profile:started.profile,added:[...prepared.added,...started.added]};
  },'218c61e66f18a5b0788f24f6');
 
+ await applyPreview('test-meadow-stone-20261218',supplyTestMeadow,testTownhouseIsland);
 }
 
 export function armLevinFoodworksPreview(key:string,hero:{wood:number;combatLoot?:string},at=Date.now()){
