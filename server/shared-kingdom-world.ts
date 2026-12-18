@@ -1,3 +1,4 @@
+import {startTestTownhouse} from './test-townhouse-preview';
 import {dispatchHospitalityTraveller} from '../shared/hospitality-choice';
 import {hospitalityInterval} from '../shared/hospitality-choice-model';
 import {exportOrderCatalog,chooseExportOrder} from '../shared/kingdom-export-orders';
@@ -125,6 +126,7 @@ export class SharedKingdomWorld{
  on('kingdom-shields',(c,p)=>this.change(c,p,h=>shieldAction(h,p),'shield-result'));
  on('kingdom-territory',(c,p)=>this.change(c,p,h=>claimKingdomTerritory(h,p),'territory-result'));
  on('kingdom-steward',(c,p)=>this.change(c,p,h=>stewardAction(h,p),'steward-result'));
+ on('test-townhouse-preview',c=>this.change(c,undefined,(h,e)=>startTestTownhouse(kingdomId(e.key),h,Date.now()),'test-townhouse-preview-result'));
  on('island-resident-job',(c,p)=>this.change(c,p,h=>p?.recommendation===true?acceptResidentRecommendation(h,p):assignResident(h,p),'island-build-result'));
  on('island-shop',(c,p)=>this.change(c,p,h=>islandShopAction(h,p),'island-shop-result'));
  on('kingdom-market',async(c,p)=>{
