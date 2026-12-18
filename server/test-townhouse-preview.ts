@@ -26,17 +26,26 @@ export function startTestTownhouse(id:string,owner:{wood:number;combatLoot?:stri
 }
 
 export function supplyTestMeadow(profile:SavedProfile,at:number){
+ return supplyCottage(profile,at,'meadow',6);
+}
+
+export function supplyTestWillow(profile:SavedProfile,at:number){
+ return supplyCottage(profile,at,'willow',16);
+}
+
+function supplyCottage(profile:SavedProfile,at:number,target:'meadow'|'willow',limit:number){
  const combatLoot=typeof profile.combatLoot==='string'?profile.combatLoot:undefined;
- const d=islandDevelopment({combatLoot}),meadow=d.townUpgrades?.find(u=>u.target==='meadow');
- const recipe=townUpgradeRecipe(meadow?.kind);
- if(!meadow||!recipe||meadow.completedAt||meadow.stone>=recipe.stone)return {profile,added:[]};
- const stone=Math.min(6,recipe.stone-meadow.stone);
+ const d=islandDevelopment({combatLoot}),cottage=d.townUpgrades?.find(u=>u.target===target);
+ const recipe=townUpgradeRecipe(cottage?.kind);
+ if(!cottage||!recipe||cottage.completedAt||cottage.stone>=recipe.stone)return {profile,added:[]};
+ const stone=Math.min(limit,recipe.stone-cottage.stone);
  d.stone+=stone;
- // Deliver this supply directly to Meadow so another project cannot claim it.
+ // Deliver this supply directly to the cottage so another project cannot claim it.
  const hero={wood:Number(profile.wood)||0};
- if(!advanceTownUpgrade(hero,d,'town:meadow',at,{wood:0,stone}))return {profile,added:[]};
+ if(!advanceTownUpgrade(hero,d,'town:'+target,at,{wood:0,stone}))return {profile,added:[]};
+ if(target==='willow')cottage.watchFinish=true;
  d.steward.nextAt=at;
  const loot=readCombatLoot(combatLoot);
  loot.island=d;
- return {profile:{...profile,combatLoot:JSON.stringify(loot)},added:['town:meadow +'+stone+' stone']};
+ return {profile:{...profile,combatLoot:JSON.stringify(loot)},added:['town:'+target+' +'+stone+' stone']};
 }

@@ -26,9 +26,15 @@ export function commissionTownUpgrade(d:IslandDevelopment,target:string,at:numbe
  (d.townUpgrades??=[]).push({target:t.target,kind:r.kind,startedAt:at,wood:0,stone:0,work:0,completedAt:0});
  return {ok:true,message:r.name+' commissioned.'};
 }
-export function advanceTownUpgrade(h:{wood:number},d:IslandDevelopment,key:string,at:number,allowance={wood:3,stone:1}){
+export function advanceTownUpgrade(h:{wood:number;x?:number;z?:number},d:IslandDevelopment,key:string,at:number,allowance={wood:3,stone:1}){
  const u=d.townUpgrades?.find(u=>townUpgradeKey(u.target)===key),r=u&&townUpgradeRecipe(u.kind);if(!u||!r||townUpgradeComplete(d,u.target)||!townUpgradeSites(d).some(s=>s.key===key))return false;
  const wood=Math.max(0,Math.min(allowance.wood,r.wood-u.wood,h.wood)),stone=Math.max(0,Math.min(allowance.stone,r.stone-u.stone,d.stone));
  if(u.wood<r.wood||u.stone<r.stone){if(!wood&&!stone)return false;h.wood-=wood;d.stone-=stone;u.wood+=wood;u.stone+=stone;return true;}
+ if(u.watchFinish){
+  // This one-off delivery lets the owner see the first finishing effort.
+  const entrance=townUpgradeTargets(d).find(t=>t.target===u.target)?.entrance;
+  if(!entrance||h.x===undefined||h.z===undefined||Math.hypot(h.x-entrance.x,h.z-entrance.z)>12)return false;
+  delete u.watchFinish;
+ }
  u.work=Math.min(r.work,u.work+1);if(u.work===r.work)u.completedAt=at;return true;
 }
