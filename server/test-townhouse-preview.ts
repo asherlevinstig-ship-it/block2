@@ -1,3 +1,4 @@
+import {recordHospitality} from '../shared/hospitality-finance';
 import {personalSpawn} from '../shared/personal-island';
 import {buildIslandProject,islandBuildingTypes,placementReason,planIslandBuilding,projectComplete} from '../shared/island-planning';
 import {readCombatLoot} from '../shared/combat-loot';
@@ -139,4 +140,22 @@ export function prepareTestTailor(profile:SavedProfile,at:number){
  if(leather)added.push(leather+' cured leather supplied');
  added.push('Make more cloaks enabled');
  return {profile:{...profile,wood:hero.wood,combatLoot:stocker.combatLoot},added};
+}
+
+
+/** Reclassify Mara's already-paid demo shift. This never charges wages again. */
+export function correctTestTailorWages(profile:SavedProfile,_at:number){
+ const loot=readCombatLoot(typeof profile.combatLoot==='string'?profile.combatLoot:undefined);
+ const d=islandDevelopment({combatLoot:typeof profile.combatLoot==='string'?profile.combatLoot:undefined});
+ const startedAt=1797698722949,endedAt=1797699022949;
+ const book=d.economy.hospitality;
+ if(book?.tailorWagesAt&&book.tailorWagesAt<=startedAt)return {profile,added:[]};
+ const begin=d.steward.events.find(e=>e.resident==='willow'&&e.at===startedAt&&e.reason==='Refill the empty Tailor shelves with delivered leather.');
+ const end=d.steward.events.find(e=>e.resident==='willow'&&e.at===endedAt&&e.reason==='Stock kitchen shelves for visiting customers.');
+ const paydays=[1797698872949,1797699172949];
+ if(!begin||!end||!paydays.every(at=>d.economy.ledger.some(e=>e.resident==='willow'&&e.kind==='wages'&&e.at===at&&e.amount===3)))return {profile,added:[]};
+ for(const at of paydays)recordHospitality(d,at,{tailorWages:1.5});
+ d.economy.hospitality!.tailorWagesAt=startedAt;
+ loot.island=d;
+ return {profile:{...profile,combatLoot:JSON.stringify(loot)},added:['Reclassified 3 paid gold from Mara’s saved Tailor shift']};
 }

@@ -5,7 +5,7 @@ import {readIslandDevelopment,islandDevelopment} from './island-development';
 import {restockBakery,breadReserve,advanceBreadWork,bakeryProductionGoal} from './breadworks';
 import {startHouseholdShopping,advanceHouseholdShopping} from './household-shopping';
 import {advanceCapitalVisitors,startVisitorCommerce,visitorDemand} from './capital-visitors';
-import {bakeryVisitorUpdate,tailorVisitorTrade} from './hospitality-finance';
+import {bakeryVisitorUpdate,tailorVisitorTrade,recordTailorCash} from './hospitality-finance';
 import {visitorShuttlePose} from './visitor-shuttle';
 import {worldDayDurationMs} from './day-night';
 import {visitorItinerary,visitorPose} from './visitor-itinerary';
@@ -102,13 +102,14 @@ test('a second checkout rejects prices above the remaining purse',()=>{
  assert.equal(tailorVisitorTrade(d,stop.buyAt).misses,1);
 });
 
-test('reinvestment adds a small automatic buffer after a sellout and honours the gold reserve',()=>{
+test('profitable reinvestment adds a small automatic buffer after a sellout and honours the gold reserve',()=>{
  const {d,h,trip}=visitorRouteFixture();
  const stop=trip.tailor!;
  advanceCapitalVisitors(h,d,stop.buyAt);
  assert.equal(stop.outcome,'empty');
  d.steward.enabled=true;
  d.economy.treasury=1000;
+ recordTailorCash(d,stop.buyAt,18,10);
  h.combatLoot=JSON.stringify({version:1,island:d});
  const standard=shopReplenishment(d,'tailor',stop.buyAt).target;
  assert(stewardAction(h,{action:'visitor-reinvestment',enabled:true},stop.buyAt).ok);
