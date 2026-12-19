@@ -1,10 +1,11 @@
 import {townUpgradeActiveAt} from './town-upgrades-model';
 import {dayPhase,worldDayDurationMs,worldDayProgress} from './day-night';
+import type {VisitOutcome} from './capital-visitors';
 import type {IslandDevelopment,ResidentWork} from './island-development';
 
 const bucketDuration=300000;
 const bucketLimit=48;
-const fields=['bakerySales','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
+const fields=['bakerySales','capitalLoaves','capitalBreadTreasury','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
 type Amounts=Partial<Record<typeof fields[number],number>>;
 type Bucket=Amounts&{at:number};
 export type HospitalityFinance={startedAt:number;buckets:Bucket[]};
@@ -47,6 +48,27 @@ export function hospitalityFinanceView(d:IslandDevelopment,at:number){
  const book=d.economy.hospitality;
  for(const row of book?.buckets??[])if(row.at>=oldest&&row.at<=at)for(const key of fields)counts[key]+=row[key]??0;
  return {...counts,startedAt:book?.startedAt,spending:counts.bakerySales+counts.innSales,costs:counts.wages+counts.supplies,kept:counts.credited-counts.wages-counts.supplies};
+}
+
+/** Keep daily counts even after newer receipts replace the original checkout records. */
+export function bakeryVisitorUpdate(d:IslandDevelopment,at:number){
+ const dawn=Math.round(at-worldDayProgress(at)*worldDayDurationMs);
+ let loaves=0,gold=0;
+ for(const row of d.economy.hospitality?.buckets??[]){
+  if(row.at<dawn||row.at>at)continue;
+  loaves+=row.capitalLoaves??0;
+  gold+=row.capitalBreadTreasury??0;
+ }
+ const miss=d.visitors.receipts.filter(r=>r.source==='capital'&&r.store==='bakery'&&
+  r.outcome!=='bought'&&r.at>=dawn&&r.at<=at).at(-1);
+ const reasons:Partial<Record<VisitOutcome,string>>={
+  empty:'the bread sold out',expensive:'the bread cost too much',closed:'the Bakery was closed',
+  unreachable:'the path to the Bakery was blocked',full:'there was no room for the payment'
+ };
+ const reason=miss&&reasons[miss.outcome];
+ const sales=loaves===1?'One visitor bought bread today.':loaves>1?loaves+' visitors bought bread today.':'';
+ const income=gold?' '+gold+' gold went to the treasury.':'';
+ return sales+income+(miss&&reason?(sales?' ':'')+miss.name+' left without bread because '+reason+'.':'');
 }
 
 export function recordHospitalitySupply(d:IslandDevelopment,good:string,gold:number,at:number){
