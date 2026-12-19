@@ -1,3 +1,4 @@
+import {applyTestTailorDelivery} from './test-tailor-delivery';
 import {prepareTestTailor,prepareTestGrainRecovery,prepareTestCookhouse,supplyTestMeadow,supplyTestWillow,testTownhouseIsland} from './test-townhouse-preview';
 import type {SavedProfile} from '../shared/profile';
 import {islandDevelopment} from '../shared/island-development';
@@ -26,6 +27,7 @@ export async function applyLevinTownPreview(){
  await applyPreview('test-cookhouse-quarry-20261218',prepareTestCookhouse,testTownhouseIsland);
  await applyPreview('test-grain-recovery-20261219',prepareTestGrainRecovery,testTownhouseIsland);
  await applyPreview('test-tailor-trade-20261219',prepareTestTailor,testTownhouseIsland);
+ await applyTestTailorDelivery();
 }
 
 export function armLevinFoodworksPreview(key:string,hero:{wood:number;combatLoot?:string},at=Date.now()){
