@@ -42,13 +42,19 @@ export const marketKingdomName=(h:{name?:string},d:IslandDevelopment)=>d.visitor
 export const nearMarketBoard=(h:{x:number;z:number},d:IslandDevelopment)=>hallBuilt(d)&&Math.hypot(h.x-marketBoardPoint.x,h.z-marketBoardPoint.z)<=4;
 type StockOwner={wood:number;combatLoot?:string};
 export function marketStock(h:StockOwner,d:IslandDevelopment,g:MarketGood){
- if(g==='leather'){const loot=readCombatLoot(h.combatLoot);return loot.bag.leather-loot.kept.leather;}
+ if(g==='leather'){const loot=readCombatLoot(h.combatLoot);return (d.huntingLodge?.leather??0)+loot.bag.leather-loot.kept.leather;}
  return isSpecialistGood(g)?specialistStock(d,g):g==='wood'?h.wood:d[g];
 }
 const stock=marketStock;
-export function marketCapacity(h:StockOwner,d:IslandDevelopment,g:MarketGood){if(g==='leather')return 65535-readCombatLoot(h.combatLoot).kept.leather;if(isSpecialistGood(g))return specialistCapacity(g);return g==='meals'?mealCapacity(d):g==='vegetables'?vegetableCapacity(d):g==='herbs'?30:['potions','travelTools','travelCloaks'].includes(g)?999:4294967295;}
+export function marketCapacity(h:StockOwner,d:IslandDevelopment,g:MarketGood){if(g==='leather')return 65535-readCombatLoot(h.combatLoot).kept.leather+(d.huntingLodge?.leather??0);if(isSpecialistGood(g))return specialistCapacity(g);return g==='meals'?mealCapacity(d):g==='vegetables'?vegetableCapacity(d):g==='herbs'?30:['potions','travelTools','travelCloaks'].includes(g)?999:4294967295;}
 export function marketReserve(d:IslandDevelopment,g:MarketGood){if(g==='leather')return hasIslandBuilding(d,'tailor')?4:0;if(g==='bread')return breadReserve(d);if(g==='flour')return flourReserve(d);if(g==='grain'&&(farmhouseReady(d)||bakeryGrainReserve(d,d.kingdom.lastAt)>0))return Math.max(farmhouseReserve(d),bakeryGrainReserve(d,d.kingdom.lastAt),enterpriseActive(d)?enterpriseReserve(d,g):0);if(squareProject(d)&&(g==='fineBenches'||squareBenchNeeded(d)&&(g==='heartwood'||g==='ironOre')))return Math.max(g==='fineBenches'?1:g==='heartwood'?4:2,enterpriseActive(d)?enterpriseReserve(d,g):0);if(g==='ironOre'&&forgeUpgradeNeed(d,g))return Math.max(forgeUpgradeNeed(d,g),enterpriseActive(d)?enterpriseReserve(d,g):0);if(g===(d.steward.contracts?.toolTier==='tempered'?'temperedKits':'travelTools')&&d.steward.contracts?.tools)return Math.max(d.residents.filter((w,i)=>residentPresent(d,i)&&['wood','stone','build','farmer','gardener'].includes(w.job)&&w.goods.blacksmith<(d.steward.contracts?.toolTier==='tempered'?3:1)).length,enterpriseActive(d)?enterpriseReserve(d,g):0);if(enterpriseActive(d))return Math.max(enterpriseReserve(d,g),g==='meals'?kingdomPopulation(d).foodPerBreak*2:0);if(isSpecialistGood(g))return 0;return g==='meals'?kingdomPopulation(d).foodPerBreak*2:g==='travelTools'||g==='travelCloaks'?0:d.trade.reserves[g];}
-export function adjustMarketStock(h:StockOwner,d:IslandDevelopment,g:MarketGood,delta:number){if(g==='leather'){const loot=readCombatLoot(h.combatLoot);loot.bag.leather+=delta;loot.island=d;h.combatLoot=JSON.stringify(loot);}else if(isSpecialistGood(g))adjustSpecialist(d,g,delta);else if(g==='wood')h.wood+=delta;else{if(delta<0)consumeToolStock(d,g,-delta);d[g]+=delta;}}
+/** Lodge stock feeds shops and trade before personal unprotected leather. */
+export function adjustLeatherStock(d:IslandDevelopment,loot:ReturnType<typeof readCombatLoot>,delta:number){
+ const local=delta<0&&d.huntingLodge?Math.min(-delta,d.huntingLodge.leather):0;
+ if(d.huntingLodge)d.huntingLodge.leather-=local;
+ loot.bag.leather+=delta+local;
+}
+export function adjustMarketStock(h:StockOwner,d:IslandDevelopment,g:MarketGood,delta:number){if(g==='leather'){const loot=readCombatLoot(h.combatLoot);adjustLeatherStock(d,loot,delta);loot.island=d;h.combatLoot=JSON.stringify(loot);}else if(isSpecialistGood(g))adjustSpecialist(d,g,delta);else if(g==='wood')h.wood+=delta;else{if(delta<0)consumeToolStock(d,g,-delta);d[g]+=delta;}}
 function write(h:{combatLoot?:string},d:IslandDevelopment){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}
 function receipt(d:IslandDevelopment,r:MarketReceipt){if(r.side==='sale'&&(r.source==='player'||r.source==='npc'))recordTradeProof(d,r.good,r.quantity,r.at);d.market.receipts.push(r);d.market.receipts=d.market.receipts.slice(-16);}
 function credit(d:IslandDevelopment,gold:number,at:number){d.economy.treasury+=gold;d.economy.ledger.push({at,kind:'market-sale',amount:gold});d.economy.ledger=d.economy.ledger.slice(-96);}
