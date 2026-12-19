@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment,type IslandDevelopment} from './island-development';
-import {advanceBreadWork,breadWorkPossible,breadWorkPoint,breadworksCapacity,breadReserve,flourReserve,supplyBreadMeals} from './breadworks';
+import {advanceBreadWork,breadWorkPossible,breadWorkStatus,breadWorkPoint,breadworksCapacity,breadReserve,flourReserve,supplyBreadMeals} from './breadworks';
 import {readBreadworks} from './breadworks-model';
 import {advanceResidents,assignResident} from './resident-jobs';
 import {advanceSteward,stewardTasks} from './kingdom-steward';
@@ -67,4 +67,27 @@ test('a refill moves only surplus, honours saved settings and leaves a partial b
  d.bread+=4;d.visitors.shelves.bakery.autoTarget=false;
  assert(!advanceBreadWork(d,'baker',at+3));
  assert.equal(d.visitors.shelves.bakery.stock,1);
+});
+
+
+test('the Steward protects one grain batch even when an upgraded Mill can process two',()=>{
+ const d=islandDevelopment(hero());
+ d.steward.enabled=true;
+ d.projects.push({id:'farmhouse',x:3,z:700,rotation:0,wood:80,stone:50,builtAt:1,placedAt:1});
+ d.townUpgrades=[{target:'mill',kind:'grain-house',startedAt:1,completedAt:2,wood:40,stone:25,work:4}];
+ d.survey.grain=2;
+ assert.equal(advanceBreadWork(d,'miller',at),false);
+ assert.match(breadWorkStatus(d,'miller',at),/Keeping 2 grain/);
+ for(const grain of [4,6]){
+  d.survey.grain=grain;
+  const flour=d.flour;
+  assert(advanceBreadWork(d,'miller',at));
+  assert(advanceBreadWork(d,'miller',at+1));
+  assert.equal(d.survey.grain,2);
+  assert.equal(d.flour-flour,grain-2);
+ }
+ d.projects=d.projects.filter(project=>project.id!=='farmhouse');
+ assert(advanceBreadWork(d,'miller',at+2));
+ assert(advanceBreadWork(d,'miller',at+3));
+ assert.equal(d.survey.grain,0);
 });

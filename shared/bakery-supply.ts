@@ -1,4 +1,4 @@
-import {bakeryGrainReserve,bakeryProductionGoal,breadworksCapacity} from './breadworks';
+import {bakeryGrainReserve,bakeryProductionGoal,breadworksCapacity,millableGrain,millGrainReserve} from './breadworks';
 import {discoveredDeposit} from './island-deposits';
 import {islandCottages,type IslandDevelopment} from './island-development';
 import {hasIslandBuilding} from './island-planning';
@@ -15,7 +15,7 @@ export function bakerySupplyPlan(d:IslandDevelopment,at:number){
  if(d.bread>breadworksCapacity(d,'bread')-4)return {stage:'storage' as const};
  if(d.flour>=2)return {stage:'bake' as const};
  if(!hasIslandBuilding(d,'mill'))return {stage:'mill-needed' as const};
- if(d.survey.grain>=2)return {stage:'mill' as const};
+ if(millableGrain(d)>=2)return {stage:'mill' as const};
  if(farmhouseReady(d)||discoveredDeposit(d,'farmer')?.special)return {stage:'grow' as const};
  const cargo=d.steward.contracts?.cargo;
  if(cargo?.good==='grain')return {stage:'inbound' as const};
@@ -43,10 +43,10 @@ export function bakeryShiftSupply(d:IslandDevelopment,at:number){
  if(!mouths&&!demand)return;
  const batch=townUpgradeComplete(d,'bakery')?4:2;
  const flourTarget=Math.min(8,Math.max(batch,Math.ceil(demand/4)*2));
- const grainTarget=Math.min(8,Math.max(batch,Math.ceil((flourTarget-d.flour)/2)*2));
- const localGrain=farmhouseReady(d)||!!discoveredDeposit(d,'farmer')?.special;
- if(d.flour<flourTarget&&d.survey.grain>=2)return {job:'miller' as const,shift,flourTarget,grainTarget};
- if(d.survey.grain<grainTarget&&localGrain)return {job:'farmer' as const,shift,flourTarget,grainTarget};
+ const reserve=millGrainReserve(d);
+ const grainTarget=reserve+Math.min(8,Math.max(batch,Math.ceil((flourTarget-d.flour)/2)*2));
+ if(d.flour<flourTarget&&millableGrain(d)>=2)return {job:'miller' as const,shift,flourTarget,grainTarget};
+ if(d.survey.grain<grainTarget&&reserve>0)return {job:'farmer' as const,shift,flourTarget,grainTarget};
 }
 
 export function bakerySupplyNote(d:IslandDevelopment,at:number){
@@ -84,7 +84,11 @@ export function bakerySupplyNote(d:IslandDevelopment,at:number){
   return task?.job===job&&task.startedAt<=at&&at<task.endsAt&&(job!=='farmer'||task.target==='farmhouse');
  });
  const name=worker>=0?residentName(d,worker,islandCottages[worker].resident):citizen?.name;
- if(plan.stage==='grow')return name?'The Mill needs grain. '+name+' is assigned to grow it.':'The Mill needs grain. Waiting for an available farmer.';
+ if(plan.stage==='grow'){
+  const reason=millGrainReserve(d)&&d.survey.grain>=2&&millableGrain(d)<2
+   ?'Keeping 2 grain in reserve until the next harvest.':'The Mill needs grain.';
+  return reason+' '+(name?name+' is assigned to grow it.':'Waiting for an available farmer.');
+ }
  if(plan.stage==='mill')return name?'The Bakery needs flour. '+name+' is assigned to mill it.':'The Bakery needs flour. Waiting for an available miller.';
  return name?'Flour is ready. '+name+' is assigned to bake more bread.':'Flour is ready. Waiting for an available baker.';
 }
