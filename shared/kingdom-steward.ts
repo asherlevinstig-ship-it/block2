@@ -62,7 +62,7 @@ function tailorRestockComplete(d:IslandDevelopment,w:ResidentWork,at:number){
 const tailorDeliveryPriority=100;
 function tailorDeliveryNeedsRestock(d:IslandDevelopment,at:number){
  return d.steward.reinvestShops&&d.visitors.shelves.tailor.stock===0&&
-  d.steward.contracts?.history.some(r=>r.good==='leather'&&r.at<=at&&at-r.at<900000);
+  d.steward.contracts?.history.some(r=>r.good==='leather'&&r.at<=at&&r.at>d.visitors.shelves.tailor.stockedAt);
 }
 
 type Owner={x:number;z:number;wood:number;combatLoot?:string};

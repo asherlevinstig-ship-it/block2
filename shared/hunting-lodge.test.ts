@@ -54,7 +54,10 @@ test('an automatic Hunter produces real leather and the next kingdom imports it 
  await runSupplyContracts(parties,cargo!.arriveAt,new Set(),save);
  const delivered=islandDevelopment(buyer.hero);
  assert.equal(marketStock(buyer.hero,delivered,'leather'),2);
- assert(stewardTasks(buyer.hero,delivered,cargo!.arriveAt).some(task=>task.store==='tailor'));
+ const nextShift=cargo!.arriveAt+20*60000;
+ assert(stewardTasks(buyer.hero,delivered,nextShift).some(task=>task.store==='tailor'&&task.reason.includes('delivered leather')));
+ delivered.visitors.shelves.tailor.stockedAt=cargo!.arriveAt+1;
+ assert(!stewardTasks(buyer.hero,delivered,nextShift).some(task=>task.reason.includes('delivered leather')));
  delivered.residents[0].job='shopkeeper';delivered.residents[0].shopStore='tailor';
  advanceShopkeeper(buyer.hero,delivered,0,cargo!.arriveAt+30000);
  assert.equal(delivered.visitors.shelves.tailor.stock,1);
