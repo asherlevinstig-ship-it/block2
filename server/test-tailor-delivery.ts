@@ -8,6 +8,8 @@ import {readCombatLoot} from '../shared/combat-loot';
 import {islandDevelopment,islandHall} from '../shared/island-development';
 import {islandBuildingTypes,placementReason,projectComplete} from '../shared/island-planning';
 import {prepareContract,activeTailorRequest} from '../shared/kingdom-contracts';
+import {exportReserve,fillTailorRequest} from '../shared/kingdom-export-orders';
+import {marketBoardPoint} from '../shared/kingdom-market';
 import {readSupplyContracts} from '../shared/kingdom-contracts-model';
 import {tailorEarnedBudget} from '../shared/hospitality-finance';
 import type {SavedProfile} from '../shared/profile';
@@ -64,4 +66,59 @@ export async function applyTestTailorDelivery(){
  await saveProfiles([[buyer[0],prepared.buyer],[supplier[0],prepared.supplier]]);
  await writeFile(done,JSON.stringify({at,request:prepared.request,supplier:supplierIsland}));
  console.log('TEST_TAILOR_DELIVERY_READY',JSON.stringify({at,request:prepared.request,supplier:supplierIsland}));
+}
+
+/** Book a single paid shipment for the live test using the established test supplier. */
+export function bookTestTailorTrial(buyerProfile:SavedProfile,supplierProfile:SavedProfile,at:number){
+ const buyer=trialParty(testTownhouseIsland,buyerProfile);
+ const seller=trialParty(supplierIsland,supplierProfile);
+ const supplier={...seller,hero:{...seller.hero,...marketBoardPoint,health:100,rideMode:'off'}};
+ const buyerBook=islandDevelopment(buyer.hero);
+ if(buyerBook.steward.contracts?.cargo)return;
+ if(!activeTailorRequest(buyer.hero,buyerBook,at)){
+  const contract=buyerBook.steward.contracts??=readSupplyContracts({})!;
+  contract.nextAt=at;
+  delete contract.tailorRequest;
+  const loot=readCombatLoot(buyer.hero.combatLoot);
+  loot.island=buyerBook;
+  buyer.hero.combatLoot=JSON.stringify(loot);
+  prepareContract(buyer,[],at);
+ }
+ const request=activeTailorRequest(buyer.hero,islandDevelopment(buyer.hero),at);
+ if(!request)return;
+
+ const supplierLoot=readCombatLoot(supplier.hero.combatLoot),supplierBook=islandDevelopment(supplier.hero);
+ supplierLoot.bag.leather=Math.max(supplierLoot.bag.leather,supplierLoot.kept.leather+exportReserve(supplierBook,'leather')+request.quantity);
+ supplierLoot.island=supplierBook;
+ supplier.hero.combatLoot=JSON.stringify(supplierLoot);
+ return fillTailorRequest(supplier,buyer,{
+  action:'export-select',good:'leather',buyer:buyer.id,
+  price:request.unitPrice,quantity:request.quantity,requestId:request.id
+ },at);
+}
+
+function trialParty(id:string,profile:SavedProfile){
+ const hero={...profile,wood:Number(profile.wood)||0,combatLoot:typeof profile.combatLoot==='string'?profile.combatLoot:undefined};
+ return {id,key:id,slot:islandDevelopment(hero).worldSlot??0,hero};
+}
+
+export async function applyTestTailorTrial(){
+ const name='test-tailor-profit-trial-20261219',done=resolve(dataDirectory,name+'.done.json');
+ try{await readFile(done);return;}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
+ const profiles=kingdomProfiles(),buyer=profiles.find(([key])=>publicId(key)===testTownhouseIsland),supplier=profiles.find(([key])=>publicId(key)===supplierIsland);
+ if(!buyer||!supplier)return;
+ const at=Date.now(),backup=resolve(dataDirectory,name+'.backup.json');
+ const sequence=islandDevelopment(trialParty(testTownhouseIsland,buyer[1]).hero).steward.contracts?.sequence??0;
+ try{
+  const previous=JSON.parse(await readFile(backup,'utf8'));
+  if(sequence>previous.sequence)return;
+ }catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
+ const result=bookTestTailorTrial(buyer[1],supplier[1],at);
+ if(!result?.ok){console.log('TEST_TAILOR_TRIAL_WAITING',result?.message??'No funded request or a shipment is already active.');return;}
+ await mkdir(dataDirectory,{recursive:true});
+ try{await writeFile(backup,JSON.stringify({buyer,supplier,sequence}),{flag:'wx'});}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;}
+ const shipment=islandDevelopment(result.buyer.hero).steward.contracts?.cargo;
+ await saveProfiles([[buyer[0],{...buyer[1],combatLoot:result.buyer.hero.combatLoot}],[supplier[0],{...supplier[1],combatLoot:result.supplier.hero.combatLoot}]]);
+ await writeFile(done,JSON.stringify({at,shipment}));
+ console.log('TEST_TAILOR_TRIAL_BOOKED',result.message);
 }

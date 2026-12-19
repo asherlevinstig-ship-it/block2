@@ -30,6 +30,15 @@ import {type IslandDevelopment,islandDevelopment} from './island-development';im
 export type ContractHero={combatLoot?:string;wood:number;name?:string};
 export type ContractParty={id:string;key:string;slot:number;hero:ContractHero};
 export const contractInterval=300000;
+const leatherRequestPrice=5;
+
+function surplusLeatherOffer(supplier:ContractHero,d:IslandDevelopment,at:number){
+ const enterprise=d.steward.enterprise;
+ if(!enterpriseActive(d)||!enterprise?.leatherExports||enterprise.startedAt>at)return 0;
+ if(d.market.exportOrder?.good==='leather'&&exportRemaining(d)>0)return 0;
+ return Math.max(0,Math.min(enterprise.exportBatch??8,
+  marketStock(supplier,d,'leather')-Math.max(marketReserve(d,'leather'),enterpriseReserve(d,'leather'))));
+}
 export function contractLimit(d:IslandDevelopment,good:ContractGood){const price=marketGoods.find(g=>g.id===good)!.npcBudget;return Math.max(1,Math.floor(price*(d.steward.contracts?.pricePercent??100)/100));}
 export function tailorLeatherNeeded(h:ContractHero,d:IslandDevelopment,at:number){
  if(!d.steward.enabled||!d.steward.reinvestShops||!hasIslandBuilding(d,'tailor')||
@@ -40,7 +49,7 @@ export function tailorLeatherNeeded(h:ContractHero,d:IslandDevelopment,at:number
 function tailorQuote(h:ContractHero,d:IslandDevelopment,at:number){
  const c=d.steward.contracts;
  if(!c||c.cargo||c.source==='allies'||c.sequence>=1e9||!hasIslandBuilding(d,'airship-dock'))return;
- const needed=tailorLeatherNeeded(h,d,at),unitPrice=Math.min(5,contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2));
+ const needed=tailorLeatherNeeded(h,d,at),unitPrice=Math.min(leatherRequestPrice,contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2));
  if(!needed||unitPrice<1)return;
  const available=Math.min(tailorEarnedBudget(d,at),contractBudget(d,at).available);
  const quantity=Math.min(needed,Math.floor(available/unitPrice));
@@ -132,9 +141,14 @@ export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],no
    if(spend<minQuantity)continue;
    const offers=suppliers.filter(p=>p.id!==buyer.id&&p.key!==buyer.key).flatMap(p=>{
     const book=islandDevelopment(p.hero),from=dock(book,p.slot);if(!from||book.economy.treasury>=4294967295)return [];
-    const offers:{party:ContractParty;book:IslandDevelopment;source:{x:number;z:number};allied:boolean;direct?:boolean;exportOrder?:number;listing:{maker?:MakerMark;id:number;good:ContractGood;quantity:number;price:number;createdAt:number}}[]=[];
+    const offers:{party:ContractParty;book:IslandDevelopment;source:{x:number;z:number};allied:boolean;direct?:boolean;surplusLeather?:boolean;exportOrder?:number;listing:{maker?:MakerMark;id:number;good:ContractGood;quantity:number;price:number;createdAt:number}}[]=[];
     if(source!=='allies')for(const l of book.market.listings)if(!l.business&&l.good===need.good&&availableListingStock(book,l,now)>0&&l.price<=need.maxPrice){const order=book.market.exportOrder,chosen=!!(book.steward.enabled&&order?.active&&order.buyer===buyer.id&&order.good===need.good&&order.price<=need.maxPrice&&order.startedAt<=now&&exportRemaining(book)>0&&exportOrderUnlocked(book,order.good));offers.push({party:p,book,source:from,allied:false,...(chosen?{exportOrder:order!.id}:{}),listing:{...l,price:chosen?order!.price:l.price,quantity:Math.min(availableListingStock(book,l,now),chosen?exportRemaining(book):Infinity),good:need.good}});}
     const selected=book.market.exportOrder;if(source!=='allies'&&book.steward.enabled&&selected?.active&&exportOrderUnlocked(book,selected.good)&&selected.buyer===buyer.id&&selected.good===need.good&&selected.price<=need.maxPrice&&selected.startedAt<=now&&exportRemaining(book)>0){const spare=Math.max(0,marketStock(p.hero,book,selected.good)-exportReserve(book,selected.good));if(spare>0)offers.push({party:p,book,source:from,allied:false,direct:true,exportOrder:selected.id,listing:{id:0,good:need.good,quantity:Math.min(spare,exportRemaining(book)),price:selected.price,createdAt:selected.startedAt}});}
+    if(tailor&&!request&&source!=='allies'&&leatherRequestPrice<=need.maxPrice){
+     const quantity=surplusLeatherOffer(p.hero,book,now);
+     if(quantity>0)offers.push({party:p,book,source:from,allied:false,direct:true,surplusLeather:true,
+      listing:{id:0,good:'leather',quantity,price:leatherRequestPrice,createdAt:now}});
+    }
     if(!tailor&&source!=='allies'&&enterpriseActive(book)&&now>=(book.steward.enterprise?.startedAt??Infinity)&&!book.market.listings.some(l=>!l.business&&l.good===need.good)){
      const spare=Math.max(0,marketStock(p.hero,book,need.good)-marketReserve(book,need.good)),price=marketGoods.find(g=>g.id===need.good)!.npcBudget;
      if(spare>0&&price<=need.maxPrice)offers.push({party:p,book,source:from,allied:false,direct:true,listing:{id:0,good:need.good,quantity:spare,price,createdAt:now}});
@@ -162,7 +176,7 @@ export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],no
     const reason=c.partners?.some(p=>p.good===need.good&&p.supplier===offer.party.id)?'Your chosen supplier within the budget and price ceiling':!previous?'First order · Best eligible price and resource fit':previous.supplier===offer.party.id?previous.deliveries>=2?'Repeat order from a proven material supplier':'Continuing the supplier trial':!previousParty?'Previous supplier temporarily unavailable':previousOffer&&offer.listing.price<previousOffer.listing.price?'Lower current price ('+previousOffer.listing.price+' → '+offer.listing.price+' gold each)':offer.allied&&previousOffer&&!previousOffer.allied?'Allied agreement at the same price':previousOffer?d.steward.contracts?.preferred?.some(p=>p.good===need.good&&p.supplier===offer.party.id)?'Your preferred supplier at the same eligible price':'Better delivery record or resource fit at the same price':'Previous supplier has no eligible surplus within current limits';
     recordSupplyOrder(d,c.cargo,need.reason,reason,now);
     if(route)merchantDispatch(d,route,c.cargo,now);else merchantReview(d,now,true);
-    c.status=(offer.allied?'Allied supply':offer.direct?'Public request':'Supply')+' airship inbound · '+quantity+' '+marketGoods.find(g=>g.id===need.good)!.name+' · '+gold+' treasury gold paid';
+    c.status=(offer.allied?'Allied supply':offer.surplusLeather?'Surplus leather':offer.direct?'Public request':'Supply')+' airship inbound · '+quantity+' '+marketGoods.find(g=>g.id===need.good)!.name+' · '+gold+' treasury gold paid';
     offer.book.market.receipts.push({at:now,side:'sale',good:need.good,...(offer.listing.maker?{maker:offer.listing.maker}:{}),quantity,gold,partner:buyer.hero.name??'Contract buyer',destination:d.visitorAccess.name==='Island Kingdom'?(buyer.hero.name??'Buyer')+'’s Kingdom':d.visitorAccess.name,kingdom:supplierName,source:offer.allied?'allied-contract':'contract'});offer.book.market.receipts=offer.book.market.receipts.slice(-16);
     d.market.receipts.push({at:now,side:'buy',good:need.good,...(offer.listing.maker?{maker:offer.listing.maker}:{}),quantity,gold,partner:supplierName,kingdom:supplierName,source:offer.allied?'allied-contract':'contract'});d.market.receipts=d.market.receipts.slice(-16);store(buyer.hero,d);store(offer.party.hero,offer.book);return {changed:true,seller:offer.party};
    }
