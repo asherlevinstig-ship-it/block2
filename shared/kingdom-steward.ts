@@ -1,4 +1,4 @@
-import {bakerySupplyPlan} from './bakery-supply';
+import {bakeryShiftSupply,bakerySupplyPlan} from './bakery-supply';
 import {upgradeQuarryOrder} from './town-upgrades';
 import {residentWorkMatch,matchNewcomerVacancies} from './resident-work-match';
 import {planKingdomExpansion} from './kingdom-expansion';
@@ -83,6 +83,13 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
  for(const m of workshopMaterialTargets(d,at)){const job=workshopLocalJob(d,m.good);if(m.missing&&job&&!tasks.some(t=>t.job===job))add(job,64,'Gather local '+m.good+' for workshop supplies.');}
  for(const t of enterpriseTasks(h,d,at)){if(!service.busyBakery&&(t.job==='baker'&&!service.bakery||t.job==='miller'&&!service.miller))continue;if(cashLow&&(t.job==='wood'&&woodNeed>0||t.job==='stone'&&stoneNeed>0))t.priority=Math.min(t.priority,70);const existing=tasks.find(v=>v.job===t.job);if(!existing)tasks.push({...t});else if(t.priority>existing.priority){existing.priority=t.priority;existing.reason=t.reason;}}
 
+ const handoff=bakeryShiftSupply(d,at);
+ if(handoff&&!hungry){
+  const goal=handoff.job==='miller'?'Mill flour ahead of the next Bakery shift.':'Grow grain ahead of the next Bakery shift.';
+  const existing=tasks.find(task=>task.job===handoff.job&&(!task.shift||task.shift===handoff.shift));
+  if(!existing)add(handoff.job,98,goal,undefined,handoff.shift);
+  else if(existing.priority<98)Object.assign(existing,{priority:98,reason:goal,shift:handoff.shift});
+ }
  if(!cashLow)for(const job of demandStaffing(d,at))if((service.busyBakery||job!=='miller'&&job!=='baker')&&tasks.some(t=>t.job===job))add(job,73,'Help meet sustained shop demand after essential jobs are covered.',undefined,dayShift);
  return tasks.sort((a,b)=>b.priority-a.priority);
 }
