@@ -63,3 +63,13 @@ test('reduced stock keeps shopper promises, fixed targets and direct job locks',
  assert.equal(d.residents[0].job,'shopkeeper');assert.equal(d.residents[0].shopStore,'tailor');
  assert.equal(islandDevelopment({combatLoot:JSON.stringify({version:1,island:d})}).visitors.shelves.tailor.stock,5);
 });
+
+
+test('recent sales cannot expand a shop when an earlier leather purchase leaves the daily card at break even',()=>{
+ const d=fixture();d.visitors.shelves.tailor.stock=0;
+ recordTailorCash(d,at-1200000,0,15);
+ recordTailorCash(d,at-30000,18,0);
+ recordHospitality(d,at-30000,{tailorWages:3});
+ noteRetailDemand(d,'tailor',at-10000,'missed');
+ assert.equal(tailorTradingPlan(d,at).mode,'steady');
+});

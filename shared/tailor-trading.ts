@@ -1,6 +1,6 @@
 import type {IslandDevelopment} from './island-development';
 import {retailAutomatic,retailDemandTarget,activeShopHolds} from './retail-stock-model';
-import {tailorVisitorTrade} from './hospitality-finance';
+import {tailorVisitorTrade,tailorProfit} from './hospitality-finance';
 import {kingdomCashPosition} from './kingdom-finance';
 
 const round=300000;
@@ -28,7 +28,7 @@ export function tailorTradingPlan(d:IslandDevelopment,at:number){
  const earned=rows.reduce((sum,row)=>sum+sales(row),0),profit=rows.reduce((sum,row)=>sum+net(row),0);
  const missingCustomers=tailorVisitorTrade(d,at).soldOut>0||
   (d.visitors.demand??[]).some(signal=>signal.store==='tailor'&&!signal.good&&signal.kind==='missed'&&signal.at<=at&&signal.at>at-round*3);
- const growing=automated&&base>0&&d.steward.reinvestShops&&earned>0&&profit>=1&&missingCustomers&&
+ const growing=automated&&base>0&&d.steward.reinvestShops&&tailorProfit(d,at).state==='profit'&&earned>0&&profit>=1&&missingCustomers&&
   d.economy.treasury>d.steward.reserve&&!kingdomCashPosition(d).low;
  if(growing)return {mode:'growing' as const,target:Math.max(held,Math.min(20,base+2)),message:'Cloaks are selling out at a profit. I’m preparing a little more.'};
  return {mode:'steady' as const,target:Math.max(held,base),message:'I’ll refill cloaks when needed and free workers when the shelves are stocked.'};
