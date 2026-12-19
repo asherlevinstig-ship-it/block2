@@ -5,10 +5,10 @@ import type {IslandDevelopment,ResidentWork} from './island-development';
 
 const bucketDuration=300000;
 const bucketLimit=48;
-const fields=['bakerySales','capitalLoaves','capitalBreadTreasury','tailorRouteSales','tailorRouteTreasury','tailorRouteMisses','tailorRouteSoldOut','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
+const fields=['bakerySales','capitalLoaves','capitalBreadTreasury','tailorRouteSales','tailorRouteTreasury','tailorRouteMisses','tailorRouteSoldOut','tailorShopGold','tailorLeatherCost','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
 type Amounts=Partial<Record<typeof fields[number],number>>;
 type Bucket=Amounts&{at:number};
-export type HospitalityFinance={startedAt:number;buckets:Bucket[]};
+export type HospitalityFinance={tailorBalance?:number;startedAt:number;buckets:Bucket[]};
 export type HospitalityPay={accrued:number;owed:number};
 
 const amount=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?Math.min(1e12,Math.max(0,value)):0;
@@ -24,7 +24,7 @@ export function readHospitalityFinance(raw:unknown):HospitalityFinance|undefined
   row.credited=Math.min(row.credited??0,(row.bakerySales??0)+(row.innSales??0));
   buckets.set(row.at,row);
  }
- return {startedAt:r.startedAt!,buckets:[...buckets.values()].sort((a,b)=>a.at-b.at)};
+ return {...(typeof r.tailorBalance==='number'?{tailorBalance:amount(r.tailorBalance)}:{}),startedAt:r.startedAt!,buckets:[...buckets.values()].sort((a,b)=>a.at-b.at)};
 }
 
 /** Aggregate only committed work, meals and cash movements on the simulation clock. */
@@ -71,17 +71,30 @@ export function bakeryVisitorUpdate(d:IslandDevelopment,at:number){
  return sales+income+(miss&&reason?(sales?' ':'')+miss.name+' left without bread because '+reason+'.':'');
 }
 
+export function tailorEarnedBudget(d:IslandDevelopment,at:number){
+ const book=d.economy.hospitality;
+ return book?.tailorBalance??(book?.buckets??[]).reduce((total,bucket)=>
+  total+(bucket.at<=at?bucket.tailorRouteTreasury??0:0),0);
+}
+
+export function recordTailorCash(d:IslandDevelopment,at:number,earned:number,spent:number){
+ const balance=tailorEarnedBudget(d,at);
+ recordHospitality(d,at,{tailorShopGold:earned,tailorLeatherCost:spent});
+ if(d.economy.hospitality)d.economy.hospitality.tailorBalance=amount(balance+earned-spent);
+}
+
 export function tailorVisitorTrade(d:IslandDevelopment,at:number){
  const dawn=Math.round(at-worldDayProgress(at)*worldDayDurationMs);
- let sales=0,gold=0,misses=0,soldOut=0;
+ let sales=0,gold=0,misses=0,soldOut=0,cloakGold=0,leatherCost=0;
  for(const row of d.economy.hospitality?.buckets??[]){
   if(row.at>at)continue;
   if(row.at>=dawn){
    sales+=row.tailorRouteSales??0;gold+=row.tailorRouteTreasury??0;misses+=row.tailorRouteMisses??0;
+   cloakGold+=row.tailorShopGold??row.tailorRouteTreasury??0;leatherCost+=row.tailorLeatherCost??0;
   }
   if(row.at>=recentProductionStart(at))soldOut+=row.tailorRouteSoldOut??0;
  }
- return {sales,gold,misses,soldOut};
+ return {sales,gold,misses,soldOut,cloakGold,leatherCost};
 }
 
 export function recordHospitalitySupply(d:IslandDevelopment,good:string,gold:number,at:number){

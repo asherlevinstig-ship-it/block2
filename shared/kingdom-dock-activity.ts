@@ -13,7 +13,7 @@ export type DockActivity={id:string;kind:'export'|'import'|'merchant-export';at:
 export function dockPoint(d:IslandDevelopment){const p=d.projects.find(p=>p.id==='airship-dock'&&projectComplete(p));return p?islandProjectEntrance(p):undefined;}
 export function goodsPoint(d:IslandDevelopment,good:MarketGood,workshop?:SupplyWorkshop){
  if(workshop){const destination=d.projects.find(p=>p.id===workshop&&projectComplete(p));if(destination)return islandProjectEntrance(destination);const storage=d.projects.find(p=>p.id==='warehouse'&&projectComplete(p));return storage?islandProjectEntrance(storage):{...islandHall.board};}
- const defaultWorkshop=good==='wood'||good==='heartwood'||good==='fineBenches'||good==='oakBenches'||good==='royalBenches'?'lumberyard':good==='stone'||good==='ironOre'||good==='sunGlass'?'stoneworks':good==='temperedKits'||good==='masterworkKits'||good==='travelTools'?'blacksmith':good==='heartweaveCloaks'||good==='travelCloaks'||good==='regalCloaks'?'tailor':good==='grain'||good==='vegetables'?'granary':good==='meals'?'kitchen':'potions';
+ const defaultWorkshop=good==='wood'||good==='heartwood'||good==='fineBenches'||good==='oakBenches'||good==='royalBenches'?'lumberyard':good==='stone'||good==='ironOre'||good==='sunGlass'?'stoneworks':good==='temperedKits'||good==='masterworkKits'||good==='travelTools'?'blacksmith':good==='leather'||good==='heartweaveCloaks'||good==='travelCloaks'||good==='regalCloaks'?'tailor':good==='grain'||good==='vegetables'?'granary':good==='meals'?'kitchen':'potions';
  const p=d.projects.find(p=>p.id===defaultWorkshop&&projectComplete(p))??d.projects.find(p=>p.id==='warehouse'&&projectComplete(p));
  return p?islandProjectEntrance(p):{...islandHall.board};
 }

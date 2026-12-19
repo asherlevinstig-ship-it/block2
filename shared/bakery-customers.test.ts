@@ -87,7 +87,7 @@ test('a Bakery shopper can spend the rest of one purse at the Tailor across a sa
  advanceCapitalVisitors(h,saved,stop.buyAt);
  assert.equal(saved.economy.treasury,before+18);
  assert.match(visitorPose(returned,visitorItinerary(saved,returned),stop.buyAt+1000).phase,/Bought bread and a cloak/);
- assert.deepEqual(tailorVisitorTrade(saved,stop.buyAt),{sales:1,gold:18,misses:0,soldOut:0});
+ assert.deepEqual(tailorVisitorTrade(saved,stop.buyAt),{sales:1,gold:18,misses:0,soldOut:0,cloakGold:18,leatherCost:0});
 });
 
 test('a second checkout rejects prices above the remaining purse',()=>{

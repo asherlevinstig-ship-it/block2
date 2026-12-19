@@ -1,4 +1,4 @@
-import {recordHospitality} from './hospitality-finance';
+import {recordHospitality,recordTailorCash} from './hospitality-finance';
 import {readHospitalityChoices,type HospitalityChoice} from './hospitality-choice-model';
 import {visitorWalkingPath,planVisitorSquare,readVisitorSquareStop,type VisitorSquareStop} from './visitor-square';
 import {supplierVisitorInterest} from './supplier-visitors';
@@ -77,6 +77,7 @@ function capitalCheckout(h:{gold?:number},d:IslandDevelopment,visit:CapitalVisit
   shelf.stock--;
   creditKingdomIncome(h,d,income,'capital-sale',at,privateSale);
   treasuryGold=d.economy.treasury-before;
+  if(store==='tailor')recordTailorCash(d,at,treasuryGold,0);
   if(store==='bakery')recordHospitality(d,at,{bakerySales:price,credited:treasuryGold,capitalLoaves:1,capitalBreadTreasury:treasuryGold,repeatSales:visit.returning?1:0});
   recordProsperityTrade(d,'export',price,at);
   paid=price;
