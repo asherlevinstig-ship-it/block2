@@ -5,7 +5,7 @@ import type {IslandDevelopment,ResidentWork} from './island-development';
 
 const bucketDuration=300000;
 const bucketLimit=48;
-const fields=['bakerySales','capitalLoaves','capitalBreadTreasury','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
+const fields=['bakerySales','capitalLoaves','capitalBreadTreasury','tailorRouteSales','tailorRouteTreasury','tailorRouteMisses','tailorRouteSoldOut','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
 type Amounts=Partial<Record<typeof fields[number],number>>;
 type Bucket=Amounts&{at:number};
 export type HospitalityFinance={startedAt:number;buckets:Bucket[]};
@@ -69,6 +69,19 @@ export function bakeryVisitorUpdate(d:IslandDevelopment,at:number){
  const sales=loaves===1?'One visitor bought bread today.':loaves>1?loaves+' visitors bought bread today.':'';
  const income=gold?' '+gold+' gold went to the treasury.':'';
  return sales+income+(miss&&reason?(sales?' ':'')+miss.name+' left without bread because '+reason+'.':'');
+}
+
+export function tailorVisitorTrade(d:IslandDevelopment,at:number){
+ const dawn=Math.round(at-worldDayProgress(at)*worldDayDurationMs);
+ let sales=0,gold=0,misses=0,soldOut=0;
+ for(const row of d.economy.hospitality?.buckets??[]){
+  if(row.at>at)continue;
+  if(row.at>=dawn){
+   sales+=row.tailorRouteSales??0;gold+=row.tailorRouteTreasury??0;misses+=row.tailorRouteMisses??0;
+  }
+  if(row.at>=recentProductionStart(at))soldOut+=row.tailorRouteSoldOut??0;
+ }
+ return {sales,gold,misses,soldOut};
 }
 
 export function recordHospitalitySupply(d:IslandDevelopment,good:string,gold:number,at:number){

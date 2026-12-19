@@ -1,15 +1,16 @@
+import {shopReplenishment} from './shop-replenishment';
 import {buyKingdomGoods} from './kingdom-visits';import {islandProjectEntrance} from './island-planning';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
 import {restockBakery,breadReserve,advanceBreadWork,bakeryProductionGoal} from './breadworks';
 import {startHouseholdShopping,advanceHouseholdShopping} from './household-shopping';
 import {advanceCapitalVisitors,startVisitorCommerce,visitorDemand} from './capital-visitors';
-import {bakeryVisitorUpdate} from './hospitality-finance';
+import {bakeryVisitorUpdate,tailorVisitorTrade} from './hospitality-finance';
 import {visitorShuttlePose} from './visitor-shuttle';
 import {worldDayDurationMs} from './day-night';
 import {visitorItinerary,visitorPose} from './visitor-itinerary';
 import {advanceShopkeeper} from './shopkeepers';
-import {advanceSteward,stewardTasks} from './kingdom-steward';
+import {advanceSteward,stewardAction,stewardTasks} from './kingdom-steward';
 import {reserveShopStock,availableShelfStock} from './retail-stock-model';
 const at=1000000;
 function fixture(){const d=readIslandDevelopment();d.hall={wood:30,builtAt:1,tier:2,upgradedAt:0};d.cottages[0].wood=20;d.cottages[0].builtAt=1;d.residents.forEach(w=>w.present=false);Object.assign(d.residents[0],{present:true,job:'rest',savings:30,hunger:100,rest:100,foodAt:at,lastAt:at,assignedAt:at});d.population.households=1;d.population.happiness=40;d.population.startedAt=d.population.lastAt=at;d.economy.startedAt=at;d.economy.treasury=100;d.economy.routeIncome=true;d.kingdom.reputation=90;d.projects=[{id:'bakery',x:15,z:675,rotation:0,wood:50,stone:25,builtAt:1,placedAt:1},{id:'airship-dock',x:-9,z:675,rotation:0,wood:45,stone:25,builtAt:1,placedAt:1}];d.bread=20;return d;}
@@ -48,4 +49,77 @@ test('the Steward reports real capital Bakery sales and explains a failed checko
  assert.equal(bakeryVisitorUpdate(saved,second.buyAt),'One visitor bought bread today. 6 gold went to the treasury.');
  assert.equal(bakeryVisitorUpdate(saved,second.buyAt+worldDayDurationMs),'');
  assert(d.bread>=breadReserve(d));
+});
+
+
+function visitorRouteFixture(){
+ const d=fixture();
+ d.projects.push({id:'tailor',x:15,z:707,rotation:0,wood:100,stone:100,builtAt:1,placedAt:1});
+ restockBakery(d,at);
+ Object.assign(d.visitors,{startedAt:at,lastAt:at,nextWaveAt:at+120000,nextId:0});
+ const h={x:8,z:704,wood:100,gold:20,combatLoot:''};
+ advanceCapitalVisitors(h,d,at+120000);
+ const trip=d.visitors.active.find(v=>v.tailorIntent);
+ assert(trip);
+ d.visitors.active=d.visitors.active.filter(v=>v.id===trip.id);
+ advanceCapitalVisitors(h,d,trip.buyAt);
+ assert(trip.tailor);
+ return {d,h,trip};
+}
+
+test('a Bakery shopper can spend the rest of one purse at the Tailor across a save',()=>{
+ const {d,h,trip}=visitorRouteFixture();
+ const stop=trip.tailor!,before=d.economy.treasury;
+ d.visitors.shelves.tailor.stock=1;
+ d.visitors.shelves.tailor.stockedAt=trip.buyAt;
+ const pose=visitorPose(trip,visitorItinerary(d,trip),trip.buyAt+10000);
+ assert.equal(pose.phase,'Walking to the Tailor');
+ const saved=readIslandDevelopment(d);
+ advanceCapitalVisitors(h,saved,stop.buyAt-1);
+ assert.equal(saved.visitors.shelves.tailor.stock,1);
+ advanceCapitalVisitors(h,saved,stop.buyAt);
+ const returned=saved.visitors.active.find(v=>v.id===trip.id)!;
+ assert.equal(returned.tailor?.outcome,'bought');
+ assert.equal(returned.paid+(returned.tailor?.paid??0),24);
+ assert(returned.budget>=24);
+ assert.equal(saved.economy.treasury,before+18);
+ assert.equal(saved.visitors.shelves.tailor.stock,0);
+ advanceCapitalVisitors(h,saved,stop.buyAt);
+ assert.equal(saved.economy.treasury,before+18);
+ assert.match(visitorPose(returned,visitorItinerary(saved,returned),stop.buyAt+1000).phase,/Bought bread and a cloak/);
+ assert.deepEqual(tailorVisitorTrade(saved,stop.buyAt),{sales:1,gold:18,misses:0,soldOut:0});
+});
+
+test('a second checkout rejects prices above the remaining purse',()=>{
+ const {d,h,trip}=visitorRouteFixture();
+ const stop=trip.tailor!;
+ Object.assign(d.visitors.shelves.tailor,{stock:1,stockedAt:trip.buyAt,price:trip.budget-trip.paid+1});
+ const before=d.economy.treasury;
+ advanceCapitalVisitors(h,d,stop.buyAt);
+ assert.equal(stop.outcome,'expensive');
+ assert.equal(d.economy.treasury,before);
+ assert.equal(d.visitors.shelves.tailor.stock,1);
+ assert.equal(tailorVisitorTrade(d,stop.buyAt).misses,1);
+});
+
+test('reinvestment adds a small automatic buffer after a sellout and honours the gold reserve',()=>{
+ const {d,h,trip}=visitorRouteFixture();
+ const stop=trip.tailor!;
+ advanceCapitalVisitors(h,d,stop.buyAt);
+ assert.equal(stop.outcome,'empty');
+ d.steward.enabled=true;
+ d.economy.treasury=1000;
+ h.combatLoot=JSON.stringify({version:1,island:d});
+ const standard=shopReplenishment(d,'tailor',stop.buyAt).target;
+ assert(stewardAction(h,{action:'visitor-reinvestment',enabled:true},stop.buyAt).ok);
+ const saved=islandDevelopment(h);
+ assert.equal(shopReplenishment(saved,'tailor',stop.buyAt).target,standard+2);
+ assert.equal(saved.economy.treasury,1000);
+ saved.economy.treasury=saved.steward.reserve;
+ assert.equal(shopReplenishment(saved,'tailor',stop.buyAt).target,standard);
+ saved.economy.treasury=1000;
+ saved.visitors.shelves.tailor.autoTarget=false;
+ assert.equal(shopReplenishment(saved,'tailor',stop.buyAt).target,saved.visitors.shelves.tailor.target);
+ assert(stewardAction(h,{action:'visitor-reinvestment',enabled:false},stop.buyAt).ok);
+ assert.equal(islandDevelopment(h).steward.reinvestShops,undefined);
 });

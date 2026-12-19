@@ -4,9 +4,16 @@ import {retailDemandTarget,activeShopHolds,retailAutomatic} from './retail-stock
 import {kingdomPopulation} from './kingdom-population';
 import {hasIslandBuilding} from './island-planning';
 import {mealCapacity} from './island-food';
+import {tailorVisitorTrade} from './hospitality-finance';
+import {kingdomCashPosition} from './kingdom-finance';
 
 export function shopReplenishment(d:IslandDevelopment,store:VisitorStore,at:number){
- const shelf=d.visitors.shelves[store],business=d.businesses?.find(b=>b.store===store&&b.state==='active'),cap=business?.trading?.stockTarget,target=cap&&business?.trading?.enabled&&retailAutomatic(shelf)?Math.min(retailDemandTarget(d,store,at),cap):retailDemandTarget(d,store,at),missing=Math.max(0,target-shelf.stock),reserved=activeShopHolds(d,at).filter(h=>h.store===store&&!h.good).length;
+ const shelf=d.visitors.shelves[store],business=d.businesses?.find(b=>b.store===store&&b.state==='active'),cap=business?.trading?.stockTarget;
+ const base=retailDemandTarget(d,store,at);
+ const grow=store==='tailor'&&base>0&&retailAutomatic(shelf)&&!business&&d.steward.enabled&&d.steward.reinvestShops&&
+  d.economy.treasury>d.steward.reserve&&!kingdomCashPosition(d).low&&tailorVisitorTrade(d,at).soldOut>0;
+ const target=cap&&business?.trading?.enabled&&retailAutomatic(shelf)?Math.min(base,cap):grow?Math.min(20,base+2):base;
+ const missing=Math.max(0,target-shelf.stock),reserved=activeShopHolds(d,at).filter(h=>h.store===store&&!h.good).length;
  const threshold=Math.min(target,Math.max(1,Math.ceil(target*.6))),priority=missing?Math.min(99,70+Math.min(20,missing*3)+(shelf.stock<=reserved?9:0)):0;
  return {store,target,missing,reserved,available:Math.max(0,shelf.stock-reserved),reorder:!!target&&shelf.stock<target&&(shelf.stock<=threshold||reserved>0),priority,automatic:retailAutomatic(shelf)};
 }
