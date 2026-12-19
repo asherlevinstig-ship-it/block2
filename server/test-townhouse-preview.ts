@@ -1,3 +1,5 @@
+import {personalSpawn} from '../shared/personal-island';
+import {placementReason,planIslandBuilding} from '../shared/island-planning';
 import {readCombatLoot} from '../shared/combat-loot';
 import {islandDevelopment} from '../shared/island-development';
 import type {SavedProfile} from '../shared/profile';
@@ -60,4 +62,20 @@ export function prepareTestCookhouse(profile:SavedProfile,at:number){
  const loot=readCombatLoot(combatLoot);
  loot.island=d;
  return {profile:{...profile,combatLoot:JSON.stringify(loot)},added:['town:kitchen · 0 stone at commissioning']};
+}
+
+/** Give the zero-flour rehearsal a real grain source, built and staffed by normal workers. */
+export function prepareTestGrainRecovery(profile:SavedProfile,at:number){
+ const combatLoot=typeof profile.combatLoot==='string'?profile.combatLoot:undefined;
+ const d=islandDevelopment({combatLoot});
+ if(d.flour!==0||d.survey.grain!==0||d.projects.some(p=>p.id==='farmhouse'))return {profile,added:[]};
+ const hero={...personalSpawn,combatLoot};
+ const points=[{x:22,z:675},{x:-24,z:674}];
+ for(let x=-34;x<=34;x+=6)for(let z=670;z<=730;z+=6)points.push({x,z});
+ for(const p of points)for(const rotation of [0,1]){
+  if(placementReason(d,'farmhouse',p.x,p.z,rotation))continue;
+  const planned=planIslandBuilding(hero,{id:'farmhouse',...p,rotation},at);
+  if(planned.ok)return {profile:{...profile,combatLoot:hero.combatLoot},added:['farmhouse blueprint · 0 grain and 0 flour']};
+ }
+ return {profile,added:[]};
 }

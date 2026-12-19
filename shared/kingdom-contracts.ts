@@ -1,3 +1,4 @@
+import {bakerySupplyPlan} from './bakery-supply';
 import {recordHospitalitySupply} from './hospitality-finance';
 import {recordToolStock,toolStockBatch,consumeToolStock} from './tool-stock-model';
 import {foodSupplyPlan} from './kingdom-food-plan';
@@ -33,9 +34,10 @@ export function contractLimit(d:IslandDevelopment,good:ContractGood){const price
 export function contractNeeds(h:{wood:number},d:IslandDevelopment,at=Date.now()){
  const result:{good:ContractGood;target:number;missing:number;maxPrice:number;reason:string;workshop?:SupplyWorkshop}[]=[];
  const add=(good:ContractGood,target:number,reason='Maintain supply reserves',workshop?:SupplyWorkshop)=>{const existing=result.find(v=>v.good===good);if(existing){existing.target=Math.max(existing.target,target);existing.missing=Math.max(0,existing.target-marketStock(h,d,good));return;}const missing=Math.max(0,target-marketStock(h,d,good));if(missing)result.push({good,target,missing,maxPrice:contractLimit(d,good),reason,...(workshop?{workshop}:{})});};
- const food=foodSupplyPlan(d,at);
+ const food=foodSupplyPlan(d,at),bakery=bakerySupplyPlan(d,at);
  if(food.shortage)add('meals',food.mealTarget,'Feed residents');
  if(food.needsIngredients){add('vegetables',food.ingredientTarget,'Supply the Kitchen');add('grain',food.ingredientTarget,'Supply the Kitchen');}
+ if(bakery?.stage==='import'&&bakery.grainTarget)add('grain',bakery.grainTarget,'Restart the Bakery');
  if(d.steward.contracts?.tools&&hasIslandBuilding(d,'airship-dock')){const need=gatheringToolRecipients(d,at).length;if(need)add(d.steward.contracts.toolTier==='tempered'?'temperedKits':'travelTools',Math.min(8,need),d.steward.contracts.toolTier==='tempered'?'Upgrade gathering residents (+15% work)':'Equip gathering residents (+5% work)');}
  if(forgeUpgradeNeed(d,'ironOre')>0&&!localSpecialistJob(d.resources,'ironOre'))add('ironOre',forgeUpgradeNeed(d,'ironOre'),'Upgrade the Master Forge');
  if(squareBenchNeeded(d))for(const [good,target]of [['heartwood',4],['ironOre',2]] as const)if(!localSpecialistJob(d.resources,good))add(good,target,'Furnish the residents square');

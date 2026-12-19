@@ -1,4 +1,4 @@
-import {prepareTestCookhouse,supplyTestMeadow,supplyTestWillow,testTownhouseIsland} from './test-townhouse-preview';
+import {prepareTestGrainRecovery,prepareTestCookhouse,supplyTestMeadow,supplyTestWillow,testTownhouseIsland} from './test-townhouse-preview';
 import type {SavedProfile} from '../shared/profile';
 import {islandDevelopment} from '../shared/island-development';
 import {readCombatLoot} from '../shared/combat-loot';
@@ -24,6 +24,7 @@ export async function applyLevinTownPreview(){
  await applyPreview('test-meadow-stone-20261218',supplyTestMeadow,testTownhouseIsland);
  await applyPreview('test-willow-stone-20261218',supplyTestWillow,testTownhouseIsland);
  await applyPreview('test-cookhouse-quarry-20261218',prepareTestCookhouse,testTownhouseIsland);
+ await applyPreview('test-grain-recovery-20261219',prepareTestGrainRecovery,testTownhouseIsland);
 }
 
 export function armLevinFoodworksPreview(key:string,hero:{wood:number;combatLoot?:string},at=Date.now()){
