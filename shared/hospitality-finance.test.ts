@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {islandDevelopment,readIslandDevelopment} from './island-development';
-import {hospitalityFinanceView,recordHospitality,readHospitalityFinance} from './hospitality-finance';
+import {hospitalityFinanceView,recordHospitality,readHospitalityFinance,recordTailorCash,tailorProfit} from './hospitality-finance';
 import {advanceCapitalVisitors} from './capital-visitors';
 import {advanceInnWork} from './kingdom-inn';
 import {advanceBreadWork} from './breadworks';
@@ -72,4 +72,33 @@ test('meal checks reflect actual shortages and four-hour buckets remain bounded'
  assert.equal(d.economy.hospitality?.buckets.length,48);
  const saved=readHospitalityFinance(JSON.parse(JSON.stringify(d.economy.hospitality)))!;
  assert.equal(saved.buckets.length,48);assert.equal(hospitalityFinanceView(d,at+54*300000).missedMeals,0);
+});
+
+
+test('Tailor profit charges only its paid wage share through a job change, arrears and reload',()=>{
+ let d=fixture();
+ d.projects.push({id:'tailor',x:14,z:697,rotation:0,wood:25,stone:10,builtAt:1,placedAt:1});
+ const worker=d.residents[0];
+ worker.job='shopkeeper';worker.shopStore='tailor';worker.wageCursor=at;
+ recordTailorCash(d,at+1,18,15);
+ accrueResidentWages(d,0,at+150000);
+ worker.job='wood';delete worker.shopStore;worker.assignedAt=at+150000;
+ d.economy.treasury=0;
+ advanceResidentEconomy(d,at+300000);
+ assert.equal(worker.arrears,3);
+ assert.equal(tailorProfit(d,at+300000).wages,0);
+ d=readIslandDevelopment(d);d.economy.treasury=3;
+ settleResidentArrears(d,at+310000,1);
+ assert.equal(tailorProfit(d,at+310000).wages,.5);
+ d=readIslandDevelopment(d);
+ settleResidentArrears(d,at+320000);
+ const before=JSON.stringify(d),report=tailorProfit(d,at+320000);
+ assert.equal(report.sales,18);assert.equal(report.leather,15);
+ assert.equal(report.wages,1.5);assert.equal(report.profit,1.5);assert.equal(report.state,'profit');
+ assert.equal(hospitalityFinanceView(d,at+320000).wages,0);
+ assert.equal(JSON.stringify(d),before);
+ recordTailorCash(d,at+330000,0,5);
+ assert.equal(tailorProfit(d,at+330000).state,'loss');
+ assert.match(tailorProfit(d,at+330000).explanation,/leather/);
+ assert.equal(tailorProfit(d,at+2400000).profit,0);
 });

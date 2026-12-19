@@ -1,5 +1,5 @@
 import {bakerySupplyPlan} from './bakery-supply';
-import {recordHospitalitySupply,recordTailorCash,tailorEarnedBudget} from './hospitality-finance';
+import {recordHospitalitySupply,tailorEarnedBudget} from './hospitality-finance';
 import {recordToolStock,toolStockBatch} from './tool-stock-model';
 import {foodSupplyPlan} from './kingdom-food-plan';
 import {exportOrderUnlocked} from './kingdom-order-reputation';
@@ -153,7 +153,7 @@ export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],no
     const quantity=Math.min(request?.quantity??8,need.missing,offer.listing.quantity,Math.floor(Math.min(spend,route?.budget??Infinity)/offer.listing.price),Math.floor((4294967295-offer.book.economy.treasury)/offer.listing.price),marketCapacity(buyer.hero,d,need.good)-marketStock(buyer.hero,d,need.good));if(quantity<minQuantity)continue;
     const gold=quantity*offer.listing.price,from=offer.source,to=target;
     if(offer.allied||offer.direct)adjustMarketStock(offer.party.hero,offer.book,need.good,-quantity);else{const listing=offer.book.market.listings.find(l=>l.id===offer.listing.id)!;listing.quantity-=quantity;offer.book.market.listings=offer.book.market.listings.filter(l=>l.quantity>0);}
-    offer.book.economy.treasury+=gold;offer.book.economy.ledger.push({at:now,kind:'contract-sale',amount:gold});offer.book.economy.ledger=offer.book.economy.ledger.slice(-96);d.economy.treasury-=gold;recordHospitalitySupply(d,need.good,gold,now);if(tailor){recordTailorCash(d,now,0,gold);delete c.tailorStatus;delete c.tailorRequest;}recordProsperityTrade(d,'import',gold,now);d.economy.ledger.push({at:now,kind:'contract-purchase',amount:gold});d.economy.ledger=d.economy.ledger.slice(-96);
+    offer.book.economy.treasury+=gold;offer.book.economy.ledger.push({at:now,kind:'contract-sale',amount:gold});offer.book.economy.ledger=offer.book.economy.ledger.slice(-96);d.economy.treasury-=gold;recordHospitalitySupply(d,need.good,gold,now);if(tailor){delete c.tailorStatus;delete c.tailorRequest;}recordProsperityTrade(d,'import',gold,now);d.economy.ledger.push({at:now,kind:'contract-purchase',amount:gold});d.economy.ledger=d.economy.ledger.slice(-96);
     c.spending=c.spending.filter(v=>v.at>now-3600000);c.spending.push({at:now,gold});c.sequence++;c.nextAt=now+contractInterval;
     const supplierName=offer.book.visitorAccess.name==='Island Kingdom'?(offer.party.hero.name??'Supplier')+'’s Kingdom':offer.book.visitorAccess.name;
     const productionRecipe=enterpriseRecipe(d);

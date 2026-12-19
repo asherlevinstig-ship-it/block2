@@ -5,10 +5,10 @@ import type {IslandDevelopment,ResidentWork} from './island-development';
 
 const bucketDuration=300000;
 const bucketLimit=48;
-const fields=['bakerySales','capitalLoaves','capitalBreadTreasury','tailorRouteSales','tailorRouteTreasury','tailorRouteMisses','tailorRouteSoldOut','tailorShopGold','tailorLeatherCost','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
+const fields=['bakerySales','capitalLoaves','capitalBreadTreasury','tailorRouteSales','tailorRouteTreasury','tailorRouteMisses','tailorRouteSoldOut','tailorShopGold','tailorLeatherCost','tailorWages','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
 type Amounts=Partial<Record<typeof fields[number],number>>;
 type Bucket=Amounts&{at:number};
-export type HospitalityFinance={tailorBalance?:number;startedAt:number;buckets:Bucket[]};
+export type HospitalityFinance={tailorWagesAt?:number;tailorBalance?:number;startedAt:number;buckets:Bucket[]};
 export type HospitalityPay={accrued:number;owed:number};
 
 const amount=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?Math.min(1e12,Math.max(0,value)):0;
@@ -24,7 +24,7 @@ export function readHospitalityFinance(raw:unknown):HospitalityFinance|undefined
   row.credited=Math.min(row.credited??0,(row.bakerySales??0)+(row.innSales??0));
   buckets.set(row.at,row);
  }
- return {...(typeof r.tailorBalance==='number'?{tailorBalance:amount(r.tailorBalance)}:{}),startedAt:r.startedAt!,buckets:[...buckets.values()].sort((a,b)=>a.at-b.at)};
+ return {...(Number.isSafeInteger(r.tailorWagesAt)&&Number(r.tailorWagesAt)>0?{tailorWagesAt:r.tailorWagesAt}:{}),...(typeof r.tailorBalance==='number'?{tailorBalance:amount(r.tailorBalance)}:{}),startedAt:r.startedAt!,buckets:[...buckets.values()].sort((a,b)=>a.at-b.at)};
 }
 
 /** Aggregate only committed work, meals and cash movements on the simulation clock. */
@@ -97,8 +97,25 @@ export function tailorVisitorTrade(d:IslandDevelopment,at:number){
  return {sales,gold,misses,soldOut,cloakGold,leatherCost};
 }
 
+export function tailorProfit(d:IslandDevelopment,at:number){
+ const dayStart=Math.round(at-worldDayProgress(at)*worldDayDurationMs);
+ const trade=tailorVisitorTrade(d,at);
+ const wages=(d.economy.hospitality?.buckets??[]).reduce((sum,row)=>
+  row.at>=dayStart&&row.at<=at?sum+(row.tailorWages??0):sum,0);
+ const profit=trade.cloakGold-trade.leatherCost-wages;
+ const state=profit>=.005?'profit':profit<=-.005?'loss':'even';
+ const explanation=state==='profit'?'Cloak sales covered leather and paid wages.':
+  state==='loss'?trade.leatherCost>trade.cloakGold?'We bought more leather than cloak sales covered today.':
+   'Paid wages are higher than what cloak sales left after leather.':
+  trade.cloakGold||trade.leatherCost||wages?'The Tailor has covered its recorded costs.':'Waiting for sales or costs today.';
+ return {sales:trade.cloakGold,leather:trade.leatherCost,wages,profit,state,explanation,
+  wagesSince:d.economy.hospitality?.tailorWagesAt,
+  partialWages:!d.economy.hospitality?.tailorWagesAt||d.economy.hospitality.tailorWagesAt>dayStart};
+}
+
 export function recordHospitalitySupply(d:IslandDevelopment,good:string,gold:number,at:number){
  // Flour is a Bakery input. The pantry's other ingredients can also feed residents or be resold.
+ if(good==='leather'){if(d.projects.some(p=>p.id==='tailor'&&p.builtAt>0&&p.builtAt<=at))recordTailorCash(d,at,0,gold);return;}
  if(!['flour','grain','vegetables','bread','meals'].includes(good))return;
  const active=(id:string)=>d.projects.some(p=>p.id===id&&p.builtAt>0&&p.builtAt<=at);
  if(good==='flour'){if(active('bakery'))recordHospitality(d,at,{supplies:gold});}
@@ -154,24 +171,36 @@ export function readHospitalityPay(raw:unknown,accrued:number,owed:number):Hospi
  if(share.accrued||share.owed)return share;
 }
 
+const payShares=['hospitalityPay','tailorPay'] as const;
+export const isTailorJob=(w:Pick<ResidentWork,'job'|'shopStore'>)=>w.job==='tailor'||w.job==='shopkeeper'&&w.shopStore==='tailor';
+
 export function accrueHospitalityPay(w:ResidentWork,earned:number){
- if(earned<=0||!isHospitalityJob(w.job,w.shopStore))return;
- const share=readHospitalityPay(w.hospitalityPay,w.wageAccrued,w.arrears)??{accrued:0,owed:0};
- share.accrued+=earned;w.hospitalityPay=share;
+ if(earned<=0)return;
+ for(const key of payShares){
+  if(key==='tailorPay'?!isTailorJob(w):!isHospitalityJob(w.job,w.shopStore))continue;
+  const share=readHospitalityPay(w[key],w.wageAccrued,w.arrears)??{accrued:0,owed:0};
+  share.accrued+=earned;w[key]=share;
+ }
 }
 
 export function invoiceHospitalityPay(w:ResidentWork,due:number){
- const share=readHospitalityPay(w.hospitalityPay,w.wageAccrued,w.arrears);
- if(!share||!due)return;
- // A mixed payday allocates its paid gold proportionally to the jobs that earned it.
- const billed=w.wageAccrued>0?share.accrued*Math.min(1,due/w.wageAccrued):0;
- share.accrued-=billed;share.owed=Math.min(1000000,share.owed+billed);w.hospitalityPay=share;
+ if(!due)return;
+ for(const key of payShares){
+  const share=readHospitalityPay(w[key],w.wageAccrued,w.arrears);
+  if(!share)continue;
+  // Carry the share earned at each workplace through job changes and delayed pay.
+  const billed=w.wageAccrued>0?share.accrued*Math.min(1,due/w.wageAccrued):0;
+  share.accrued-=billed;share.owed=Math.min(1000000,share.owed+billed);w[key]=share;
+ }
 }
 
 export function settleHospitalityPay(d:IslandDevelopment,w:ResidentWork,paid:number,at:number){
- const share=readHospitalityPay(w.hospitalityPay,w.wageAccrued,w.arrears);
- if(!share||!paid||!w.arrears)return;
- const cash=share.owed*Math.min(1,paid/w.arrears);
- share.owed-=cash;w.hospitalityPay=share;
- if(cash>0)recordHospitality(d,at,{wages:cash});
+ if(!paid||!w.arrears)return;
+ for(const key of payShares){
+  const share=readHospitalityPay(w[key],w.wageAccrued,w.arrears);
+  if(!share)continue;
+  const cash=share.owed*Math.min(1,paid/w.arrears);
+  share.owed-=cash;w[key]=share;
+  if(cash>0)recordHospitality(d,at,key==='tailorPay'?{tailorWages:cash}:{wages:cash});
+ }
 }
