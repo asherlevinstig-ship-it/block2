@@ -17,7 +17,7 @@ const migration='test-tailor-delivery-20261219';
 const publicId=(key:string)=>createHash('sha256').update('kingdom:'+key).digest('hex').slice(0,24);
 
 export function prepareTailorDelivery(buyerProfile:SavedProfile,supplierProfile:SavedProfile,at:number){
- const buyer={...buyerProfile,wood:Number(buyerProfile.wood)||0};
+ const buyer={...buyerProfile,combatLoot:typeof buyerProfile.combatLoot==='string'?buyerProfile.combatLoot:undefined,wood:Number(buyerProfile.wood)||0};
  const buyerLoot=readCombatLoot(buyer.combatLoot),d=islandDevelopment(buyer);
  if(!['tailor','airship-dock'].every(id=>d.projects.some(p=>p.id===id&&projectComplete(p))))throw Error('Test needs its completed Tailor and Dock.');
  if(d.steward.contracts?.cargo)throw Error('Test has a paid delivery in progress.');
@@ -34,7 +34,7 @@ export function prepareTailorDelivery(buyerProfile:SavedProfile,supplierProfile:
  prepareContract({id:testTownhouseIsland,key:'test-preview',slot:d.worldSlot??0,hero:buyer},[],at);
  const request=activeTailorRequest(buyer,islandDevelopment(buyer),at);
  if(!request)throw Error('Test cannot advertise a funded leather request.');
- const supplier={...supplierProfile,wood:Number(supplierProfile.wood)||0};
+ const supplier={...supplierProfile,combatLoot:typeof supplierProfile.combatLoot==='string'?supplierProfile.combatLoot:undefined,wood:Number(supplierProfile.wood)||0};
  const supplierLoot=readCombatLoot(supplier.combatLoot),s=islandDevelopment(supplier);
  s.hall.wood=30;s.hall.builtAt||=at;s.hall.tier=Math.max(2,s.hall.tier);
  let dock=s.projects.find(p=>p.id==='airship-dock');
