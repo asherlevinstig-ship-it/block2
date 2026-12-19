@@ -1,7 +1,8 @@
 import {personalSpawn} from '../shared/personal-island';
-import {placementReason,planIslandBuilding} from '../shared/island-planning';
+import {buildIslandProject,islandBuildingTypes,placementReason,planIslandBuilding,projectComplete} from '../shared/island-planning';
 import {readCombatLoot} from '../shared/combat-loot';
-import {islandDevelopment} from '../shared/island-development';
+import {islandDevelopment,islandHall} from '../shared/island-development';
+import {capitalTailorRoute,visitorCommerceAction} from '../shared/capital-visitors';
 import type {SavedProfile} from '../shared/profile';
 import {townUpgradeRecipe} from '../shared/town-upgrades-model';
 import {advanceTownUpgrade,commissionTownUpgrade} from '../shared/town-upgrades';
@@ -78,4 +79,64 @@ export function prepareTestGrainRecovery(profile:SavedProfile,at:number){
   if(planned.ok)return {profile:{...profile,combatLoot:hero.combatLoot},added:['farmhouse blueprint · 0 grain and 0 flour']};
  }
  return {profile,added:[]};
+}
+
+
+/** One-time setup for Test. The shop and stock then use normal commerce. */
+export function prepareTestTailor(profile:SavedProfile,at:number){
+ const hero={...personalSpawn,wood:Number(profile.wood)||0,combatLoot:typeof profile.combatLoot==='string'?profile.combatLoot:undefined};
+ const original=islandDevelopment(hero);
+ if(!['bakery','airship-dock'].every(id=>original.projects.some(p=>p.id===id&&projectComplete(p))))return {profile,added:[]};
+
+ const added:string[]=[],recipe=islandBuildingTypes.find(b=>b.id==='tailor')!;
+ let project=original.projects.find(p=>p.id==='tailor');
+ if(!project){
+  const plots=Array.from({length:39},(_,i)=>-38+i*2).flatMap(x=>Array.from({length:43},(_,i)=>({x,z:658+i*2})));
+  const bakery=original.projects.find(p=>p.id==='bakery')!;
+  plots.sort((a,b)=>Math.hypot(a.x-bakery.x,a.z-bakery.z)-Math.hypot(b.x-bakery.x,b.z-bakery.z));
+  for(const point of plots){
+   for(const rotation of [0,1,2,3]){
+    if(placementReason(original,'tailor',point.x,point.z,rotation))continue;
+    const candidate={id:'tailor' as const,...point,rotation,wood:recipe.wood,stone:recipe.stone,builtAt:at,placedAt:at};
+    const layout={...original,projects:[...original.projects,candidate]};
+    if(![0,1,2].every(id=>capitalTailorRoute(layout,id)))continue;
+    const planned=planIslandBuilding(hero,candidate,at);
+    if(planned.ok)project=islandDevelopment(hero).projects.find(p=>p.id==='tailor');
+    if(project)break;
+   }
+   if(project)break;
+  }
+ }
+ if(!project)return {profile,added:[]};
+ if(!projectComplete(project)){
+  const loot=readCombatLoot(hero.combatLoot),d=islandDevelopment(hero);
+  const wood=Math.max(0,recipe.wood-project.wood-hero.wood);
+  const stone=Math.max(0,recipe.stone-project.stone-d.stone);
+  hero.wood+=wood;d.stone+=stone;
+  loot.island=d;hero.combatLoot=JSON.stringify(loot);
+  const worker={...hero,x:islandHall.board.x,z:islandHall.board.z};
+  if(!buildIslandProject(worker,'tailor',at,false,true).ok)return {profile,added:[]};
+  Object.assign(hero,worker);
+  added.push('Tailor built at '+project.x+', '+project.z);
+  if(wood||stone)added.push('Construction supplies: '+wood+' timber and '+stone+' stone');
+ }
+
+ const loot=readCombatLoot(hero.combatLoot),d=islandDevelopment(hero),shelf=d.visitors.shelves.tailor;
+ const initial=Math.max(0,3-shelf.stock);
+ const leather=Math.max(0,2*initial+30-(loot.bag.leather-loot.kept.leather));
+ loot.bag.leather+=leather;
+ d.steward.enabled=true;
+ d.steward.initializedAt||=at;
+ d.steward.reinvestShops=true;
+ d.steward.nextAt=at;
+ shelf.autoTarget=true;
+ shelf.target=Math.max(5,shelf.target);
+ if(d.visitors.nextWaveAt<at)d.visitors.nextWaveAt=at+60000;
+ loot.island=d;hero.combatLoot=JSON.stringify(loot);
+ const stocker={...hero,x:islandHall.board.x,z:islandHall.board.z,health:100,rideMode:'off',castAt:0,woodcutTree:''};
+ if(initial&&!visitorCommerceAction(stocker,{action:'retail-stock',store:'tailor',quantity:initial},at).ok)return {profile,added:[]};
+ if(initial)added.push(initial+' cloaks stocked');
+ if(leather)added.push(leather+' cured leather supplied');
+ added.push('Make more cloaks enabled');
+ return {profile:{...profile,wood:hero.wood,combatLoot:stocker.combatLoot},added};
 }
