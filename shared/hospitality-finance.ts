@@ -5,7 +5,7 @@ import type {IslandDevelopment,ResidentWork} from './island-development';
 
 const bucketDuration=300000;
 const bucketLimit=48;
-const fields=['bakerySales','capitalLoaves','capitalBreadTreasury','tailorRouteSales','tailorRouteTreasury','tailorRouteMisses','tailorRouteSoldOut','tailorShopGold','tailorLeatherCost','tailorWages','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
+const fields=['bakerySales','capitalLoaves','capitalBreadTreasury','tailorRouteSales','tailorRouteTreasury','tailorRouteMisses','tailorRouteSoldOut','tailorShopGold','tailorLeatherCost','tailorWages','lodgeSales','lodgeLeatherSold','lodgeWages','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
 type Amounts=Partial<Record<typeof fields[number],number>>;
 type Bucket=Amounts&{at:number};
 export type HospitalityFinance={tailorWagesAt?:number;tailorBalance?:number;startedAt:number;buckets:Bucket[]};
@@ -171,13 +171,30 @@ export function readHospitalityPay(raw:unknown,accrued:number,owed:number):Hospi
  if(share.accrued||share.owed)return share;
 }
 
-const payShares=['hospitalityPay','tailorPay'] as const;
+const payShares=['hospitalityPay','tailorPay','lodgePay'] as const;
+const wageFields={hospitalityPay:'wages',tailorPay:'tailorWages',lodgePay:'lodgeWages'} as const;
+
+export function recordLodgeSale(d:IslandDevelopment,quantity:number,unitPrice:number,at:number){
+ if(quantity>0&&unitPrice>0)recordHospitality(d,at,{lodgeLeatherSold:quantity,lodgeSales:quantity*unitPrice});
+}
+
+export function lodgeProfit(d:IslandDevelopment,at:number,since=at-worldDayProgress(at)*worldDayDurationMs){
+ let sales=0,wages=0,quantity=0;
+ for(const row of d.economy.hospitality?.buckets??[]){
+  if(row.at<Math.round(since)||row.at>at)continue;
+  sales+=row.lodgeSales??0;
+  wages+=row.lodgeWages??0;
+  quantity+=row.lodgeLeatherSold??0;
+ }
+ const profit=sales-wages;
+ return {sales,wages,quantity,profit,state:profit>=.005?'profit' as const:profit<=-.005?'loss' as const:'even' as const};
+}
 export const isTailorJob=(w:Pick<ResidentWork,'job'|'shopStore'>)=>w.job==='tailor'||w.job==='shopkeeper'&&w.shopStore==='tailor';
 
 export function accrueHospitalityPay(w:ResidentWork,earned:number){
  if(earned<=0)return;
  for(const key of payShares){
-  if(key==='tailorPay'?!isTailorJob(w):!isHospitalityJob(w.job,w.shopStore))continue;
+  if(key==='lodgePay'?w.job!=='hunter':key==='tailorPay'?!isTailorJob(w):!isHospitalityJob(w.job,w.shopStore))continue;
   const share=readHospitalityPay(w[key],w.wageAccrued,w.arrears)??{accrued:0,owed:0};
   share.accrued+=earned;w[key]=share;
  }
@@ -201,6 +218,6 @@ export function settleHospitalityPay(d:IslandDevelopment,w:ResidentWork,paid:num
   if(!share)continue;
   const cash=share.owed*Math.min(1,paid/w.arrears);
   share.owed-=cash;w[key]=share;
-  if(cash>0)recordHospitality(d,at,key==='tailorPay'?{tailorWages:cash}:{wages:cash});
+  if(cash>0)recordHospitality(d,at,{[wageFields[key]]:cash});
  }
 }

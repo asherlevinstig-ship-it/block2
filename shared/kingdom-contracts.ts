@@ -1,5 +1,7 @@
+import {lodgeExportsEnabled} from './hunting-lodge';
+import {lodgeLeatherLimit} from './hunting-lodge-model';
 import {bakerySupplyPlan} from './bakery-supply';
-import {recordHospitalitySupply,tailorEarnedBudget} from './hospitality-finance';
+import {recordHospitalitySupply,recordLodgeSale,tailorEarnedBudget} from './hospitality-finance';
 import {recordToolStock,toolStockBatch} from './tool-stock-model';
 import {foodSupplyPlan} from './kingdom-food-plan';
 import {exportOrderUnlocked} from './kingdom-order-reputation';
@@ -26,7 +28,7 @@ import {localSpecialistJob} from './kingdom-specialities';
 import {alliedSupplyGoods,type AlliedSupplyGood} from './allied-supplies-model';
 import {alliedExportOffer,alliedSupplyPermission} from './allied-supplies';
 import {snapshotProfile} from './profile';
-import {type IslandDevelopment,islandDevelopment} from './island-development';import {readCombatLoot} from './combat-loot';import {enterpriseActive} from './kingdom-enterprise-model';import {enterpriseRecipe,enterpriseReserve,enterpriseStockTarget} from './kingdom-enterprise';import {adjustMarketStock,marketCapacity,marketGoods,marketStock,marketReserve} from './kingdom-market';import {hasIslandBuilding,islandProjectEntrance} from './island-planning';import {kingdomOrigin} from './kingdom-atlas';import {residentWage} from './resident-economy';import {residentPresent} from './kingdom';import {readSupplyContracts,type ContractGood,type SupplyContracts} from './kingdom-contracts-model';import {builderSites} from './resident-building';
+import {type IslandDevelopment,islandDevelopment} from './island-development';import {readCombatLoot} from './combat-loot';import {enterpriseActive} from './kingdom-enterprise-model';import {enterpriseRecipe,enterpriseReserve,enterpriseStockTarget} from './kingdom-enterprise';import {adjustMarketStock,marketCapacity,marketGoods,marketStock,marketReserve,recordListedLodgeSale} from './kingdom-market';import {hasIslandBuilding,islandProjectEntrance} from './island-planning';import {kingdomOrigin} from './kingdom-atlas';import {residentWage} from './resident-economy';import {residentPresent} from './kingdom';import {readSupplyContracts,type ContractGood,type SupplyContracts} from './kingdom-contracts-model';import {builderSites} from './resident-building';
 export type ContractHero={combatLoot?:string;wood:number;name?:string};
 export type ContractParty={id:string;key:string;slot:number;hero:ContractHero};
 export const contractInterval=300000;
@@ -55,6 +57,26 @@ function tailorQuote(h:ContractHero,d:IslandDevelopment,at:number){
  const quantity=Math.min(needed,Math.floor(available/unitPrice));
  if(quantity<2-marketStock(h,d,'leather'))return;
  return {quantity,unitPrice};
+}
+
+/** Allocate each funded shortage to one supplier, rather than asking every lodge to hunt for it. */
+export function lodgeDemandByKingdom(parties:readonly ContractParty[],at:number){
+ const entries=parties.map(p=>({p,d:islandDevelopment(p.hero),point:kingdomOrigin(p.slot)}));
+ const suppliers=entries.filter(e=>lodgeExportsEnabled(e.d)&&hasIslandBuilding(e.d,'hunting-lodge'));
+ const result=new Map<string,number>();
+ if(!suppliers.length)return result;
+ for(const buyer of entries){
+  const quote=tailorQuote(buyer.p.hero,buyer.d,at);
+  if(!quote||quote.unitPrice!==leatherRequestPrice)continue;
+  const distance=(e:typeof buyer)=>Math.hypot(e.point.x-buyer.point.x,e.point.z-buyer.point.z);
+  const choice=suppliers.filter(e=>e.p.key!==buyer.p.key&&e.p.id!==buyer.p.id&&e.d.economy.treasury<4294967295&&
+   !(e.d.market.exportOrder?.good==='leather'&&exportRemaining(e.d)>0)&&
+   (result.get(e.p.id)??0)<lodgeLeatherLimit).sort((a,b)=>
+    distance(a)-distance(b)||a.p.id.localeCompare(b.p.id))[0];
+  if(!choice)continue;
+  result.set(choice.p.id,Math.min(lodgeLeatherLimit,(result.get(choice.p.id)??0)+quote.quantity));
+ }
+ return result;
 }
 
 export function activeTailorRequest(h:ContractHero,d:IslandDevelopment,at:number){
@@ -166,7 +188,10 @@ export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],no
     const supplierLabel=offer.book.visitorAccess.name==='Island Kingdom'?(offer.party.hero.name??'Supplier')+'’s Kingdom':offer.book.visitorAccess.name,route=offer.listing.price<=merchantTripBudget?merchantForOffer(d,offer.book,buyer.id,offer.party.id,supplierLabel,offer.source,now):undefined;
     const quantity=Math.min(request?.quantity??8,need.missing,offer.listing.quantity,Math.floor(Math.min(spend,route?.budget??Infinity)/offer.listing.price),Math.floor((4294967295-offer.book.economy.treasury)/offer.listing.price),marketCapacity(buyer.hero,d,need.good)-marketStock(buyer.hero,d,need.good));if(quantity<minQuantity)continue;
     const gold=quantity*offer.listing.price,from=offer.source,to=target;
-    if(offer.allied||offer.direct)adjustMarketStock(offer.party.hero,offer.book,need.good,-quantity);else{const listing=offer.book.market.listings.find(l=>l.id===offer.listing.id)!;listing.quantity-=quantity;offer.book.market.listings=offer.book.market.listings.filter(l=>l.quantity>0);}
+    if(offer.allied||offer.direct){
+     const fromLodge=adjustMarketStock(offer.party.hero,offer.book,need.good,-quantity);
+     if(fromLodge)recordLodgeSale(offer.book,fromLodge,offer.listing.price,now);
+    }else{const listing=offer.book.market.listings.find(l=>l.id===offer.listing.id)!;recordListedLodgeSale(offer.book,listing,quantity,offer.listing.price,now);listing.quantity-=quantity;offer.book.market.listings=offer.book.market.listings.filter(l=>l.quantity>0);}
     offer.book.economy.treasury+=gold;offer.book.economy.ledger.push({at:now,kind:'contract-sale',amount:gold});offer.book.economy.ledger=offer.book.economy.ledger.slice(-96);d.economy.treasury-=gold;recordHospitalitySupply(d,need.good,gold,now);if(tailor){delete c.tailorStatus;delete c.tailorRequest;}recordProsperityTrade(d,'import',gold,now);d.economy.ledger.push({at:now,kind:'contract-purchase',amount:gold});d.economy.ledger=d.economy.ledger.slice(-96);
     c.spending=c.spending.filter(v=>v.at>now-3600000);c.spending.push({at:now,gold});c.sequence++;c.nextAt=now+contractInterval;
     const supplierName=offer.book.visitorAccess.name==='Island Kingdom'?(offer.party.hero.name??'Supplier')+'’s Kingdom':offer.book.visitorAccess.name;
