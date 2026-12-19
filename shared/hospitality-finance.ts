@@ -1,10 +1,10 @@
-import {townUpgradeComplete} from './town-upgrades-model';
+import {townUpgradeActiveAt} from './town-upgrades-model';
 import {dayPhase,worldDayDurationMs,worldDayProgress} from './day-night';
 import type {IslandDevelopment,ResidentWork} from './island-development';
 
 const bucketDuration=300000;
 const bucketLimit=48;
-const fields=['bakerySales','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed'] as const;
+const fields=['bakerySales','innSales','credited','wages','supplies','sharedSupplies','repeatSales','bookings','flour','suppers','mealChecks','missedMeals','householdShortages','cookhouseExtraMeals','cookhouseNightBreaks','cookhouseNightFed','millExtraFlour','bakeryExtraLoaves'] as const;
 type Amounts=Partial<Record<typeof fields[number],number>>;
 type Bucket=Amounts&{at:number};
 export type HospitalityFinance={startedAt:number;buckets:Bucket[]};
@@ -68,13 +68,15 @@ export function recordHospitalityMeal(d:IslandDevelopment,at:number,fed:boolean,
 }
 
 export function cookhouseActiveAt(d:IslandDevelopment,at:number){
- return townUpgradeComplete(d,'kitchen')&&!!d.townUpgrades?.some(u=>u.target==='kitchen'&&u.completedAt<=at);
+ return townUpgradeActiveAt(d,'kitchen',at);
 }
+
+const recentProductionStart=(at:number)=>Math.floor(at/bucketDuration)*bucketDuration-5*bucketDuration;
 
 export function cookhouseOutcome(d:IslandDevelopment,at:number){
  if(!cookhouseActiveAt(d,at))return '';
  const nightEnd=Math.round(at-worldDayProgress(at)*worldDayDurationMs),nightStart=nightEnd-worldDayDurationMs/4;
- const recentStart=Math.floor(at/bucketDuration)*bucketDuration-5*bucketDuration;
+ const recentStart=recentProductionStart(at);
  let extraMeals=0,breaks=0,fed=0;
  for(const bucket of d.economy.hospitality?.buckets??[]){
   if(bucket.at>=recentStart&&bucket.at<=at)extraMeals+=bucket.cookhouseExtraMeals??0;
@@ -83,6 +85,17 @@ export function cookhouseOutcome(d:IslandDevelopment,at:number){
  const cooking=extraMeals?'Cooked '+extraMeals+' extra meal '+(extraMeals===1?'portion':'portions')+' in recent batches':'';
  const coverage=breaks?Math.min(fed,breaks)+'/'+breaks+' household meal breaks covered last night':'';
  return [cooking,coverage].filter(Boolean).join(' · ');
+}
+
+export function breadworksOutcome(d:IslandDevelopment,target:'mill'|'bakery',at:number){
+ if(!townUpgradeActiveAt(d,target,at))return '';
+ const field=target==='mill'?'millExtraFlour':'bakeryExtraLoaves';
+ const start=recentProductionStart(at);
+ const extra=(d.economy.hospitality?.buckets??[]).reduce((sum,bucket)=>
+  bucket.at>=start&&bucket.at<=at?sum+(bucket[field]??0):sum,0);
+ if(!extra)return '';
+ return target==='mill'?'Milled '+extra+' extra flour in recent batches'
+  :'Baked '+extra+' extra '+(extra===1?'loaf':'loaves')+' in recent batches';
 }
 
 export function isHospitalityJob(job:string,store?:string){return job==='miller'||job==='baker'||job==='innkeeper'||job==='shopkeeper'&&store==='bakery';}
