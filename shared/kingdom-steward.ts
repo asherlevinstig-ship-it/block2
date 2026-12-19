@@ -129,7 +129,11 @@ export function advanceSteward(h:{wood:number;combatLoot?:string},d:IslandDevelo
 export function startKingdomSteward(h:{combatLoot?:string},now=Date.now()){const d=islandDevelopment(h);if(d.steward.initializedAt)return false;d.steward.initializedAt=d.steward.nextAt=now;d.steward.enabled=true;d.steward.locks=d.residents.filter(w=>w.job!=='rest').map(w=>w.id);d.steward.status='Balanced automation enabled · Existing assigned jobs are locked for you.';const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return true;}
 export function stewardAction(h:Owner,payload:unknown,now=Date.now()){const p=payload as any;if(typeof p?.action==='string'&&p.action.startsWith('development-'))return kingdomDevelopmentAction(h,p,now);if(typeof p?.action==='string'&&p.action.startsWith('initiative-'))return residentInitiativeAction(h,p,now);const fail=(message:string)=>({ok:false,message});if(typeof p?.action==='string'&&p.action.startsWith('business-'))return residentBusinessAction(h,p,now);if(!personalIslandRegion(h.x,h.z))return fail('Manage the Steward in your own kingdom.');const d=islandDevelopment(h);if(!hallBuilt(d))return fail('Complete the Town Hall to manage the Steward.');if(p?.action==='visitor-reinvestment'){
  if(typeof p.enabled!=='boolean'||!hasIslandBuilding(d,'tailor'))return fail('Choose a plan after building the Tailor.');
- if(p.enabled)d.steward.reinvestShops=true;else delete d.steward.reinvestShops;
+ if(p.enabled)d.steward.reinvestShops=true;
+ else{
+  delete d.steward.reinvestShops;
+  if(d.steward.contracts)delete d.steward.contracts.tailorRequest;
+ }
  d.steward.nextAt=now;
  const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);
  return {ok:true,message:p.enabled?'I’ll make extra cloaks when visitors buy us out and our budget allows.':'I’ll keep our usual stock and save the extra gold.'};

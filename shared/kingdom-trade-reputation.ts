@@ -18,7 +18,7 @@ export function readTradeReputation(raw:unknown):TradeReputation|undefined{
 export function tradeDiscipline(good:string):TradeDiscipline|undefined{
  if(['wood','heartwood','oakBenches','fineBenches','royalBenches'].includes(good))return 'woodcraft';
  if(['stone','ironOre','temperedKits','masterworkKits','travelTools','blacksmith'].includes(good))return 'forgecraft';
- if(['grain','vegetables','meals','regalCloaks','heartweaveCloaks','travelCloaks','tailor','kitchen'].includes(good))return 'hearthcraft';
+ if(['leather','grain','vegetables','meals','regalCloaks','heartweaveCloaks','travelCloaks','tailor','kitchen'].includes(good))return 'hearthcraft';
  if(['herbs','medicinal','potions','rejuvenationElixirs','restorativeTonics'].includes(good))return 'apothecary';
  if(good==='sunGlass')return 'glasscraft';
 }
