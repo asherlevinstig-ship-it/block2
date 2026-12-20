@@ -4,7 +4,9 @@ import {readIslandDevelopment,islandDevelopment} from './island-development';
 import {tailorTradingPlan} from './tailor-trading';
 import {shopReplenishment} from './shop-replenishment';
 import {recordHospitality,recordTailorCash} from './hospitality-finance';
-import {noteRetailDemand,reserveShopStock} from './retail-stock-model';
+import {worldDayEpoch} from './day-night';
+import {readSupplyContracts} from './kingdom-contracts-model';
+import {capitalShopClaim,noteRetailDemand,reserveShopStock} from './retail-stock-model';
 import {advanceShopkeeper} from './shopkeepers';
 import {advanceSteward} from './kingdom-steward';
 const at=1800001200000;
@@ -87,4 +89,57 @@ test('the keeper fills two free shelf spaces, honours an existing hold and then 
  assert.equal(shopReplenishment(d,'tailor',at+90000).available,2);
  advanceSteward(hero,d,at+90000);
  assert.notEqual(d.residents[0].shopStore,'tailor');
+});
+
+
+const late=worldDayEpoch+22*60000;
+function closingShift(){
+ const d=fixture();
+ d.schedulesStartedAt=worldDayEpoch;
+ d.visitors.shelves.tailor.stock=2;
+ d.visitors.shelves.tailor.stockedAt=late-60000;
+ return d;
+}
+
+test('shift-end demand funds exactly one extra cloak from real leather and survives a reload',()=>{
+ const d=closingShift();
+ noteRetailDemand(d,'tailor',late-10000,'sale',undefined,2);
+ const h={wood:100,combatLoot:JSON.stringify({version:1,island:d,bag:{leather:8}})};
+ const plan=shopReplenishment(d,'tailor',late);
+ assert.equal(plan.available,2);
+ assert.equal(plan.shiftExtra?.endsAt,worldDayEpoch+25*60000);
+ assert.equal(plan.shiftExtra?.nextShiftAt,worldDayEpoch+45*60000);
+ assert(plan.reorder);
+ advanceShopkeeper(h,d,0,late);
+ assert.equal(d.visitors.shelves.tailor.stock,3);
+ const saved=islandDevelopment(h);
+ assert.deepEqual(saved.visitors.tailorShiftStock,{at:late,endsAt:plan.shiftExtra.endsAt});
+ assert.equal(saved.economy.hospitality?.buckets.at(-1)?.tailorShiftCloaks,1);
+ // Later sales can refill the normal reserve, but cannot trigger another extra this shift.
+ saved.visitors.shelves.tailor.stock=2;
+ advanceShopkeeper(h,saved,0,late+60000);
+ assert.equal(saved.visitors.shelves.tailor.stock,2);
+ assert.equal(shopReplenishment(saved,'tailor',late+60000).shiftExtra,undefined);
+});
+
+test('the shift check respects promised stock, can wait for a timely shipment, and skips unneeded production',()=>{
+ const d=closingShift();
+ assert.equal(shopReplenishment(d,'tailor',late).shiftExtra,undefined);
+ const traveller={id:1,name:'Lark',store:'tailor' as const,arrivalAt:late,buyAt:late+60000,endAt:late+150000,budget:18,outcome:'pending' as const,paid:0};
+ d.visitors.active=[traveller];
+ assert(reserveShopStock(d,{id:capitalShopClaim(traveller.id,late),source:'capital',store:'tailor',createdAt:late,expiresAt:traveller.endAt}));
+ assert.equal(shopReplenishment(d,'tailor',late).shiftExtra,undefined,'a held cloak is already committed');
+ noteRetailDemand(d,'tailor',late-10000,'sale',undefined,2);
+ d.visitors.holds=[];
+ d.steward.contracts=readSupplyContracts({cargo:{id:1,good:'leather',quantity:2,gold:10,supplier:'lodge',supplierName:'Lodge',
+  departAt:late-30000,arriveAt:late+30000,from:{x:0,z:0},to:{x:0,z:1},state:'flying'}});
+ assert.equal(shopReplenishment(d,'tailor',late).shiftExtra,undefined,'on-time leather gives a later work slot');
+ if(d.steward.contracts?.cargo)d.steward.contracts.cargo.arriveAt=late+240000;
+ assert(shopReplenishment(d,'tailor',late).shiftExtra,'a flight after closing cannot stock the shelf before closing');
+ const empty={wood:100,combatLoot:JSON.stringify({version:1,island:d,bag:{leather:3},kept:{leather:2}})};
+ advanceShopkeeper(empty,d,0,late);
+ assert.equal(d.visitors.shelves.tailor.stock,2);
+ assert.equal(d.visitors.tailorShiftStock,undefined);
+ d.visitors.shelves.tailor.autoTarget=false;
+ assert.equal(shopReplenishment(d,'tailor',late).shiftExtra,undefined,'the ruler’s fixed target is respected');
 });

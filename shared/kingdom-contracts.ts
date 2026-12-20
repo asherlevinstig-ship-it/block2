@@ -47,7 +47,7 @@ export function tailorLeatherPlan(h:ContractHero,d:IslandDevelopment,at:number){
  const leather=marketStock(h,d,'leather');
  const coverage=shelf.available+Math.floor(leather/2);
  // Refill while the last ready cloaks can still sell, with inputs for one extra cloak.
- const target=Math.min(shelf.target,shelf.reserve+1);
+ const target=Math.min(shelf.standardTarget,shelf.reserve+1);
  const needed=shelf.reserve&&hasIslandBuilding(d,'tailor')&&coverage<=shelf.reserve
   ?Math.max(0,Math.min(4,(target-shelf.available)*2-leather)):0;
  return {reserve:shelf.reserve,available:shelf.available,leather,needed,minimum:leather%2?1:2};

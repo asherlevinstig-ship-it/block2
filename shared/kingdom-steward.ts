@@ -99,6 +99,10 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
   const plan=shopReplenishment(d,store,at);
   if(store==='bakery'&&!service.busyBakery&&bakeryWorkNeeded(d,at)&&breadWorkPossible(d,'baker',at)||
    businessForStore(d,store)||!hasIslandBuilding(d,store)||!plan.reorder||shopkeeperShortage(h,d,store))continue;
+  if(store==='tailor'&&plan.shiftExtra&&plan.available>=plan.reserve&&!hungry&&!cashLow){
+   add('shopkeeper',95,'Make one extra cloak before the shift ends.','tailor');
+   continue;
+  }
   if(store==='tailor'&&plan.available<plan.reserve&&!hungry&&!cashLow){
    const delivered=tailorDeliveryNeedsRestock(d,at);
    add('shopkeeper',delivered?tailorDeliveryPriority:95,delivered?'Refill the cloak reserve with delivered leather.':'Refill the Tailor’s cloak reserve before it sells out.','tailor');

@@ -4,19 +4,24 @@ import {retailDemandTarget,activeShopHolds,retailAutomatic} from './retail-stock
 import {kingdomPopulation} from './kingdom-population';
 import {hasIslandBuilding} from './island-planning';
 import {mealCapacity} from './island-food';
+import {tailorShiftReserve} from './tailor-shift-reserve';
 import {tailorTradingPlan,tailorCloakReserve} from './tailor-trading';
 
 export function shopReplenishment(d:IslandDevelopment,store:VisitorStore,at:number){
  const shelf=d.visitors.shelves[store],business=d.businesses?.find(b=>b.store===store&&b.state==='active'),cap=business?.trading?.stockTarget;
  const tailor=store==='tailor'?tailorTradingPlan(d,at):undefined;
  const base=retailDemandTarget(d,store,at);
- const target=cap&&business?.trading?.enabled&&retailAutomatic(shelf)?Math.min(base,cap):tailor?.target??base;
- const missing=Math.max(0,target-shelf.stock),reserved=activeShopHolds(d,at).filter(h=>h.store===store&&!h.good).length;
- const threshold=Math.min(target,Math.max(1,Math.ceil(target*.6))),priority=missing?Math.min(99,70+Math.min(20,missing*3)+(shelf.stock<=reserved?9:0)):0;
- const available=Math.max(0,shelf.stock-reserved),reserve=tailor?tailorCloakReserve(d,target):0;
+ const standardTarget=cap&&business?.trading?.enabled&&retailAutomatic(shelf)?Math.min(base,cap):tailor?.target??base;
+ const reserved=activeShopHolds(d,at).filter(h=>h.store===store&&!h.good).length;
+ const available=Math.max(0,shelf.stock-reserved),reserve=tailor?tailorCloakReserve(d,standardTarget):0;
+ const shiftExtra=reserve&&hasIslandBuilding(d,'tailor')?tailorShiftReserve(d,at,reserve,available):undefined;
+ const target=shiftExtra?Math.min(20,Math.max(standardTarget,reserved+reserve+1)):standardTarget;
+ const missing=Math.max(0,target-shelf.stock);
+ const threshold=Math.min(standardTarget,Math.max(1,Math.ceil(standardTarget*.6)));
+ const priority=missing?Math.min(99,70+Math.min(20,missing*3)+(shelf.stock<=reserved?9:0)):0;
  const needsReserve=reserve>available;
- const reorder=!!target&&missing>0&&(needsReserve||(!reserve||tailor?.mode==='growing')&&(shelf.stock<=threshold||reserved>0));
- return {store,target,missing,reserved,available,reserve,reorder,priority,automatic:retailAutomatic(shelf)};
+ const reorder=!!target&&missing>0&&(!!shiftExtra||needsReserve||(!reserve||tailor?.mode==='growing')&&(shelf.stock<=threshold||reserved>0));
+ return {store,target,standardTarget,missing,reserved,available,reserve,shiftExtra,reorder,priority,automatic:retailAutomatic(shelf)};
 }
 /** Paid recipes still consume physical inputs; these are only bounded planning targets. */
 export function retailProductionTargets(d:IslandDevelopment,at:number){
