@@ -5,6 +5,13 @@ import {kingdomCashPosition} from './kingdom-finance';
 
 const round=300000;
 
+/** A ready-to-sell buffer. Checkout still uses the whole unclaimed shelf. */
+export function tailorCloakReserve(d:IslandDevelopment,target:number){
+ const shelf=d.visitors.shelves.tailor;
+ const publicShop=!d.businesses?.some(b=>b.store==='tailor'&&(b.state==='active'||b.state==='paused'));
+ return d.steward.enabled&&d.steward.reinvestShops&&retailAutomatic(shelf)&&publicShop?Math.min(2,target):0;
+}
+
 /** Review completed trading rounds before changing the public shop's stock goal. */
 export function tailorTradingPlan(d:IslandDevelopment,at:number){
  const shelf=d.visitors.shelves.tailor,base=retailDemandTarget(d,'tailor',at);

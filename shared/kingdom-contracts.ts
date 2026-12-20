@@ -42,20 +42,28 @@ function surplusLeatherOffer(supplier:ContractHero,d:IslandDevelopment,at:number
   marketStock(supplier,d,'leather')-Math.max(marketReserve(d,'leather'),enterpriseReserve(d,'leather'))));
 }
 export function contractLimit(d:IslandDevelopment,good:ContractGood){const price=marketGoods.find(g=>g.id===good)!.npcBudget;return Math.max(1,Math.floor(price*(d.steward.contracts?.pricePercent??100)/100));}
+export function tailorLeatherPlan(h:ContractHero,d:IslandDevelopment,at:number){
+ const shelf=shopReplenishment(d,'tailor',at);
+ const leather=marketStock(h,d,'leather');
+ const coverage=shelf.available+Math.floor(leather/2);
+ // Refill while the last ready cloaks can still sell, with inputs for one extra cloak.
+ const target=Math.min(shelf.target,shelf.reserve+1);
+ const needed=shelf.reserve&&hasIslandBuilding(d,'tailor')&&coverage<=shelf.reserve
+  ?Math.max(0,Math.min(4,(target-shelf.available)*2-leather)):0;
+ return {reserve:shelf.reserve,available:shelf.available,leather,needed,minimum:leather%2?1:2};
+}
+
 export function tailorLeatherNeeded(h:ContractHero,d:IslandDevelopment,at:number){
- if(!d.steward.enabled||!d.steward.reinvestShops||!hasIslandBuilding(d,'tailor')||
-  d.businesses?.some(b=>b.store==='tailor'&&(b.state==='active'||b.state==='paused')))return 0;
- const plan=shopReplenishment(d,'tailor',at),stock=marketStock(h,d,'leather');
- return plan.automatic&&plan.reorder&&stock<2?Math.max(0,Math.min(4,plan.missing*2)-stock):0;
+ return tailorLeatherPlan(h,d,at).needed;
 }
 function tailorQuote(h:ContractHero,d:IslandDevelopment,at:number){
  const c=d.steward.contracts;
  if(!c||c.cargo||c.source==='allies'||c.sequence>=1e9||!hasIslandBuilding(d,'airship-dock'))return;
- const needed=tailorLeatherNeeded(h,d,at),unitPrice=Math.min(leatherRequestPrice,contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2));
+ const {needed,minimum}=tailorLeatherPlan(h,d,at),unitPrice=Math.min(leatherRequestPrice,contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2));
  if(!needed||unitPrice<1)return;
  const available=Math.min(tailorEarnedBudget(d,at),contractBudget(d,at).available);
  const quantity=Math.min(needed,Math.floor(available/unitPrice));
- if(quantity<2-marketStock(h,d,'leather'))return;
+ if(quantity<minimum)return;
  return {quantity,unitPrice};
 }
 
@@ -106,7 +114,7 @@ export function tailorImportStatus(h:ContractHero,d:IslandDevelopment,at:number)
  }
  if(!hasIslandBuilding(d,'airship-dock'))return 'Build an Airship Dock to bring in leather.';
  if(c?.source==='allies')return 'Leather needs market suppliers. Your imports are set to allies only.';
- if(tailorEarnedBudget(d,at)<2-marketStock(h,d,'leather'))return 'Waiting for more cloak earnings to buy leather.';
+ if(tailorEarnedBudget(d,at)<tailorLeatherPlan(h,d,at).minimum)return 'Waiting for more cloak earnings to buy leather.';
  if(c?.cargo)return 'Leather order waiting for the current delivery.';
  const request=activeTailorRequest(h,d,at);
  if(request)return 'Market Board request open for '+request.quantity+' leather at '+request.unitPrice+' gold each.';
@@ -159,7 +167,7 @@ export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],no
   status=source==='allies'?'No matching allied surplus · Both rulers must enable permissions, with stock above reserves and price ceilings.':'No affordable supplier stock · Waiting within your price ceilings.';
   for(const need of needs){
    const tailor=need.good==='leather',spend=tailor?Math.min(budget.available,tailorEarnedBudget(d,now)):budget.available;
-   const minQuantity=request?.quantity??(tailor?2-marketStock(buyer.hero,d,'leather'):1);
+   const minQuantity=request?.quantity??(tailor?tailorLeatherPlan(buyer.hero,d,now).minimum:1);
    if(spend<minQuantity)continue;
    const offers=suppliers.filter(p=>p.id!==buyer.id&&p.key!==buyer.key).flatMap(p=>{
     const book=islandDevelopment(p.hero),from=dock(book,p.slot);if(!from||book.economy.treasury>=4294967295)return [];
