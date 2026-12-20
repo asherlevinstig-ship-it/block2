@@ -57,3 +57,22 @@ export async function applyHuntingLodgeDemo(){
  await writeFile(done,JSON.stringify({at,supplier:supplierId}));
  console.log('HUNTING_LODGE_DEMO_READY',at);
 }
+
+
+/** Enable the four-leather setting only on the established test supplier. */
+export async function applyHuntingLodgeBatchDemo(){
+ const name='release-check-leather-batches-20261220',done=resolve(dataDirectory,name+'.done.json');
+ try{await readFile(done);return;}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
+ const supplier=kingdomProfiles().find(([key])=>createHash('sha256').update('kingdom:'+key).digest('hex').slice(0,24)===supplierId);
+ if(!supplier)return;
+ const hero=supplier[1],loot=readCombatLoot(typeof hero.combatLoot==='string'?hero.combatLoot:undefined),d=loot.island;
+ const enterprise=d?.steward.enterprise;
+ if(!d||!enterprise?.leatherExports||!hasIslandBuilding(d,'hunting-lodge'))return;
+ await mkdir(dataDirectory,{recursive:true});
+ if(enterprise.leatherBatch!==4){
+  try{await writeFile(resolve(dataDirectory,name+'.backup.json'),JSON.stringify(supplier),{flag:'wx'});}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;}
+  enterprise.leatherBatch=4;
+  await saveProfiles([[supplier[0],{...hero,combatLoot:JSON.stringify(loot)}]]);
+ }
+ await writeFile(done,JSON.stringify({at:Date.now(),supplier:supplierId}));
+}

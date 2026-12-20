@@ -74,6 +74,8 @@ import {readCombatLoot} from './combat-loot';
 import {islandDevelopment,islandCottages,islandCottageSites,islandCottageDoor,islandHall,hallBuilt,cottageBuilt,type ResidentJob,type IslandDevelopment} from './island-development';
 import {islandTrees,islandStoneNodes,personalIslandRegion,personalIslandWalkable} from './personal-island';
 import {advanceHuntingLodge,huntingLodgePoint,huntingLodgeStatus,synchronizeLodgeDemand} from './hunting-lodge';
+import {recordTailorStockCheck} from './hospitality-finance';
+import {availableShelfStock} from './retail-stock-model';
 export const residentCycle=30000,residentOfflineLimit=8*60*60*1000;
 export {islandStoneNodes} from './personal-island';
 const treeIndices=[6,8,5,0,1,2,3,9];
@@ -114,6 +116,7 @@ export function advanceResidents(h:Owner,now=Date.now(),lodgeDemand?:number){
  if(advanceMerchant(h,d,now))changed=true;
  if(advanceResidentRequests(d,now))changed=true;
  if(advanceFounding(d))changed=true;
+ if(hasIslandBuilding(d,'tailor')&&recordTailorStockCheck(d,now,availableShelfStock(d,'tailor',now)))changed=true;
  if(changed){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return changed;
 }
 export function residentStatus(d:IslandDevelopment,i:number,wood:number,now=Date.now(),loot?:string){

@@ -1,4 +1,4 @@
-import {applyHuntingLodgeDemo} from './hunting-lodge-demo';
+import {applyHuntingLodgeDemo,applyHuntingLodgeBatchDemo} from './hunting-lodge-demo';
 import {applyTestTailorDelivery,applyTestTailorTrial} from './test-tailor-delivery';
 import {correctTestTailorWages,prepareTestTailor,prepareTestGrainRecovery,prepareTestCookhouse,supplyTestMeadow,supplyTestWillow,testTownhouseIsland} from './test-townhouse-preview';
 import type {SavedProfile} from '../shared/profile';
@@ -32,6 +32,7 @@ export async function applyLevinTownPreview(){
  await applyPreview('test-tailor-wage-correction-20261219',correctTestTailorWages,testTownhouseIsland);
  await applyTestTailorTrial();
  await applyHuntingLodgeDemo();
+ await applyHuntingLodgeBatchDemo();
 }
 
 export function armLevinFoodworksPreview(key:string,hero:{wood:number;combatLoot?:string},at=Date.now()){

@@ -6,11 +6,12 @@ import {lodgeDemandByKingdom,runSupplyContracts} from './kingdom-contracts';
 import {marketStock,marketOwnerAction,collectMarketPurchase} from './kingdom-market';
 import {stewardTasks} from './kingdom-steward';
 import {advanceResidents} from './resident-jobs';
-import {lodgeProfit,recordTailorCash} from './hospitality-finance';
+import {lodgeProfit,recordTailorCash,recordTailorStockCheck} from './hospitality-finance';
 import {advanceShopkeeper} from './shopkeepers';
 import {readHuntingLodge} from './hunting-lodge-model';
 import {advanceResidentEconomy} from './resident-economy';
 import {huntingLodgePlan} from './hunting-lodge';
+import {noteRetailDemand} from './retail-stock-model';
 
 const now=Date.UTC(2026,0,1,0,6);
 function kingdom(id:string,slot:number,seller=false){
@@ -127,4 +128,60 @@ test('market listings attribute only the units originally cured at the lodge',()
  assert.equal(lodgeProfit(seller,now+1).sales,10);
  assert.equal(lodgeProfit(seller,now+1).quantity,2);
  assert.equal(seller.market.listings[0].lodgeLeather,undefined);
+});
+
+
+test('a funded four-leather order waits while the last cloak is for sale and protects local stock',async()=>{
+ const buyer=kingdom('buyer',1),supplier=kingdom('supplier',0,true);
+ const b=readCombatLoot(buyer.hero.combatLoot),s=readCombatLoot(supplier.hero.combatLoot);
+ b.island!.visitors.shelves.tailor.stock=1;
+ b.island!.visitors.shelves.tailor.stockedAt=now-1;
+ s.island!.steward.enterprise!.leatherBatch=4;
+ s.island!.projects.push({id:'tailor',x:-16,z:703,rotation:0,wood:25,stone:10,builtAt:now,placedAt:now});
+ s.island!.huntingLodge=readHuntingLodge({leather:6})!;
+ buyer.hero.combatLoot=JSON.stringify(b);
+ supplier.hero.combatLoot=JSON.stringify(s);
+ const parties=[supplier,buyer],save=async()=>{};
+ await runSupplyContracts(parties,now,new Set(),save);
+ assert.equal(islandDevelopment(buyer.hero).steward.contracts?.cargo,undefined);
+ assert.match(islandDevelopment(buyer.hero).steward.contracts?.tailorStatus??'',/Waiting for four leather/);
+ assert.equal(lodgeDemandByKingdom(parties,now).get(supplier.id),4);
+ assert.equal(islandDevelopment(buyer.hero).economy.treasury,200);
+ s.island!.huntingLodge.leather=8;
+ supplier.hero.combatLoot=JSON.stringify(s);
+ await runSupplyContracts(parties,now+60000,new Set(),save);
+ const delivered=islandDevelopment(buyer.hero),ship=delivered.steward.contracts!.cargo!;
+ assert.equal(ship.quantity,4);
+ assert.equal(ship.gold,20);
+ assert.equal(delivered.economy.hospitality?.buckets.at(-1)?.tailorBulkLeatherOrders,1);
+ assert.equal(islandDevelopment(supplier.hero).huntingLodge?.leather,4);
+ await runSupplyContracts(parties,now+90000,new Set(),save);
+ assert.equal(islandDevelopment(buyer.hero).economy.treasury,180);
+});
+
+test('an empty shop with a missed customer can buy two leather from a four-leather supplier',async()=>{
+ const buyer=kingdom('buyer',1),supplier=kingdom('supplier',0,true);
+ const b=readCombatLoot(buyer.hero.combatLoot),s=readCombatLoot(supplier.hero.combatLoot);
+ noteRetailDemand(b.island!,'tailor',now-1,'missed');
+ s.island!.steward.enterprise!.leatherBatch=4;
+ s.island!.huntingLodge=readHuntingLodge({leather:2})!;
+ buyer.hero.combatLoot=JSON.stringify(b);
+ supplier.hero.combatLoot=JSON.stringify(s);
+ await runSupplyContracts([supplier,buyer],now,new Set(),async()=>{});
+ const ordered=islandDevelopment(buyer.hero);
+ assert.equal(ordered.steward.contracts?.cargo?.quantity,2);
+ assert.equal(ordered.steward.contracts?.cargo?.gold,10);
+ assert.equal(ordered.economy.hospitality?.buckets.at(-1)?.tailorRushLeatherOrders,1);
+});
+
+
+test('the saved shelf count measures one observation per minute without counting promised stock',()=>{
+ const {hero}=kingdom('buyer',1),d=islandDevelopment(hero);
+ assert(recordTailorStockCheck(d,now+1000,1));
+ assert(!recordTailorStockCheck(d,now+30000,2));
+ assert(recordTailorStockCheck(d,now+60000,2));
+ const saved=islandDevelopment({combatLoot:JSON.stringify({version:1,island:d})});
+ assert.equal(saved.economy.hospitality?.buckets.at(-1)?.tailorStockChecks,2);
+ assert.equal(saved.economy.hospitality?.buckets.at(-1)?.tailorReserveChecks,1);
+ assert(!recordTailorStockCheck(saved,now+61000,2));
 });
