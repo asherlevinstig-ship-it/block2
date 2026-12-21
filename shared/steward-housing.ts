@@ -1,3 +1,4 @@
+import {canPlanStartingCottage} from './starting-cottage';
 import {islandRoadKeys} from './island-paths';
 import {demandHouseholdJob} from './demand-employment';
 import {settlerHome} from './household-settlement';
@@ -23,7 +24,7 @@ export function planStewardHousing(d:IslandDevelopment,at:number){
  if(cash.low||cash.arrears||cash.available<cash.payroll*2+20||(!firstNeighbour&&d.meals+d.bread*2<foodBuffer)||settled.some(({w})=>w.hunger<=35||w.rest<20)||!settled.some(({w})=>!s.locks.includes(w.id)&&w.job!=='guard'))return;
  if(d.cottages.some((c,i)=>cottageBuilt(c)&&!d.residents[i].present)||d.residents.some(w=>!!w.incoming))return;
  const index=d.cottages.findIndex((c,i)=>cottageUnlocked(d,i)&&!c.cancelled&&!cottageBuilt(c)&&!cottagePlaced(d,i));if(index<0){
-  if(s.recruitment?.housingPaused||!demandHouseholdJob(d,at)||d.hall.tier<2||at<(s.recruitment?.nextHomeAt??0)||settlerHome(d,d.population.households)||cash.available<Math.max(120,cash.payroll*6+60)||d.population.visit&&d.population.visit.endAt>at)return;
+  if(canPlanStartingCottage(d)||s.recruitment?.housingPaused||!demandHouseholdJob(d,at)||d.hall.tier<2||at<(s.recruitment?.nextHomeAt??0)||settlerHome(d,d.population.households)||cash.available<Math.max(120,cash.payroll*6+60)||d.population.visit&&d.population.visit.endAt>at)return;
   const points=[];for(let x=-34;x<=38;x+=6)for(let z=670;z<=730;z+=6)points.push({x,z});points.sort((a,b)=>roadDistance(a)-roadDistance(b)||Math.hypot(a.x-8,a.z-700)-Math.hypot(b.x-8,b.z-700));
   for(const p of points)for(const rotation of [0,1])if(!d.decor.some(v=>Math.abs(v.x-p.x)<8&&Math.abs(v.z-p.z)<8)&&!placementReason(d,'home:new',p.x,p.z,rotation)){const housing=d.population.housing??={sequence:0,homes:[]},id='home:'+(++housing.sequence);housing.homes.push({id,...p,rotation,wood:0,stone:0,builtAt:0,placedAt:at});d.population.workforce??={enabled:true,startedAt:at,lastAt:at,paid:0,completed:0};const r=s.recruitment??={nextHomeAt:0,homes:[],hires:[]};r.nextHomeAt=at+1800000;r.homes=[...r.homes,{id,at}].slice(-16);queueConstructionRoad(d,id,at);return {id,name:'Worker cottage',...p,rotation};}return;
  }
