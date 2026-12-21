@@ -1,7 +1,7 @@
 import {frontierRegion,frontierHeight,frontierWalkable} from './frontier-model';
 import {harbourBlocks,harbourMarketRoute} from './hearthgate-harbour';
 import {capitalTerrain,capitalBlocks,capitalApproach,capitalHarbourRoad} from './hearthgate-capital';
-import {kingdomAt,kingdomAtlas,worldKingdomPoint} from './kingdom-atlas';
+import {isSatelliteView,kingdomAt,kingdomAtlas,worldKingdomPoint} from './kingdom-atlas';
 import {islandHallBlocks} from './island-development';
 import {personalIslandRegion,personalIslandHeight,personalIslandWalkable,islandDoor} from './personal-island';
 import {skywreck,skywreckRegion,skywreckHeight,skywreckWalkable} from './skywreck-layout';
@@ -311,7 +311,7 @@ export function move(position: { x: number; z: number; outfitSet?: string; homeI
   const nextZ = canStand(nextX,z) ? z : start.z;
   if(enterDoors){
     const currentKingdom=kingdomAt(start.x,start.z),ownSlot=(()=>{try{return JSON.parse(start.combatLoot??'').island?.worldSlot;}catch{return undefined;}})(),ownKingdom=kingdomAtlas().find(k=>k.slot===ownSlot),door=currentKingdom?worldKingdomPoint(currentKingdom,islandDoor):islandDoor,homeExit=ownKingdom?worldKingdomPoint(ownKingdom,islandDoor):islandDoor;
-    if(personalIslandRegion(start.x,start.z)&&Math.abs(nextX-door.x)<=1.27&&start.z>=door.z-.75&&z<start.z&&z<door.z-.24)return safeHomeFloor(home,start.homeItems,{x:homeDoor.x,z:homeDoor.z-1.35},walkable)??{x:homeDoor.x,z:homeDoor.z-1.35};
+    if(!isSatelliteView(currentKingdom)&&personalIslandRegion(start.x,start.z)&&Math.abs(nextX-door.x)<=1.27&&start.z>=door.z-.75&&z<start.z&&z<door.z-.24)return safeHomeFloor(home,start.homeItems,{x:homeDoor.x,z:homeDoor.z-1.35},walkable)??{x:homeDoor.x,z:homeDoor.z-1.35};
     if(inHome(start.x,start.z)&&Math.abs(nextX-homeDoor.x)<=1.27&&z>start.z&&z>homeDoor.z-.58)return {x:homeExit.x,z:homeExit.z+2.12};
   }
   if (Math.abs(nextX-tavernDoor.x) <= 1.27) {

@@ -1,3 +1,5 @@
+import {readKingdomSatellite,type KingdomSatellite} from './kingdom-satellite-model';
+
 /** Fixed local parcels fit inside a kingdom's reserved 168 × 148 world footprint. */
 export const frontierParcels=[
  {id:'west',name:'Westreach',x:-65,z:700,rx:16,rz:19,theme:'woodland',description:'Room for workshops and a western neighbourhood.'},
@@ -6,8 +8,8 @@ export const frontierParcels=[
  {id:'south',name:'Southmeadow',x:0,z:756,rx:21,rz:14,theme:'meadow',description:'A southern meadow for homes and services.'}
 ] as const;
 export type FrontierId=typeof frontierParcels[number]['id'];
-export type KingdomTerritory={claims:{id:FrontierId;claimedAt:number;gold:number;wood:number;stone:number}[]};
-export function readTerritory(raw:unknown):KingdomTerritory{const r=raw as any;return {claims:frontierParcels.flatMap(p=>{const c=Array.isArray(r?.claims)?r.claims.find((c:any)=>c?.id===p.id&&Number.isSafeInteger(c.claimedAt)&&c.claimedAt>0):undefined;return c?[{id:p.id,claimedAt:c.claimedAt,gold:bounded(c.gold),wood:bounded(c.wood),stone:bounded(c.stone)}]:[];})};}
+export type KingdomTerritory={claims:{id:FrontierId;claimedAt:number;gold:number;wood:number;stone:number}[];satellite?:KingdomSatellite};
+export function readTerritory(raw:unknown):KingdomTerritory{const r=raw as any,satellite=readKingdomSatellite(r?.satellite);return {...(satellite?{satellite}:{}),claims:frontierParcels.flatMap(p=>{const c=Array.isArray(r?.claims)?r.claims.find((c:any)=>c?.id===p.id&&Number.isSafeInteger(c.claimedAt)&&c.claimedAt>0):undefined;return c?[{id:p.id,claimedAt:c.claimedAt,gold:bounded(c.gold),wood:bounded(c.wood),stone:bounded(c.stone)}]:[];})};}
 function bounded(v:unknown){return typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(1000000,Math.floor(v))):0;}
 export function frontierEdge(x:number,z:number){return Math.min(...frontierParcels.map(p=>Math.hypot((x-p.x)/p.rx,(z-p.z)/p.rz)));}
 export function frontierBridge(x:number,z:number){return Math.abs(z-700)<3&&Math.abs(x)>=40&&Math.abs(x)<=65||Math.abs(x)<3&&Math.abs(z-700)>=32&&Math.abs(z-700)<=56;}
