@@ -28,7 +28,7 @@ export function readStarterTrade(raw:unknown):StarterTrade|undefined{
  const next:StarterTrade={delivery:{good:delivery.good,amount:delivery.amount,at:delivery.at,resident:delivery.resident.slice(0,60)}};
  if(mode(r?.mode)&&positive(r?.nextAt)&&r.nextAt>=delivery.at){next.mode=r.mode;next.nextAt=r.nextAt;}
  const last=r?.last;
- if(last&&mode(last.mode)&&positive(last.at)&&last.at>=delivery.at&&positive(last.quantity)&&last.quantity<=6&&positive(last.received)&&last.received<=100){
+ if(last&&mode(last.mode)&&positive(last.at)&&last.at>=delivery.at&&positive(last.quantity)&&last.quantity<=12&&positive(last.received)&&last.received<=100){
   next.last={at:last.at,mode:last.mode,quantity:last.quantity,received:last.received};
  }
  return next;

@@ -1,9 +1,10 @@
+import {readStartingMeal,type StartingMeal} from './starting-meal-model';
 import {citizenHouseComplete,citizenHouseId,citizenHouseStone,citizenHouseWood} from './citizen-housing-model';
 import {constructionSupplyReserve} from './construction-supply';
 import {islandDeparture} from './personal-island';
 import type {IslandDevelopment} from './island-development';
 
-export type StartingCottage={home:string;arrivedAt?:number;provisionsUntil?:number};
+export type StartingCottage={home:string;arrivedAt?:number;provisionsUntil?:number;meal?:StartingMeal};
 export const startingFerryMooring=()=>({x:islandDeparture.x,z:islandDeparture.z});
 export const startingFerryTravel=30000;
 export const startingFerryDisembark=6000;
@@ -14,6 +15,7 @@ export function readStartingCottage(raw:unknown):StartingCottage|undefined{
  const started:StartingCottage={home:v!.home};
  if(typeof v!.arrivedAt==='number'&&Number.isSafeInteger(v!.arrivedAt)&&v!.arrivedAt>0){
   started.arrivedAt=v!.arrivedAt;
+  const meal=readStartingMeal(v!.meal);if(meal&&meal.at>=started.arrivedAt)started.meal=meal;
   if(typeof v!.provisionsUntil==='number'&&Number.isSafeInteger(v!.provisionsUntil)&&v!.provisionsUntil>=started.arrivedAt)started.provisionsUntil=v!.provisionsUntil;
  }
  return started;

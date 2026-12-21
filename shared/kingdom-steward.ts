@@ -1,3 +1,4 @@
+import {firstMealNeedsCook} from './starting-meal';
 import {starterTradeAction,starterTradeWork} from './starting-island-trade';
 import {bakeryShiftSupply,bakerySupplyPlan} from './bakery-supply';
 import {upgradeQuarryOrder} from './town-upgrades';
@@ -128,6 +129,7 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
   else if(existing.priority<98)Object.assign(existing,{priority:98,reason:goal,shift:handoff.shift});
  }
  if(!cashLow)for(const job of demandStaffing(d,at))if((service.busyBakery||job!=='miller'&&job!=='baker')&&tasks.some(t=>t.job===job))add(job,73,'Help meet sustained shop demand after essential jobs are covered.',undefined,dayShift);
+ if(firstMealNeedsCook(d,at)&&!tasks.some(task=>task.job==='cook'))add('cook',98,'Serve the new neighbours their first meal.');
  const starter=starterTradeWork(h,d,at);if(starter&&!tasks.some(task=>task.job===starter.job))tasks.push(starter);
  return tasks.sort((a,b)=>b.priority-a.priority);
 }
