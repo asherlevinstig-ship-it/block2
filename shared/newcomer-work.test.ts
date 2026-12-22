@@ -23,6 +23,20 @@ test('a skilled new Miller takes a supplied Mill vacancy ahead of a slightly hig
  assert.equal(newcomerWorkNotice(d,at),undefined);const notice=newcomerWorkNotice(d,at+8000)!;assert.match(notice.text,/Tess joined the Mill.*Bakery needs flour/);assert.equal(householdNotice(d,at)!.id.split(':')[0],'growth');assert.equal(householdNotice(d,at+8000)!.id.split(':')[0],'new-job');assert.equal(newcomerWorkNotice(d,at+16000),undefined);
  const restored=readIslandDevelopment(d);assert.deepEqual(newcomerWorkNotice(restored,at+8000),notice);
 });
+
+test('a food shortage assigns the newcomer to available baking ahead of their milling talent',()=>{
+ const {d,h}=fixture();d.meals=0;d.bread=0;
+ advanceSteward(h,d,at);
+ assert.equal(d.residents[2].job,'baker');
+ assert.equal(d.residents[2].citizen?.talent,'miller');
+ assert.equal(d.flour,2);
+});
+
+test('a full flour reserve leaves baking as the useful supplied job',()=>{
+ const {d,h}=fixture();d.flour=8;
+ advanceSteward(h,d,at);
+ assert.equal(d.residents[2].job,'baker');
+});
 test('emergency priorities always outrank a newcomer preference, and no new vacancy is invented',()=>{
  const {d}=fixture(),tasks=[{job:'miller' as const,priority:72},{job:'cook' as const,priority:110},{job:'build' as const,priority:102}];
  const before=JSON.stringify(d);assert.deepEqual(matchNewcomerVacancies(tasks,d,[2],at).map(t=>t.job),['cook','build','miller']);assert.equal(JSON.stringify(d),before);assert.deepEqual(matchNewcomerVacancies([],d,[2],at),[]);
