@@ -4,7 +4,8 @@ export const frontierSites=[
  {id:'landing',name:'Landing Camp',x:1080,z:20,level:1,risk:'controlled',description:'A sheltered expedition camp and the return airship mooring.'},
  {id:'fangwood',name:'Fangwood',x:1200,z:-55,level:2,risk:'controlled',description:'Wolves and tusked boars roam the forest. Hunt for gold and crafting supplies.'},
  {id:'old-watch',name:'Old Watch',x:1360,z:85,level:3,risk:'adventurous',description:'Raiders guard a ruined watchtower and its supply cache.'},
- {id:'crownroot',name:'Crownroot Keep',x:1500,z:-70,level:4,risk:'adventurous',description:'A broken stronghold, stronger guards and richer salvage.'}
+ {id:'crownroot',name:'Crownroot Keep',x:1500,z:-70,level:4,risk:'adventurous',description:'A broken stronghold, stronger guards and richer salvage.'},
+ {id:'stonevein',name:'Brightstone Quarry',x:1160,z:105,level:1,risk:'controlled',description:'Rich building stone beside the southern bypass. Recover a shipment for your kingdom’s Quarry Yard.'}
 ] as const;
 export type FrontierSite=typeof frontierSites[number]['id'];
 export type FrontierBook={acceptedAt?:number;clueAt?:number;reportedAt?:number;chartedAt:number;sites:FrontierSite[];opened:FrontierSite[];trips:{key:string;at:number}[]};
@@ -21,7 +22,7 @@ export const frontierFoes=[
 ] as const;
 export const frontierFoeAt=(p:{x:number;z:number})=>frontierFoes.find(f=>Math.hypot(f.x-p.x,f.z-p.z)<.1);
 
-export function frontierJourneyPoint(site:string,fraction:number){const route:{x:number;z:number}[]=[frontierCamp,{x:1125,z:5},{x:1160,z:-40},frontierSites[1]];if(['old-watch','crownroot'].includes(site))route.push({x:1280,z:-10},frontierSites[2]);if(site==='crownroot')route.push({x:1430,z:40},frontierSites[3]);const lengths=route.slice(1).map((p,i)=>Math.hypot(p.x-route[i].x,p.z-route[i].z)),total=lengths.reduce((a,b)=>a+b,0);let left=Math.max(0,Math.min(1,fraction))*total;for(let i=0;i<lengths.length;i++){if(left<=lengths[i]){const t=left/Math.max(.001,lengths[i]);return {x:route[i].x+(route[i+1].x-route[i].x)*t,z:route[i].z+(route[i+1].z-route[i].z)*t,heading:Math.atan2(route[i+1].x-route[i].x,route[i+1].z-route[i].z)*180/Math.PI};}left-=lengths[i];}return {...route.at(-1)!,heading:0};}
+export function frontierJourneyPoint(site:string,fraction:number){const route:{x:number;z:number}[]=site==='stonevein'?[frontierCamp,{x:1140,z:105},frontierSites[4]]:[frontierCamp,{x:1125,z:5},{x:1160,z:-40},frontierSites[1]];if(['old-watch','crownroot'].includes(site))route.push({x:1280,z:-10},frontierSites[2]);if(site==='crownroot')route.push({x:1430,z:40},frontierSites[3]);const lengths=route.slice(1).map((p,i)=>Math.hypot(p.x-route[i].x,p.z-route[i].z)),total=lengths.reduce((a,b)=>a+b,0);let left=Math.max(0,Math.min(1,fraction))*total;for(let i=0;i<lengths.length;i++){if(left<=lengths[i]){const t=left/Math.max(.001,lengths[i]);return {x:route[i].x+(route[i+1].x-route[i].x)*t,z:route[i].z+(route[i+1].z-route[i].z)*t,heading:Math.atan2(route[i+1].x-route[i].x,route[i+1].z-route[i].z)*180/Math.PI};}left-=lengths[i];}return {...route.at(-1)!,heading:0};}
 
 export function frontierStory(f?:FrontierBook){
  if(f?.reportedAt)return {stage:'complete',title:'The lost expedition recovered',text:'Your report is home. Crownroot Keep is now marked for a deeper expedition.'};

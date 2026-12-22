@@ -6,7 +6,7 @@ import {hallUpgradeFunds} from './island-hall-upgrades';
 import {readCombatLoot} from './combat-loot';
 export function townUpgradeTargets(d:IslandDevelopment){return [
  ...citizenHomeSites(d).filter(h=>citizenHomeBuilt(d,h.id)).map(h=>({...h,target:h.id,kind:'townhouse' as const,entrance:islandCottageDoor(h)})),
- ...d.projects.filter(p=>['mill','bakery','kitchen','trading-house','blacksmith','tailor','potions'].includes(p.id)&&hasIslandBuilding(d,p.id)).map(p=>({...islandProjectBox(p),target:p.id,name:p.id==='mill'?'Grain Mill':p.id==='bakery'?'Bakery':p.id==='kitchen'?'Kitchen':p.id==='trading-house'?'Trading House':p.id==='blacksmith'?'Blacksmith':p.id==='tailor'?'Tailor':'Potion Shop',kind:p.id==='mill'?'grain-house' as const:p.id==='bakery'?'bakehouse' as const:p.id==='kitchen'?'cookhouse' as const:p.id==='trading-house'?'market-hall' as const:'workshop-annex' as const,entrance:islandProjectEntrance(p)}))];}
+ ...d.projects.filter(p=>['stoneworks','mill','bakery','kitchen','trading-house','blacksmith','tailor','potions'].includes(p.id)&&hasIslandBuilding(d,p.id)).map(p=>({...islandProjectBox(p),target:p.id,name:p.id==='stoneworks'?'Stone Workshop':p.id==='mill'?'Grain Mill':p.id==='bakery'?'Bakery':p.id==='kitchen'?'Kitchen':p.id==='trading-house'?'Trading House':p.id==='blacksmith'?'Blacksmith':p.id==='tailor'?'Tailor':'Potion Shop',kind:p.id==='stoneworks'?'quarry-yard' as const:p.id==='mill'?'grain-house' as const:p.id==='bakery'?'bakehouse' as const:p.id==='kitchen'?'cookhouse' as const:p.id==='trading-house'?'market-hall' as const:'workshop-annex' as const,entrance:islandProjectEntrance(p)}))];}
 export function townUpgradeSites(d:IslandDevelopment){return (d.townUpgrades??[]).flatMap(u=>{const t=townUpgradeTargets(d).find(t=>t.target===u.target),r=townUpgradeRecipe(u.kind);return !townUpgradeComplete(d,u.target)&&t&&r?[{...t,id:townUpgradeKey(u.target),key:townUpgradeKey(u.target),name:r.name+' upgrade',needWood:r.wood,needStone:r.stone,wood:u.wood,stone:u.stone,finishing:u.work/r.work,rotation:t.rotation??0}]:[];});}
 export function startTownUpgrade(h:any,p:any,at:number){
  const fail=(message:string)=>({ok:false,message}),d=islandDevelopment(h),t=townUpgradeTargets(d).find(t=>t.target===p?.target),r=t&&townUpgradeRecipe(t.kind);
@@ -19,6 +19,7 @@ export function startTownUpgrade(h:any,p:any,at:number){
 export function commissionTownUpgrade(d:IslandDevelopment,target:string,at:number){
  const t=townUpgradeTargets(d).find(t=>t.target===target),r=t&&townUpgradeRecipe(t.kind),fail=(message:string)=>({ok:false,message});
  if(!t||!r)return fail('Choose a completed building.');
+ if(r.kind==='quarry-yard'&&!d.steward.resourceExpedition?.returnedAt)return fail('Recover Brightstone with your Steward’s expedition first.');
  if(d.hall.tier<r.hall||!d.hall.builtAt)return fail('Upgrade the Town Hall to Tier '+r.hall+' first.');
  if(d.townUpgrades?.some(u=>u.target===t.target))return fail('This building is already upgraded or its upgrade is under construction.');
  if(hallUpgradeFunds(d)<r.gold)return fail('Needs '+r.gold+' treasury gold above reserves, earned wages and two public paydays.');

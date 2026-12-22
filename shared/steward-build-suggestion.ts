@@ -1,3 +1,4 @@
+import {townUpgradeComplete} from './town-upgrades-model';
 import {lumberyardOutcome} from './lumberyard-production';
 import {cottageBuilt,cottagePlaced,cottageUnlocked,hallBuilt,islandCottageSites,type IslandDevelopment} from './island-development';
 import {islandBuildingTypes,hasIslandBuilding,projectComplete} from './island-planning';
@@ -92,7 +93,7 @@ export function stewardBuildSuggestion(h:{wood?:number},d:IslandDevelopment,at:n
 /** Report a real completed building from its saved completion time. */
 export function stewardBuildCompletion(d:IslandDevelopment,at:number){
  const completed=[
-  ...d.projects.filter(p=>projectComplete(p)&&benefits[p.id]).map(p=>({id:p.id,name:islandBuildingTypes.find(t=>t.id===p.id)!.name,benefit:benefits[p.id],at:p.builtAt})),
+  ...d.projects.filter(p=>projectComplete(p)&&benefits[p.id]).map(p=>({id:p.id,name:islandBuildingTypes.find(t=>t.id===p.id)!.name,benefit:p.id==='stoneworks'&&townUpgradeComplete(d,'stoneworks')?'Quarry Yard adds +1 base stone per resident extraction.':benefits[p.id],at:p.builtAt})),
   ...d.cottages.flatMap((c,i)=>cottageBuilt(c)?[{id:'cottage:'+c.id,name:islandCottageSites(d)[i].name,benefit:'A home for new neighbours.',at:c.builtAt}]:[]),
   ...(d.population.housing?.homes??[]).filter(citizenHouseComplete).map(h=>({id:h.id,name:'Neighbourhood Cottage',benefit:'Room for three neighbours.',at:h.builtAt}))
  ].filter(p=>p.at<=at).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
