@@ -8,7 +8,21 @@ import {buildingLayoutAction,layoutToken} from './building-layout';
 import {planStewardHousing} from './steward-housing';
 import {residentTarget} from './resident-jobs';
 import {islandStoneNodes} from './personal-island';
+import {advanceSteward} from './kingdom-steward';
 const at=1800000000000;
+test('a placed workshop can request a real quarry inspection before its builders need stone',()=>{
+ const d=town();
+ d.projects=[{id:'lumberyard',x:-34,z:688,rotation:0,wood:0,stone:0,builtAt:0,placedAt:at}];
+ assert(essentialStoneSurveyNeeded(d));
+ advanceSteward({wood:40},d,at);
+ assert.equal(d.residents[0].job,'stone');
+ assert(inspectEssentialQuarry(d,0,at));
+ assert.deepEqual(d.survey.found,['quarry']);
+ assert.equal(d.stone,0);
+ assert.equal(essentialStoneSurveyNeeded(d),false);
+ const supplied=town();supplied.stone=8;supplied.projects=structuredClone(d.projects);
+ assert.equal(essentialStoneSurveyNeeded(supplied),false);
+});
 function town(){const d=readIslandDevelopment();d.resources=generateIslandResources(1);d.hall={wood:30,builtAt:1,tier:1,upgradedAt:0};d.kingdom.startedAt=d.kingdom.homeArrivalAt=1;d.kingdom.founding={version:1,bits:7,ack:false,paused:false,opening:{ack:true,deliveryAt:at-30000}};d.economy.startedAt=at;d.economy.treasury=90;d.steward.enterprise={startedAt:at,enabled:true,kind:'natural',nextAt:at,work:0,status:'',crafted:0,listed:0};d.steward.enabled=true;d.steward.initializedAt=at;d.residents.forEach((w,i)=>{w.present=i===0;});d.cottages[0].wood=20;d.cottages[0].builtAt=1;return d;}
 test('one essential blueprint uses safe ordinary placement and creates no materials or spending',()=>{const d=town(),before=structuredClone(d),p=planStewardEssentials(d,at)!;assert.equal(p.id,'vegetable-patch');assert.equal(placementReason(before,p.id,p.x,p.z,p.rotation),'');assert.equal(d.projects[0].wood,0);assert.equal(d.projects[0].stone,0);assert.equal(d.economy.treasury,90);assert.equal(d.stone,0);assert.deepEqual(d.survey.found,[]);assert.equal(planStewardEssentials(d,at+60000),undefined);});
 test('paused help, first delivery, insufficient wages, debts, locks and existing sites prevent planning',()=>{for(const gate of ['paused','opening','cash','debt','locked','site','unstarted']){const d=town();if(gate==='paused')d.steward.enabled=false;if(gate==='opening')d.kingdom.founding!.opening!.ack=false;if(gate==='cash')d.economy.treasury=40;if(gate==='debt')d.residents[0].arrears=1;if(gate==='locked')d.steward.locks=['willow'];if(gate==='site')d.cottages[1].layout={x:3,z:720,rotation:0};if(gate==='unstarted')d.kingdom.startedAt=0;const before=JSON.stringify(d);assert.equal(planStewardEssentials(d,at),undefined,gate);assert.equal(JSON.stringify(d),before,gate);}});

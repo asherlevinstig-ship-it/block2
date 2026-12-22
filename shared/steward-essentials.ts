@@ -11,9 +11,9 @@ import {fundInitiativeBuilding} from './resident-initiatives-model';
 
 export const essentialBuildings=['vegetable-patch','airship-dock','kitchen'] as const;
 export function essentialInfrastructurePending(d:IslandDevelopment){return essentialBuildings.some(id=>!hasIslandBuilding(d,id)&&!(id==='vegetable-patch'&&farmhouseReady(d)));}
-export function essentialStoneSurveyNeeded(d:IslandDevelopment){return !!d.resources&&!d.survey.found.includes('quarry')&&(!!upgradeQuarryOrder(d)||d.projects.some(p=>(essentialBuildings.includes(p.id as typeof essentialBuildings[number])||d.steward.philosophyDevelopment?.plans.some(v=>v.id===p.id))&&!p.builtAt&&p.stone<islandBuildingTypes.find(t=>t.id===p.id)!.stone&&d.stone<islandBuildingTypes.find(t=>t.id===p.id)!.stone-p.stone));}
+export function essentialStoneSurveyNeeded(d:IslandDevelopment){return !!d.resources&&!d.survey.found.includes('quarry')&&(!!upgradeQuarryOrder(d)||builderSites(d).some(site=>site.stone<site.needStone&&d.stone<site.needStone-site.stone));}
 /** A paid stone worker spends one normal effort inspecting the actual outcrop.
- * Discovery yields no materials. Funded Steward construction can request it. */
+ * Discovery yields no materials. Placed construction can request it. */
 export function inspectEssentialQuarry(d:IslandDevelopment,i:number,at:number){const w=d.residents[i];if(!d.steward.enabled||d.steward.locks.includes(w.id)||w.job!=='stone'||!essentialStoneSurveyNeeded(d))return false;const site=islandDeposits(d.resources).find(p=>p.id==='quarry');if(!site)return false;d.survey.found.push('quarry');recordExtraction(d,'quarry',w.id,at,'Stone outcrop inspected for essential construction');return true;}
 
 /** Founding is still the player's first Hall, home and delivery. Thereafter the
