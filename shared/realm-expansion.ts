@@ -1,3 +1,4 @@
+import {reserveCapitalCargo,advanceCapitalProject} from './capital-project';
 import {readCombatLoot} from './combat-loot';
 import type {IslandDevelopment} from './island-development';
 import {guildCitizenReady,type GuildParty} from './adventurers-guild';
@@ -45,9 +46,9 @@ export async function transactExpansion(party:GuildParty,p:any,locks:Set<string>
 function book(routes:FerryRoute[],home:string,kind:ColonyTrip['kind'],at:number,amount=0):ColonyTrip|undefined{const dock=home+'-isle:landing',legs=planCitizenFerryJourney(routes,kind==='goods'?dock:home,kind==='goods'?home:dock,at+60000);if(!legs)return;return {kind,startedAt:at,readyAt:legs.at(-1)!.arrivalAt,legs,amount};}
 function pay(d:IslandDevelopment,e:RealmExpansion,total:number,at:number){d.economy.treasury-=total;const wages=e.crew.length*2;d.economy.wagesPaid+=wages;e.spent+=total;for(const person of e.crew){const c=d.population.citizens?.find(c=>c.id===person.id);if(!c)continue;c.work??={job:'rest',lastAt:at,savings:0,xp:0,completed:0,status:'Building the colony'};c.work.savings=Math.min(1000000,c.work.savings+2);}d.economy.ledger=[...d.economy.ledger,{at,kind:'wages' as const,amount:wages},{at,kind:'development' as const,amount:total-wages}].slice(-96);}
 export function stepRealmExpansion(hero:any,d:IslandDevelopment,home:string,routes:FerryRoute[],at:number){
- if(offer(d,home,at))return true;const e=d.steward.realmExpansion;if(!e?.claimedAt)return false;
+ if(offer(d,home,at))return true;const e=d.steward.realmExpansion;if(!e?.claimedAt)return false;if(advanceCapitalProject(d,at))return true;
  if(e.trip){if(at<e.trip.readyAt)return false;const t=e.trip;
-  if(t.kind==='goods'){const output=colonyOutput(e),stock=output.good==='wood'?hero.wood:output.good==='stone'?d.stone:d.survey.grain,cap=output.good==='wood'?65535:4294967295,amount=Math.min(t.amount,Math.max(0,cap-stock));if(!amount){e.status='Home storage full. Shipment is waiting.';return false;}if(output.good==='wood')hero.wood+=amount;else if(output.good==='stone')d.stone+=amount;else d.survey.grain+=amount;t.amount-=amount;e.delivered+=amount;if(t.amount)return true;e.stock=0;e.shipments++;e.paid=false;e.status=amount+' '+output.label+' delivered home. Planning the next shift.';
+  if(t.kind==='goods'){const output=colonyOutput(e),stock=output.good==='wood'?hero.wood:output.good==='stone'?d.stone:d.survey.grain,cap=output.good==='wood'?65535:4294967295,amount=Math.min(t.amount,Math.max(0,cap-stock));if(!amount){e.status='Home storage full. Shipment is waiting.';return false;}if(output.good==='wood')hero.wood+=amount;else if(output.good==='stone')d.stone+=amount;else d.survey.grain+=amount;reserveCapitalCargo(hero,d,output.good,amount);t.amount-=amount;e.delivered+=amount;if(t.amount)return true;e.stock=0;e.shipments++;e.paid=false;e.status=amount+' '+output.label+' delivered home. Planning the next shift.';
   }else{e.paid=true;e.nextAt=at+30000;if(t.kind==='settlers')for(const member of e.crew){const c=d.population.citizens?.find(c=>c.id===member.id);if(c?.mobility)c.mobility.colonyDuty='settled';}e.status=t.kind==='settlers'?'Settlers and builder arrived. Landing construction begins.':'Fresh meals arrived. Colony work resumes.';}
   delete e.trip;return true;
  }

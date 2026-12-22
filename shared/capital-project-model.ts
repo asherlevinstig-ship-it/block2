@@ -1,0 +1,8 @@
+export const capitalRecipes=[
+ {id:'capital-market',kind:'prosperity',name:'Grand Market',wood:40,stone:30,gold:140,model:'house-c',benefit:'+8 visitor appeal. A larger market landmark for your capital.'},
+ {id:'capital-community',kind:'community',name:'Neighbourhood Hall',wood:50,stone:24,gold:120,model:'house-b',benefit:'+1 housing place per completed cottage, with a shared square.'},
+ {id:'capital-security',kind:'security',name:'Shield Watchtower',wood:35,stone:40,gold:200,model:'skywatch-arch',benefit:'A watchtower and one real Tier 1 shield pillar. Link it with other pillars for a shield.'}
+] as const;
+export type CapitalProject={target:typeof capitalRecipes[number]['id'];proposedAt:number;placedAt:number;completedAt:number;work:number;reservedWood:number;reservedStone:number;reservedGrain:number;usedWood:number;usedStone:number;usedGrain:number;workers:string[];pillar?:number};
+export const capitalRecipe=(id:unknown)=>capitalRecipes.find(r=>r.id===id);
+export function readCapitalProject(r:any):CapitalProject|undefined{const recipe=capitalRecipe(r?.target),n=(v:any,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=0?Math.min(v,max):0;if(!recipe||!n(r.proposedAt))return;return {target:recipe.id,proposedAt:n(r.proposedAt),placedAt:n(r.placedAt),completedAt:n(r.completedAt),work:n(r.work,5),reservedWood:n(r.reservedWood,recipe.wood),reservedStone:n(r.reservedStone,recipe.stone),reservedGrain:n(r.reservedGrain,5),usedWood:n(r.usedWood,recipe.wood),usedStone:n(r.usedStone,recipe.stone),usedGrain:n(r.usedGrain,5),workers:(Array.isArray(r.workers)?r.workers:[]).filter((v:any)=>typeof v==='string').slice(-6).map((v:string)=>v.slice(0,40)),...(n(r.pillar)?{pillar:n(r.pillar)}:{})};}
