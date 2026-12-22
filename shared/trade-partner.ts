@@ -1,3 +1,4 @@
+import {tradePartnerTrust} from './kingdom-trade-trust';
 import {localSpecialistJob} from './kingdom-specialities';
 import type {IslandResources} from './island-resources';
 import {islandDevelopment,hallBuilt,type IslandDevelopment} from './island-development';
@@ -19,5 +20,5 @@ export function tradePartnerAction(h:{wood:number;health:number;rideMode:string;
 
 /** Discovery uses public regional strengths; current stock is verified on selected-island refresh. */
 export function suggestTradePartner(h:{x:number;z:number;wood?:number;combatLoot?:string},ownId:string|undefined,world:{id:string;x:number;z:number;name:string;resources?:IslandResources}[],at=Date.now()){
- const needs=contractNeeds({wood:h.wood??0},islandDevelopment(h),at),candidates=world.filter(k=>k.id!==ownId&&k.id!=='hearthgate').flatMap(k=>needs.flatMap(n=>{const native=localSpecialistJob(k.resources,n.good),ordinary=({wood:'timber',stone:'stone',vegetables:'fertility',meals:'fertility',herbs:'herbs',potions:'herbs'} as const)[n.good as 'wood'],quality=ordinary?k.resources?.[ordinary]??0:native?80:0;return quality>0?[{kingdom:k,good:n.good,name:marketGoods.find(g=>g.id===n.good)!.name,reason:n.reason,score:quality-Math.hypot(h.x-k.x,h.z-k.z)/50}]:[];})).sort((a,b)=>b.score-a.score||a.kingdom.id.localeCompare(b.kingdom.id));return candidates[0];
+ const d=islandDevelopment(h),needs=contractNeeds({wood:h.wood??0},d,at),candidates=world.filter(k=>k.id!==ownId&&k.id!=='hearthgate').flatMap(k=>needs.flatMap(n=>{const native=localSpecialistJob(k.resources,n.good),ordinary=({wood:'timber',stone:'stone',vegetables:'fertility',meals:'fertility',herbs:'herbs',potions:'herbs'} as const)[n.good as 'wood'],quality=ordinary?k.resources?.[ordinary]??0:native?80:0;return quality>0?[{kingdom:k,good:n.good,name:marketGoods.find(g=>g.id===n.good)!.name,reason:n.reason,score:quality-Math.hypot(h.x-k.x,h.z-k.z)/50+Math.min(12,tradePartnerTrust(d,k.id)/5)}]:[];})).sort((a,b)=>b.score-a.score||a.kingdom.id.localeCompare(b.kingdom.id));return candidates[0];
 }

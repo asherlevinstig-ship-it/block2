@@ -1,3 +1,4 @@
+import {recordAidTrust} from './kingdom-trade-trust';
 import {readCombatLoot} from './combat-loot';
 import {marketOwnerAction,marketStock} from './kingdom-market';
 import {recordTailorCash,tailorEarnedBudget,tailorVisitorTrade} from './hospitality-finance';
@@ -161,3 +162,5 @@ test('a funded top-up can be booked with raw leather already in stock',async()=>
  assert.equal(islandDevelopment(buyer.hero).steward.contracts?.cargo?.quantity,2);
  assert.equal(marketStock(buyer.hero,islandDevelopment(buyer.hero),'leather'),2);
 });
+
+test('Steward favours a helpful kingdom at equal price but keeps cheaper and player-selected suppliers first',async()=>{for(const mode of ['equal','cheaper','selected']){const {buyer,seller}=setup(),trusted=party('trusted',2);edit(trusted,d=>{d.market.listings=[{id:1,good:'ironOre',quantity:20,price:3,createdAt:now-1}];d.market.nextId=2;});edit(buyer,d=>{recordAidTrust(d,trusted.id,'Helpful Kingdom','supplied',now-1);if(mode==='selected')d.steward.contracts!.partners=[{good:'ironOre',supplier:seller.id}];});if(mode==='cheaper')edit(seller,d=>{d.market.listings[0].price=2;});await runSupplyContracts([buyer,seller,trusted],now,new Set(),save);const d=islandDevelopment(buyer.hero);assert.equal(d.steward.contracts!.cargo!.supplier,mode==='equal'?trusted.id:seller.id,mode);if(mode==='equal')assert.match(d.supplyPartnerships!.links[0].status,/Trusted kingdom/);assert(d.economy.treasury>=176);}});
