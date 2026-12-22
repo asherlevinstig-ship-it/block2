@@ -1,0 +1,10 @@
+import {islandDevelopment} from './island-development';
+import {frontierRegion} from './frontier-model';
+import {miningTripPose} from './mining-outpost-plan';
+import type {FerryRoute} from './kingdom-ferries';
+/** Remote camps and passengers need only their active work, never an entire distant kingdom. */
+export class FrontierPresence{
+ private cache=new Map<string,{raw:string;view:any;outpost:ReturnType<typeof islandDevelopment>['steward']['miningOutpost'];guild:boolean}>();
+ update(views:{id:string;slot:number;combatLoot:string}[]){const keep=new Set<string>();for(const v of views){if(!v.combatLoot.includes('"miningOutpost"')&&!v.combatLoot.includes('frontier:elderwild'))continue;keep.add(v.id);if(this.cache.get(v.id)?.raw===v.combatLoot)continue;const d=islandDevelopment(v),o=d.steward.miningOutpost,g=d.adventurersGuild,m=g?.mission?.target==='frontier:elderwild'?g.mission:undefined,citizen=m&&d.population.citizens?.find(c=>c.id===m.citizen),building=m&&d.projects.find(p=>p.id==='adventurers-guild'&&p.builtAt);if(!o&&!m){this.cache.delete(v.id);continue;}const island={worldSlot:v.slot,...(o?{steward:{enabled:d.steward.enabled,miningOutpost:o}}:{}),...(m&&citizen&&building?{projects:[building],population:{citizens:[citizen]},adventurersGuild:{sequence:g!.sequence,members:[citizen.id],mission:m,history:[],scrap:0,discoveries:[]}}:{})};this.cache.set(v.id,{raw:v.combatLoot,outpost:o,guild:!!m,view:{...v,wood:0,combatLoot:JSON.stringify({version:1,island})}});}for(const id of this.cache.keys())if(!keep.has(id))this.cache.delete(id);}
+ nearby(hero:{x:number;z:number},routes:FerryRoute[],at:number){return [...this.cache.values()].flatMap(row=>{let distance=Infinity;if(row.outpost){distance=Math.hypot(hero.x-row.outpost.x,hero.z-row.outpost.z);if(row.outpost.trip){const p=miningTripPose(row.outpost,row.outpost.trip,routes,at);distance=Math.min(distance,Math.hypot(hero.x-p.x,hero.z-p.z));}}if(row.guild&&frontierRegion(hero.x,hero.z))distance=Math.min(distance,100);return distance<180?[{distance,view:row.view}]:[];}).sort((a,b)=>a.distance-b.distance).slice(0,16).map(row=>row.view);}
+}

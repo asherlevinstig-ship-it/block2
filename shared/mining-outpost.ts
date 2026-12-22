@@ -1,0 +1,78 @@
+import {kingdomPopulation} from './kingdom-population';
+import {type IslandDevelopment} from './island-development';
+import {readCombatLoot} from './combat-loot';
+import {guildCitizenReady,type GuildParty} from './adventurers-guild';
+import {hallUpgradeFunds} from './island-hall-upgrades';
+import {planCitizenFerryJourney} from './citizen-ferry-journey';
+import type {FerryRoute} from './kingdom-ferries';
+import {elderwild} from './frontier-model';
+import {miningPlotReason,miningBatch,miningWalkMs,miningEffortMs,type MiningOutpost,type MiningTrip} from './mining-outpost-model';
+
+export function placeMiningOutpost(d:IslandDevelopment,h:{x:number;z:number},p:any,others:{x:number;z:number}[],at:number){
+ const fail=(message:string)=>({ok:false,message});
+ if(d.steward.miningOutpost)return fail('Your kingdom already has a Brightstone outpost.');
+ if(!d.steward.resourceExpedition?.returnedAt)return fail('Bring the first Brightstone expedition home before founding an outpost.');
+ const reason=miningPlotReason(p.x,p.z,others);if(reason)return fail(reason);
+ if(Math.hypot(h.x-p.x,h.z-p.z)>6)return fail('Walk to your chosen camp site.');
+ if(d.hall.tier<2)return fail('Your outpost needs a Tier 2 Town Hall.');
+ d.steward.miningOutpost={x:p.x,z:p.z,placedAt:at,enabled:true,waitingWorkers:[],crew:[],fundedAt:0,builtAt:0,buildWork:0,nextAt:at,batchPaid:false,mined:0,delivered:0,shipments:0,spent:0,raid:0,threatAt:0,clearedAt:0,recall:false,status:'Camp marked. The Steward is finding workers and booking supplies.'};
+ return {ok:true,message:'Mining camp marked! The Steward needs 12 timber, 30 treasury gold, travel meals and free adult workers.'};
+}
+export function clearMiningRaid(d:IslandDevelopment,raid:number,at:number){const o=d.steward.miningOutpost;if(!o?.threatAt||o.raid!==raid)return false;o.threatAt=0;o.clearedAt=at;o.nextAt=at;o.status='Raid cleared! The crew can resume its next paid shift.';return true;}
+const saveBook=(hero:any,d:IslandDevelopment)=>{const b=readCombatLoot(hero.combatLoot);b.island=d;return {...hero,combatLoot:JSON.stringify(b)};};
+function journey(routes:FerryRoute[],home:string,kind:MiningTrip['kind'],at:number,stone=0,gold=0,meals=0):MiningTrip|undefined{
+ const outward=kind==='crew'||kind==='supplies',legs=planCitizenFerryJourney(routes,outward?home:elderwild.id,outward?elderwild.id:home,at+60000+(outward?0:miningWalkMs));
+ if(!legs)return;return {kind,legs,startedAt:at,readyAt:legs.at(-1)!.arrivalAt+(outward?miningWalkMs:0),stone,gold,meals};
+}
+function payCrew(d:IslandDevelopment,o:MiningOutpost,at:number,total:number){for(const member of o.crew){const c=d.population.citizens?.find(c=>c.id===member.id);if(!c)continue;c.work??={job:'rest',lastAt:0,savings:0,xp:0,completed:0,status:'Mining at Brightstone'};c.work.savings=Math.min(1000000,c.work.savings+2);}d.economy.wagesPaid+=o.crew.length*2;d.economy.ledger=[...d.economy.ledger,{at,kind:'wages' as const,amount:o.crew.length*2},{at,kind:'development' as const,amount:total-o.crew.length*2}].slice(-96);}
+function reserveWorker(d:IslandDevelopment,id:string,on:boolean){const c=d.population.citizens?.find(c=>c.id===id);if(!c)return;if(on){c.mobility??={goods:{blacksmith:0,tailor:0,potions:0},fedUntil:0};c.mobility.outpostDuty=true;if(c.work)c.work.status='Working at Brightstone outpost';}else if(c.mobility){delete c.mobility.outpostDuty;if(c.work)c.work.status='Returned from Brightstone';}}
+/** One bounded effort per tick. No production or raids are backfilled while the server was stopped. */
+export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,routes:FerryRoute[],at:number){
+ const o=d.steward.miningOutpost;if(!o)return false;
+ const available=o.crew.filter(w=>d.population.citizens?.some(c=>c.id===w.id&&c.mobility?.outpostDuty));if(available.length!==o.crew.length){o.crew=available;o.status='Crew changed. The Steward is checking replacement workers.';return true;}
+ const mealReserve=Math.max(2,kingdomPopulation(d).foodPerBreak);
+ if(o.trip){
+  if(at<o.trip.readyAt)return false;
+  const t=o.trip;
+  if(t.kind==='stone'){
+   const amount=Math.min(t.stone,4294967295-d.stone);d.stone+=amount;o.delivered+=amount;t.stone-=amount;
+   if(t.stone){o.status='Stone airship home · Make room in kingdom storage.';return amount>0;}
+   o.mined=0;o.shipments++;o.batchPaid=false;
+  }else if(t.kind==='recall'){
+   for(const c of o.crew)reserveWorker(d,c.id,false);o.crew=[];o.recall=false;o.enabled=false;o.batchPaid=false;o.status='Crew home. Outpost paused.';
+  }else{o.batchPaid=true;o.nextAt=at+miningEffortMs;}
+  delete o.trip;
+  if(t.kind==='stone'&&Math.floor(o.shipments/2)>o.raid){o.raid++;o.threatAt=at;o.status='Monsters at the camp! Mining paused. Return to Brightstone or send an adventurer.';}
+  if(t.kind!=='stone'&&t.kind!=='recall')o.status=o.builtAt?'Supplies arrived. Miners are starting work.':'Crew arrived. Building the camp.';
+  return true;
+ }
+ if(o.recall&&o.crew.length){const t=journey(routes,home,'recall',at);if(!t){o.status='Waiting for a homebound crew airship.';return true;}o.trip=t;o.status='Crew returning on booked airships.';return true;}
+ if(!o.enabled||!d.steward.enabled){const status=o.crew.length?'Paused · Crew sheltered at camp. Recall them to bring them home.':'Paused · Resume the Steward and outpost to send a crew.';if(o.status===status)return false;o.status=status;return true;}
+ if(o.threatAt)return false;
+ if(at<o.nextAt)return false;
+ o.nextAt=at+miningEffortMs;
+ if(!o.crew.length){
+  const candidates=(d.population.citizens??[]).filter(c=>!c.life?.adventurer?.duty&&guildCitizenReady(d,c.id,at)).slice(0,2);
+  if(!candidates.length){const finishing=(d.population.citizens??[]).filter(c=>!c.life?.adventurer?.duty&&guildCitizenReady(d,c.id,at,true)).slice(0,2);o.waitingWorkers=finishing.map(c=>c.id);o.status=finishing.length?finishing.map(c=>c.name).join(' & ')+' will join after finishing their current gathering tasks.':'Waiting for a free adult neighbour. Current jobs, care and manual assignments stay protected.';return true;}
+  const price=o.fundedAt?2+candidates.length*2:30,meals=candidates.length*2;
+  if(hallUpgradeFunds(d)<price||hero.wood<(o.fundedAt?0:12)||d.meals<meals+mealReserve){o.status='Waiting: '+price+' gold above wages/reserves'+(o.fundedAt?'':', 12 timber')+' and '+meals+' travel meals (home meals protected).';return true;}
+  const t=journey(routes,home,'crew',at,0,price,meals);if(!t){o.status='Waiting for an outward airship route.';return true;}
+  o.waitingWorkers=[];o.crew=candidates.map(c=>({id:c.id,name:c.name,appearance:c.appearance}));for(const c of o.crew)reserveWorker(d,c.id,true);
+  hero.wood-=o.fundedAt?0:12;d.economy.treasury-=price;d.meals-=meals;o.fundedAt||=at;payCrew(d,o,at,price);o.spent+=price;o.trip=t;o.status='Crew and supplies booked on the next airships.';return true;
+ }
+ if(!o.builtAt){o.buildWork++;o.status='Workers building camp · '+o.buildWork+'/3';if(o.buildWork>=3){o.builtAt=at;o.status='Mining camp built! First stone shift begins.';}return true;}
+ if(o.mined>=miningBatch){const t=journey(routes,home,'stone',at,o.mined);if(t){o.trip=t;o.status='24 stone loaded · Homebound airship booked.';}else o.status='24 stone ready · Waiting for a homebound route.';return true;}
+ if(!o.batchPaid){
+  const gold=2+o.crew.length*2,meals=o.crew.length;
+  if(hallUpgradeFunds(d)<gold||d.meals<meals+mealReserve){o.status='Waiting for '+gold+' gold and '+meals+' meals. Wages and home meals protected.';return true;}
+  const t=journey(routes,home,'supplies',at,0,gold,meals);if(!t){o.status='Waiting for a supply airship.';return true;}
+  d.economy.treasury-=gold;d.meals-=meals;payCrew(d,o,at,gold);o.spent+=gold;o.trip=t;o.status='Next shift paid · Meals on the supply airship.';return true;
+ }
+ o.mined=Math.min(miningBatch,o.mined+o.crew.length*3);o.status='Mining · '+o.mined+'/'+miningBatch+' stone ready';return true;
+}
+export async function advanceMiningOutposts(parties:GuildParty[],routes:FerryRoute[],locks:Set<string>,save:(rows:[string,any][])=>Promise<unknown>,at:number,limit=8,cleared=new Set<string>()){
+ let processed=0,failed=0;
+ for(const p of parties){if(processed>=limit)break;if(locks.has(p.key)||!p.hero.combatLoot?.includes('"miningOutpost"'))continue;processed++;locks.add(p.key);
+  try{const draft={...p.hero},d=readCombatLoot(draft.combatLoot).island!;const raid=d.steward.miningOutpost?.raid,secured=raid&&cleared.has(p.id+':'+raid)?clearMiningRaid(d,raid,at):false;if(!stepMiningOutpost(draft,d,p.id,routes,at)&&!secured)continue;const next=saveBook(draft,d);await save([[p.key,next]]);p.hero.combatLoot=next.combatLoot;p.hero.wood=next.wood;}catch{failed++;}finally{locks.delete(p.key);}
+ }return {processed,failed};
+}

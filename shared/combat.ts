@@ -132,6 +132,9 @@ const alliesOnSupplyRun = (a: CombatHero, b: CombatHero) => onSupplyRun(a) && on
 
 let encounterSequence=0;
 export class CrownwoodCombat {
+  private miningEnemies=new Set<number>();
+  addMiningEnemy(enemy:Goblin,home:Point){const index=this.goblins.length;this.goblins.push(enemy);this.homes.push(home);this.miningEnemies.add(index);return index;}
+  resetMiningEnemy(index:number,home:Point,active:boolean,at:number){if(!this.miningEnemies.has(index))return;this.homes[index]=home;Object.assign(this.goblins[index],newGoblin(home,'wolf'),active?{}:{health:0,phase:'down',changedAt:at});this.contributors.delete(index);this.lootCredits.delete(index);this.attackCount.delete(index);this.decay.clear(index);this.shadows.forgetFight(index);}
   dungeonDamageScale=1;
   readonly rescue:SkyRescue;readonly prisms=new PrismaticLures();readonly weaverTrial:WeaverTrial;
   readonly vault=new VaultEncounter();
@@ -485,6 +488,7 @@ export class CrownwoodCombat {
   }
 
   private updateGoblin(goblin: Goblin,index: number,players: ReadonlyMap<string, CombatHero>,now: number,dt: number,wildlifeObservers:ReadonlyMap<string,CombatHero>) {
+    if(this.miningEnemies.has(index)&&goblin.health<=0)return;
     if(isRescueRaider(goblin)&&(!goblin.health||this.rescue.state.phase!=='active'))return;const home=this.homes[index];if(isWeaverEnemy(goblin)){this.weaverTrial.updateEnemy(goblin,index,players,now,dt,this.prisms,(p,speed)=>this.step(goblin,p,speed,dt),(id,h,amount)=>{this.damage(id,h,amount,now,goblin,goblin.strike);},(kind,p,amount,strike)=>this.event(kind,p,goblin,now,amount,strike),h=>this.isDodging(h,now),h=>this.confirmEvade(h,index,goblin,now));return;}if(isPathTrialEnemy(goblin)){this.pathTrial.update(goblin,players,now,dt,(p,speed)=>this.step(goblin,p,speed,dt),(id,h,amount)=>{this.damage(id,h,amount,now,goblin,goblin.strike);},h=>this.isDodging(h,now),(id,h)=>{this.pathTrial.evade(id,h);this.confirmEvade(h,index,goblin,now);},(point,blocked)=>{goblin.attackEvent=this.event('attack',point,goblin,now,0,blocked?'arrow-blocked':goblin.strike);},this.poise.duration(index,goblin));return;}if(goblin.kind==='training')return;if(isDungeonEnemy(goblin)){if(['down','return'].includes(goblin.phase)){this.decay.clear(index);this.shadows.forgetFight(index);}if(goblin.phase==='stagger'&&now-goblin.changedAt>=this.poise.duration(index,goblin))this.phase(goblin,'recover',now);const previousTell=goblin.changedAt,previousGuardianPhase=goblin.kind==='vault-archon'?readGuardianTell(goblin.trail).phaseAt:0;this.vault.update(goblin,index,players,now,dt,(q,speed)=>this.step(goblin,q,speed,dt),(id,h,amount)=>{this.damage(id,h,amount,now,goblin,goblin.strike);},(id,h)=>this.confirmEvade(h,index,goblin,now),h=>this.isDodging(h,now),(q,blocked)=>{goblin.attackEvent=this.event('attack',q,goblin,now,0,blocked?'arrow-blocked':goblin.strike);},home);if(goblin.kind==='vault-archon'&&readGuardianTell(goblin.trail).phaseAt!==previousGuardianPhase)this.attackCount.set(index,0);if(goblin.phase==='tell'&&goblin.changedAt!==previousTell)this.attackCount.set(index,(this.attackCount.get(index)??0)+1);return;}
     const guardian=goblin.kind==='guardian',ranged=goblin.kind==='lookout'||goblin.kind==='sky-slinger';
     if(['return','down','reserve'].includes(goblin.phase)){this.decay.clear(index);this.shadows.forgetFight(index);}
