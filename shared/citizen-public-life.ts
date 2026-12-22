@@ -15,6 +15,7 @@ import {publicBenchSeats} from './island-social';
 import {islandProjectEntrance,projectComplete} from './island-planning';
 import {visitorShopPoint} from './capital-visitors';
 import {residentPresent} from './kingdom';
+import {worldDayProgress,worldDayDurationMs} from './day-night';
 
 type Stop={point:{x:number;z:number};activity:string;inside:boolean;seated:boolean;heading:number};
 /** Read-only choices: visible visits do not manufacture purchases, wages or extra citizens. */
@@ -22,10 +23,12 @@ export function citizenPublicStop(d:IslandDevelopment,c:HouseholdCitizen,slot:nu
  const site=citizenHomeSites(d).find(h=>h.id===c.home)!,home=islandCottageDoor(site),traits=citizenLeisureTraits(c);
  const options:NpcOpportunity<Stop>[]=[],offer=(key:string,point:Stop['point'],activity:string,base:number,weights:NpcOpportunity['weights'],seated=false,heading=180,inside=false)=>{if(!inside&&!residentLifeTargetSafe(d,point))return;options.push({key,value:{point,activity,inside,seated,heading},reason:activity,base:base+citizenHash(c.id+':'+slot+':'+key)%17,weights,distance:Math.hypot(point.x-home.x,point.z-home.z)});};
  const hasPublicSeats=publicBenchSeats(d).some(s=>s.placedAt<=at);const offset=(base:{x:number;z:number},seed:number)=>{const n=(index+seed)%16,a=n*Math.PI/4,r=2+Math.floor(n/8)*1.5;return {x:base.x+Math.cos(a)*r,z:base.z+2+Math.sin(a)*r};};
- offer('home',home,d.population.happiness<35?'Keeping close to home while conditions improve':'Taking some quiet time at home',d.population.happiness<35?57:15,{caution:12,sociability:-8},false,180,true);
+ const dayStart=Math.round(at-worldDayProgress(at)*worldDayDurationMs);
+ const firstMorning=slot===0&&c.joinedAt>=dayStart-worldDayDurationMs&&c.joinedAt<dayStart&&d.population.happiness>=35;
+ if(!firstMorning)offer('home',home,d.population.happiness<35?'Keeping close to home while conditions improve':'Taking some quiet time at home',d.population.happiness<35?57:15,{caution:12,sociability:-8},false,180,true);
  const friend=citizenCompanion(d,c,at),seat=citizenPublicSeats(d,at).get(c.id),quiet=quietLeisure(traits),favourite=favouritePublicSeat(d,traits,c.id,at),usualFull=!!favourite&&seat?.decor!==favourite.decor;if(seat)offer('bench',seat,friend?'Sitting near '+friend.name+' at our usual meeting spot':quiet&&!seat.square?(usualFull?'My usual seat is full / Reading at another quiet bench':'Reading at my favourite quiet bench'):usualFull?'Our usual table is full / Trying another public seat':'Taking a break at my favourite public seat',friend?95:quiet&&!seat.square?95:46,{caution:16,sociability:5},true,seat.heading);
  if(friend&&!seat){const host=[c,friend].sort((a,b)=>a.id.localeCompare(b.id))[0],hostSite=citizenHomeSites(d).find(h=>h.id===host.home);if(hostSite){const door=islandCottageDoor(hostSite),point={x:door.x+(host.id===c.id?-1.4:1.4),z:door.z+1.5};offer('friend-visit:'+host.id,point,host.id===c.id?'Spending time with '+friend.name+(hasPublicSeats?' / Our usual table is full':' / Looking for a place to meet'):'Visiting '+friend.name+' outside their home / Our usual table is full',72,{sociability:12,generosity:8});}}
- const squares=d.decor.filter(p=>(p.kind==='village-square'||p.kind==='residents-square')&&squareArrivalReady(p.placedAt,index+3,at)),publicSquare=squares.length?squares[index%squares.length]:undefined,square=offset(publicSquare??{x:-8,z:711},3);offer('square',square,publicSquare?'Meeting neighbours in the village square':'Meeting neighbours near the Town Hall',39,{sociability:25,generosity:12});
+ const squares=d.decor.filter(p=>(p.kind==='village-square'||p.kind==='residents-square')&&squareArrivalReady(p.placedAt,index+3,at)),publicSquare=squares.length?squares[index%squares.length]:undefined,square=offset(publicSquare??{x:-8,z:711},3);offer('square',square,publicSquare?'Meeting neighbours in the village square':'Meeting neighbours near the Town Hall',firstMorning?72:39,{sociability:25,generosity:12});
  for(const p of d.projects.filter(projectComplete)){
   const base=islandProjectEntrance(p),point=offset(base,citizenHash(p.id)%16);
   if(['blacksmith','tailor','potions','kitchen'].includes(p.id)){
