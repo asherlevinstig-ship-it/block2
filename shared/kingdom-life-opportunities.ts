@@ -21,5 +21,13 @@ export function kingdomLifeOpportunities(d:IslandDevelopment,person:{index:numbe
  if(dock&&index>=0&&index<4){const visit=merchantVisit(d,at),here=visit?.status==='docked'||visit?.status==='arriving';offer('dock-visit',dock,index,here?'Watching the merchant airship at the Dock':'Watching the sky routes from the Dock',here?43:28,{curiosity:16,sociability:14,ambition:12,caution:-8},'enterprise');}
  return out;
 }
-export function kingdomLifeAction(activity:string){return activity==='guard-practice'||activity==='equipment-care'?'train':activity==='dock-visit'?'enterprise':activity==='shopping-street'?'enterprise':activity==='workshop'?'workbench':activity==='socialise'||activity==='tavern'?'community':activity==='stroll'?'explore':activity;}
+export function kingdomLifeAction(activity:string,reason=''){
+ if(activity==='guard-practice'||activity==='equipment-care')return 'train';
+ if(activity==='dock-visit'||activity==='shopping-street')return 'enterprise';
+ if(activity==='workshop'||activity==='home-workbench')return 'workbench';
+ if(activity==='home-reading'||activity==='school'||activity==='bench'&&/reading/i.test(reason))return 'reading';
+ if(['socialise','tavern','home-hosting','home-visit','bench'].includes(activity))return 'community';
+ if(activity==='home-garden'||activity==='garden')return 'garden';
+ return activity==='stroll'?'explore':activity;
+}
 export function kingdomLifeMotion(activity:string,now:number,index=0){const phase=(Math.floor(now/1000)+index)%9;return activity==='guard-practice'?(phase<2?'Guard_Attack' as const:'Idle_LookAround' as const):activity==='equipment-care'?(phase<4?'Use_Item' as const:'Unarmed_Idle' as const):activity==='dock-visit'?'Idle_LookAround' as const:undefined;}
