@@ -1,3 +1,4 @@
+import {foodRecoveryNotice} from './food-recovery';
 import {buildingUpgradeNotice,stewardUpgradeStartNotice} from './steward-building-upgrades';
 import {newcomerWorkNotice} from './newcomer-work-notice';
 import {kingdomGrowthNotice} from './kingdom-growth-notice';
@@ -9,6 +10,8 @@ import {householdGuestNames} from './household-settlement';
 export const householdNoticeDuration=8000;
 /** Result banners are brief events. Saved inspection/departure animation may continue independently. */
 export function householdNotice(d:IslandDevelopment,now:number,ownIsland=false){
+ const recovery=ownIsland?foodRecoveryNotice(d,now):undefined;
+ if(recovery)return recovery;
  const arrival=ownIsland?namedHouseholdArrival(d,now,householdNoticeDuration):undefined;
  if(arrival){
   const names=arrival.names.join(' & ');
