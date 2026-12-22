@@ -1,3 +1,4 @@
+import {stewardSpecialityPlan} from './steward-speciality';
 import {kingdomCashPosition} from './kingdom-finance';
 import {automaticTradeEligible,automaticSupplySpare,preferLocalProduction,tradeBuildStamp,recordKingdomShipment} from './steward-repeat-trade';
 import {lodgeExportsEnabled} from './hunting-lodge';
@@ -155,10 +156,11 @@ export function contractNeeds(h:ContractHero,d:IslandDevelopment,at=Date.now()){
  if(forgeUpgradeNeed(d,'ironOre')>0&&!localSpecialistJob(d.resources,'ironOre'))add('ironOre',forgeUpgradeNeed(d,'ironOre'),'Upgrade the Master Forge');
  if(squareBenchNeeded(d))for(const [good,target]of [['heartwood',4],['ironOre',2]] as const)if(!localSpecialistJob(d.resources,good))add(good,target,'Furnish the residents square');
  const r=enterpriseRecipe(d);
- if(enterpriseActive(d)&&r&&d.hall.tier>=2&&hasIslandBuilding(d,r.building)&&marketStock(h,d,r.id)+d.market.listings.filter(l=>l.good===r.id&&!l.business).reduce((n,l)=>n+l.quantity,0)<enterpriseStockTarget(d,at))for(const g of Object.keys(r.cost) as ContractGood[])if(!localSpecialistJob(d.resources,g)&&!(g==='grain'&&farmhouseReady(d)))add(g,enterpriseReserve(d,g),'Craft '+r.name);
+ if(!food.shortage&&enterpriseActive(d)&&r&&d.hall.tier>=2&&hasIslandBuilding(d,r.building)&&marketStock(h,d,r.id)+d.market.listings.filter(l=>l.good===r.id&&!l.business).reduce((n,l)=>n+l.quantity,0)<enterpriseStockTarget(d,at))for(const g of Object.keys(r.cost) as ContractGood[])if(!localSpecialistJob(d.resources,g)&&!(g==='grain'&&farmhouseReady(d)))add(g,enterpriseReserve(d,g),'Craft '+r.name);
  const sites=builderSites(d);
  for(const [good,field,limit]of [['wood','needWood',60],['stone','needStone',30]] as const){const stockField=good==='wood'?'wood':'stone',needed=sites.filter(s=>s[field]>s[stockField]);add(good,Math.min(limit,needed.reduce((n,s)=>n+s[field]-s[stockField],0)),needed.length?'Build '+needed.slice(0,2).map(s=>s.name).join(' / '):'No unfinished blueprint',undefined,needed.length===1?needed[0].key:undefined);}
  const retail=retailProductionTargets(d,at);if(hasIslandBuilding(d,'potions')&&d.potions<retail.potions&&retail.herbs>d.herbs&&!localSpecialistJob(d.resources,'medicinal'))add('herbs',retail.herbs,'Replenish Potion Shop ingredients','potions');
+ const speciality=stewardSpecialityPlan(h,d,at);if(speciality.active&&d.steward.contracts?.workshops!==false)for(const need of speciality.imports)add(need.good,need.target,'Support '+speciality.name,need.workshop);
  for(const need of workshopSupplyNeeds(d,at))add(need.good,need.target,need.reason,need.workshop);
  if(d.alliances.supplies?.enabled)for(const g of alliedSupplyGoods){const t=d.alliances.supplies.goods[g.id];if(t.buy)add(g.id,Math.min(t.target,marketCapacity(h,d,g.id)),'Maintain agreed allied supplies');}
  const leather=tailorLeatherNeeded(h,d,at);
@@ -172,7 +174,7 @@ function dock(d:IslandDevelopment,slot:number){const p=d.projects.find(p=>p.id==
 export function receiveContractCargo(h:ContractHero,now:number){const d=islandDevelopment(h),c=d.steward.contracts,ship=c?.cargo;if(!c||!ship||ship.arriveAt>now)return false;if(!hasIslandBuilding(d,'airship-dock')||marketStock(h,d,ship.good)+ship.quantity>marketCapacity(h,d,ship.good)){const message=!hasIslandBuilding(d,'airship-dock')?'Paid cargo held safely · Restore the Airship Dock.':'Paid cargo held safely · Free storage space.';if(ship.state==='waiting'&&c.status===message)return false;ship.state='waiting';c.status=message;store(h,d);return true;}adjustMarketStock(h,d,ship.good,ship.quantity);recordToolStock(d,ship.good,ship.quantity,now,ship.maker,ship.supplierName);const equipped=equipGatheringTools(d,now);c.history.push({...(ship.maker?{maker:ship.maker}:{}),...(ship.workshop?{workshop:ship.workshop}:{}),...(ship.purpose?{purpose:ship.purpose}:{}),id:ship.id,at:now,good:ship.good,quantity:ship.quantity,gold:ship.gold,supplierName:ship.supplierName,...(ship.allied?{allied:true as const}:{})});c.history=c.history.slice(-8);c.status='Delivered '+ship.quantity+' '+marketGoods.find(g=>g.id===ship.good)!.name+' from '+ship.supplierName+(equipped?' · '+equipped+' residents equipped':'');delete c.cargo;recordKingdomShipment(d,ship,'import',ship.supplier,ship.supplierName,now,true);store(h,d);return true;}
 export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],now:number,tailorFill?:{requestId:number}){
  const d=islandDevelopment(buyer.hero),leather=tailorLeatherNeeded(buyer.hero,d,now);
- const c=d.steward.contracts??(leather?d.steward.contracts=readSupplyContracts({})!:automaticTradeEligible(d,buyer.hero.wood,now)?d.steward.contracts=readSupplyContracts({automatic:true,enabled:true,hourlyBudget:30,pricePercent:100,source:'market'})!:undefined);
+ const c=d.steward.contracts??(leather?d.steward.contracts=readSupplyContracts({})!:(automaticTradeEligible(d,buyer.hero.wood,now)||hasIslandBuilding(d,'airship-dock')&&stewardSpecialityPlan(buyer.hero,d,now).imports.length>0)?d.steward.contracts=readSupplyContracts({automatic:true,enabled:true,hourlyBudget:30,pricePercent:100,source:'market'})!:undefined);
  if(!c||c.cargo||(!c.enabled&&!leather)||!d.steward.enabled||(!tailorFill&&now<c.nextAt))return {changed:false};
  const request=tailorFill?activeTailorRequest(buyer.hero,d,now):undefined;
  if(tailorFill&&request?.id!==tailorFill.requestId)return {changed:false};
@@ -260,7 +262,7 @@ export function prepareContract(buyer:ContractParty,suppliers:ContractParty[],no
 /** Bounded authoritative transactions; both parties remain locked until their atomic save succeeds. */
 export async function runSupplyContracts(parties:ContractParty[],now:number,locks:Set<string>,save:(entries:[string,ContractHero][])=>Promise<unknown>,limit=8){
  let processed=0,failed=0;
- const due=parties.filter(p=>{if(locks.has(p.key))return false;const d=islandDevelopment(p.hero),c=d.steward.contracts;const visit=d.merchantRoute?.captain?.visit;return (visit?.outcome==='pending'&&visit.buyAt<=now)||(c?.cargo?c.cargo.arriveAt<=now:d.steward.enabled&&(c?.nextAt??0)<=now&&(c?.enabled||automaticTradeEligible(d,p.hero.wood,now)||tailorLeatherNeeded(p.hero,d,now)>0));});
+ const due=parties.filter(p=>{if(locks.has(p.key))return false;const d=islandDevelopment(p.hero),c=d.steward.contracts;const visit=d.merchantRoute?.captain?.visit;return (visit?.outcome==='pending'&&visit.buyAt<=now)||(c?.cargo?c.cargo.arriveAt<=now:d.steward.enabled&&(c?.nextAt??0)<=now&&(c?.enabled||automaticTradeEligible(d,p.hero.wood,now)||!c&&hasIslandBuilding(d,'airship-dock')&&stewardSpecialityPlan(p.hero,d,now).imports.length>0||tailorLeatherNeeded(p.hero,d,now)>0));});
  for(const buyer of due){
   if(processed>=limit)break;if(locks.has(buyer.key))continue;
   const incoming=islandDevelopment(buyer.hero).steward.contracts?.cargo,supplier=incoming&&parties.find(p=>p.id===incoming.supplier&&p.key!==buyer.key);
