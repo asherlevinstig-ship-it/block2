@@ -144,6 +144,7 @@ export function tailorImportStatus(h:ContractHero,d:IslandDevelopment,at:number)
 }
 
 export function contractNeeds(h:ContractHero,d:IslandDevelopment,at=Date.now()){
+ if(d.alliances.support?.cargo)return [];
  const result:{good:ContractGood;target:number;missing:number;maxPrice:number;reason:string;workshop?:SupplyWorkshop;project?:string}[]=[];
  const add=(good:ContractGood,target:number,reason='Maintain supply reserves',workshop?:SupplyWorkshop,project?:string)=>{const existing=result.find(v=>v.good===good);if(existing){existing.target=Math.max(existing.target,target);existing.missing=Math.max(0,existing.target-marketStock(h,d,good));return;}const missing=Math.max(0,target-marketStock(h,d,good));if(missing)result.push({good,target,missing,maxPrice:contractLimit(d,good),reason,...(project?{project}:{}),...(workshop?{workshop}:{})});};
  const food=foodSupplyPlan(d,at),bakery=bakerySupplyPlan(d,at);
@@ -164,7 +165,7 @@ export function contractNeeds(h:ContractHero,d:IslandDevelopment,at=Date.now()){
  if(leather)result.push({good:'leather',target:leather+marketStock(h,d,'leather'),missing:leather,maxPrice:Math.min(contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2)),reason:'Restock the Tailor',workshop:'tailor'});
  return (d.steward.contracts?.source==='allies'?result.filter(v=>alliedSupplyGoods.some(g=>g.id===v.good)&&d.alliances.supplies?.goods[v.good as AlliedSupplyGood].buy):result).filter(v=>v.missing>0);
 }
-export function contractBudget(d:IslandDevelopment,now:number){const c=d.steward.contracts;if(!c)return {spent:0,available:0};const spent=c.spending.filter(s=>s.at>now-3600000&&s.at<=now).reduce((n,s)=>n+s.gold,0),cash=kingdomCashPosition(d);return {spent,available:Math.max(0,Math.min(c.hourlyBudget-spent,cash.available-cash.payroll*2))};}
+export function contractBudget(d:IslandDevelopment,now:number){const c=d.steward.contracts;if(!c)return {spent:0,available:0};const spent=c.spending.filter(s=>s.at>now-3600000&&s.at<=now).reduce((n,s)=>n+s.gold,0)+(d.alliances.support?.spending.filter(s=>s.at>now-3600000&&s.at<=now).reduce((n,s)=>n+s.gold,0)??0),cash=kingdomCashPosition(d);return {spent,available:Math.max(0,Math.min(c.hourlyBudget-spent,cash.available-cash.payroll*2))};}
 function store(h:ContractHero,d:IslandDevelopment){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}
 function dock(d:IslandDevelopment,slot:number){const p=d.projects.find(p=>p.id==='airship-dock'&&hasIslandBuilding(d,'airship-dock'));if(!p)return;const q=islandProjectEntrance(p),o=kingdomOrigin(slot);return {x:o.x+q.x,z:o.z+q.z-700};}
 /** Arrival never charges again, and paid cargo waits safely if the dock or storage is unavailable. */

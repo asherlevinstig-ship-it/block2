@@ -22,7 +22,7 @@ export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:Fer
  const d=islandDevelopment(source.hero),g=d.adventurersGuild,o=g?.orders&&currentGuildBudget(g.orders,at);
  if(!o?.enabled)return {reason:'Standing orders are paused.'};
  if(!hasIslandBuilding(d,'adventurers-guild'))return {reason:'Waiting for a completed Adventurers Guild.'};
- if(g!.training||g!.mission)return {reason:'Finishing the current training or expedition.'};
+ if(g!.training||g!.mission||d.alliances.support?.defence)return {reason:'Finishing the current training or expedition.'};
  if(o.limit-o.spent<5)return {reason:'Hourly gold limit reached. Waiting for the next budget window.'};
  if(funds(d)<5)return {reason:'Waiting for treasury gold above reserves and outstanding wages.'};
  if(d.meals<2)return {reason:'Waiting for 2 stocked meals. The Guild will not dispatch without supplies.'};

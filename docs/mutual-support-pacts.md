@@ -1,0 +1,13 @@
+# Mutual Support Pacts
+
+At your Town Hall, open Alliances and offer a support pact to an existing ally. The recipient explicitly accepts. Either ruler can end it; ending the alliance also prevents new help.
+
+Enabled Stewards purchase small batches of timber, stone or meals from an ally's genuine surplus when food or construction needs them. Both kingdoms need completed docks and a scheduled ferry connection. Quantities are capped at eight per flight and support spending at 30 gold per rolling hour, within the ordinary import budget. Personal gold, protected wages and home supply reserves are untouched. Advanced supply permissions, seller prices and buyer price ceilings still apply. Ordinary imports and support deliveries share the spending limit and avoid ordering over an existing inbound shipment.
+
+Payment and stock removal commit together. A crate follows saved ferry legs; the buyer receives it only after arrival and with a working dock and available storage. Paid cargo survives cancellation and waits safely if delivery is blocked. The Steward displays the destination project or meal need, journey progress and the latest actual receipt. A short HUD notification announces new support activity.
+
+An accepted pact also permits Send outpost defender from Alliances. It needs an active ally Brightstone raid, enabled Stewards, a completed Guild, a free Novice-or-better member, 5 protected treasury gold and 2 spare meals. Standing orders must be paused. Saved outward and return bookings reserve the actual adventurer and Guild slot. Fieldwork resolves after four minutes at the destination; success depends on experience and is not guaranteed. The nearby adventurer is visible travelling and defending. This uses the existing timed expedition resolution, not a new real-time combat simulation.
+
+Only the exact raid and still-current pact can be resolved. Success clears that raid; failure leaves it active and the adventurer returns injured. Changed agreements or already-cleared raids lead to a safe return without combat rewards. Experience and recovery apply after the return journey. Atomic paired saves and shared kingdom locks prevent partial payments, duplicate receipts and partial raid resolution.
+
+Validation: focused pact, trade, budget, cancellation, save rollback, Guild reservation, visible actor plan, raid version and return tests, plus existing alliance, contract, mining and standing-order regression tests. Chrome fixture checks offer/pending/accept/active controls, payloads, desktop/mobile overflow and browser errors. These are controlled fixtures, not an observed full live end-to-end support journey.
