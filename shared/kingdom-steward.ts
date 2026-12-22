@@ -1,5 +1,5 @@
 import {advanceDirectionProject,directionProjectWork} from './direction-project';
-import {directionDetails,isKingdomDirection,directionWorkBias} from './kingdom-direction';
+import {cardWorkBias} from './kingdom-direction';
 import {observeFoodRecovery} from './food-recovery';
 import {firstMealNeedsCook} from './starting-meal';
 import {starterTradeAction,starterTradeWork} from './starting-island-trade';
@@ -135,7 +135,7 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
  if(firstMealNeedsCook(d,at)&&!tasks.some(task=>task.job==='cook'))add('cook',98,'Serve the new neighbours their first meal.');
  const starter=starterTradeWork(h,d,at);if(starter&&!tasks.some(task=>task.job===starter.job))tasks.push(starter);
  if(d.meals+d.bread*2>=mealGoal)for(const task of tasks)
-  if(task.priority<100)task.priority=Math.min(99,task.priority+directionWorkBias(s.direction,task.job));
+  if(task.priority<100)task.priority=Math.min(99,task.priority+cardWorkBias(s.cards,task.job));
  const projectJob=directionProjectWork(d);
  if(projectJob&&d.meals+d.bread*2>=food.meals&&(projectJob!=='shopkeeper'||hasIslandBuilding(d,'kitchen')&&!shopkeeperShortage(h,d,'kitchen'))&&!tasks.some(t=>t.job===projectJob))add(projectJob,96,'Working on our kingdom direction.',projectJob==='shopkeeper'?'kitchen':undefined);
  return tasks.sort((a,b)=>b.priority-a.priority);
@@ -154,16 +154,7 @@ export function advanceSteward(h:{wood:number;combatLoot?:string},d:IslandDevelo
 }
 export function startKingdomSteward(h:{combatLoot?:string},now=Date.now()){const d=islandDevelopment(h);if(d.steward.initializedAt)return false;d.steward.initializedAt=d.steward.nextAt=now;d.steward.enabled=true;d.steward.locks=d.residents.filter(w=>w.job!=='rest').map(w=>w.id);d.steward.status='Balanced automation enabled · Existing assigned jobs are locked for you.';const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return true;}
 export function stewardAction(h:Owner,payload:unknown,now=Date.now()){const p=payload as any;if(p?.action==='starting-island-trade')return starterTradeAction(h,p,now);if(typeof p?.action==='string'&&p.action.startsWith('development-'))return kingdomDevelopmentAction(h,p,now);if(typeof p?.action==='string'&&p.action.startsWith('initiative-'))return residentInitiativeAction(h,p,now);const fail=(message:string)=>({ok:false,message});if(typeof p?.action==='string'&&p.action.startsWith('business-'))return residentBusinessAction(h,p,now);if(!personalIslandRegion(h.x,h.z))return fail('Manage the Steward in your own kingdom.');const d=islandDevelopment(h);if(!hallBuilt(d))return fail('Complete the Town Hall to manage the Steward.');
- if(p?.action==='direction'){
-  if(!isKingdomDirection(p.direction))return fail('Choose a kingdom direction.');
-  const direction=directionDetails(p.direction)!;
-  d.steward.direction=direction.id;d.steward.focus=direction.focus;
-  d.steward.initializedAt||=now;d.steward.nextAt=now;
-  if(d.steward.directionProject?.direction!==direction.id)delete d.steward.directionProject;
-  advanceDirectionProject(h,d,now);
-  const book=readCombatLoot(h.combatLoot);book.island=d;h.combatLoot=JSON.stringify(book);
-  return {ok:true,message:direction.name+' selected. '+direction.work};
- }
+ if(p?.action==='direction')return fail('Your equipped philosophy cards guide the Steward. Change village values to change priorities.');
 if(p?.action==='visitor-reinvestment'){
  if(typeof p.enabled!=='boolean'||!hasIslandBuilding(d,'tailor'))return fail('Choose a plan after building the Tailor.');
  if(p.enabled)d.steward.reinvestShops=true;

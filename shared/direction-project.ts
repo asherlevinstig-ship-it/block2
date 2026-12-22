@@ -1,7 +1,7 @@
 import {mealCapacity} from './island-food';
 import {kingdomPopulation} from './kingdom-population';
 import {visitorDemand} from './capital-visitors';
-import {directionDetails} from './kingdom-direction';
+import {cardWorkFocus,directionFromCards,directionDetails} from './kingdom-direction';
 import {hallBuilt,cottageBuilt,cottageUnlocked,islandCottageSites,islandCottages,type IslandDevelopment} from './island-development';
 import {hasIslandBuilding,islandBuildingTypes} from './island-planning';
 import {builderSites,builderSite} from './resident-building';
@@ -14,8 +14,11 @@ import {stewardBuildSuggestion} from './steward-build-suggestion';
 
 /** Observe saved work only. This never places, funds or completes a building. */
 export function advanceDirectionProject(h:{wood?:number},d:IslandDevelopment,at:number){
- const direction=d.steward.direction;
- if(!direction||!hallBuilt(d) )return false;
+ const direction=directionFromCards(d.steward.cards);
+ if(d.steward.cards?.some(Boolean))d.steward.focus=cardWorkFocus(d.steward.cards);
+ if(d.steward.direction!==direction){if(!direction&&!d.steward.cards?.some(Boolean))d.steward.focus='balanced';d.steward.direction=direction;}
+ if(!direction){if(d.steward.directionProject){delete d.steward.directionProject;return true;}return false;}
+ if(!hallBuilt(d))return false;
  let p=d.steward.directionProject,changed=false;
  if(!p||p.direction!==direction){
   let target=direction==='trade'?'airship-dock':direction==='industry'&&d.resources&&d.resources.stone>d.resources.timber?'stoneworks':'lumberyard';
@@ -37,9 +40,6 @@ export function advanceDirectionProject(h:{wood?:number},d:IslandDevelopment,at:
  }
  const ready=directionProjectReady(d,p.target);
  if(ready&&!p.readyAt){p.readyAt=at;p.sales=d.visitors.sales;changed=true;}
- const crew=directionProjectWorkers(h,d,p.target,ready);
- const workers=[...new Set([...p.workers,...crew])].slice(-6);
- if(JSON.stringify(workers)!==JSON.stringify(p.workers)){p.workers=workers;changed=true;}
  if(!ready||!p.readyAt)return changed;
  if(direction==='trade'){
   const amount=Math.max(p.amount,d.visitors.sales-p.sales);
@@ -60,19 +60,27 @@ export function directionProjectReady(d:IslandDevelopment,target:string){
 /** Called after a paid worker successfully extracts actual material. */
 export function recordDirectionProduction(d:IslandDevelopment,job:string,amount:number,name:string,at:number){
  const p=d.steward.directionProject;
- if(!p||p.direction!==d.steward.direction||p.direction!=='industry'||p.completedAt||!p.readyAt||at<p.readyAt||!directionProjectReady(d,p.target)||job!==(p.target==='stoneworks'?'stone':'wood')||!Number.isFinite(amount)||amount<=0)return;
+ if(!p||p.direction!==directionFromCards(d.steward.cards)||p.direction!=='industry'||p.completedAt||!p.readyAt||at<p.readyAt||!directionProjectReady(d,p.target)||job!==(p.target==='stoneworks'?'stone':'wood')||!Number.isFinite(amount)||amount<=0)return;
  p.amount=Math.min(1e12,p.amount+amount);
  p.workers=[...p.workers.filter(w=>w!==name),name].slice(-6);
  if(p.amount>=12)p.completedAt=at;
 }
+/** Keep credit on the authoritative work clock, independent of client polling. */
+export function recordDirectionWorker(d:IslandDevelopment,job:string,target:string,name:string,at:number){
+ const p=d.steward.directionProject;
+ if(!p||p.direction!==directionFromCards(d.steward.cards)||p.completedAt||at<p.startedAt)return;
+ if(job==='build'&&(target===p.target||'cottage:'+target===p.target)||job==='shopkeeper'&&p.direction==='trade'&&p.readyAt){
+  p.workers=[...p.workers.filter(w=>w!==name),name].slice(-6);
+ }
+}
 export function directionProjectWork(d:IslandDevelopment){
  const p=d.steward.directionProject;
- if(!p||p.direction!==d.steward.direction||p.completedAt||!p.readyAt||!directionProjectReady(d,p.target))return;
+ if(!p||p.direction!==directionFromCards(d.steward.cards)||p.completedAt||!p.readyAt||!directionProjectReady(d,p.target))return;
  return p.direction==='industry'?(p.target==='stoneworks'?'stone':'wood'):p.direction==='trade'?'shopkeeper':undefined;
 }
 export function directionProjectView(h:{wood?:number},d:IslandDevelopment,at:number){
  const p=d.steward.directionProject;
- if(!p||p.direction!==d.steward.direction)return;
+ if(!p||p.direction!==directionFromCards(d.steward.cards))return;
  const direction=directionDetails(p.direction)!,goal=directionProjectGoal(p.direction),site=builderSites(d).find(s=>s.key===p.target),ready=directionProjectReady(d,p.target);
  const name=p.target.startsWith('cottage:')?islandCottageSites(d)[d.cottages.findIndex(c=>c.id===p.target.slice(8))]?.name??'Cottage':p.target.startsWith('home:')?'Neighbourhood Cottage':islandBuildingTypes.find(t=>t.id===p.target)?.name??p.target;
  const workers=directionProjectWorkers(h,d,p.target,ready);

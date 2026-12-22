@@ -9,7 +9,7 @@ import {planStewardEssentials} from './steward-essentials';
 
 const at=1800000000000;
 function town(direction:'industry'|'trade'|'village'){
- const d=readIslandDevelopment({hall:{tier:2,wood:30,builtAt:1},kingdom:{homeArrivalAt:1},economy:{startedAt:1,treasury:400},steward:{direction,enabled:true,initializedAt:1,reserve:20},meals:24,vegetables:20,stone:30});
+ const d=readIslandDevelopment({hall:{tier:2,wood:30,builtAt:1},kingdom:{homeArrivalAt:1},economy:{startedAt:1,treasury:400},steward:{cards:[direction==='trade'?'trade-builds-bridges':direction==='industry'?'earn-your-place':'everyone-has-a-home'],enabled:true,initializedAt:1,reserve:20},meals:24,vegetables:20,stone:30});
  d.residents.forEach((w,i)=>{w.present=i===0;w.hunger=w.rest=100;});d.cottages[0].wood=20;d.cottages[0].builtAt=1;
  d.projects=[{id:'kitchen',x:15,z:675,rotation:0,wood:25,stone:12,builtAt:1,placedAt:1},{id:'vegetable-patch',x:-34,z:710,rotation:0,wood:12,stone:4,builtAt:1,placedAt:1}];
  return d;
@@ -39,7 +39,7 @@ test('village needs a real occupant and a cancelled blueprint can be placed agai
  d.cottages[1].wood=20;d.cottages[1].builtAt=at+1;advanceDirectionProject(h,d,at+2);assert(!p.completedAt);
  d.residents[1].present=true;advanceDirectionProject(h,d,at+3);assert(p.completedAt);assert.match(directionProjectView(h,d,at+4)!.detail,/1 neighbours living/);
  const other=town('industry');advanceDirectionProject(h,other,at);assert(directionProjectView(h,other,at)!.place);
- other.steward.direction='trade';advanceDirectionProject(h,other,at+1);assert.equal(other.steward.directionProject!.target,'airship-dock');assert.equal(other.steward.directionProject!.amount,0);
+ other.steward.cards=[null,'trade-builds-bridges'];advanceDirectionProject(h,other,at+1);assert.equal(other.steward.directionProject!.target,'airship-dock');assert.equal(other.steward.directionProject!.amount,0);
  assert.equal(readDirectionProject({direction:'bogus',target:'lumberyard',startedAt:at}),undefined);
 });
 test('project staffing adds real work while emergency meals and paused help remain visible',()=>{

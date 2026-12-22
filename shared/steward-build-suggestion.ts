@@ -12,7 +12,7 @@ import {startingIslandProject} from './starting-island-landmark';
 import {farmhouseReady} from './farmhouse';
 import {discoveredDeposit} from './island-deposits';
 import {citizenHouseComplete,citizenHouseLimit} from './citizen-housing-model';
-import {directionBuildings,directionDetails} from './kingdom-direction';
+import {directionFromCards,directionBuildings,directionDetails} from './kingdom-direction';
 import {localSpecialistJob} from './kingdom-specialities';
 
 const benefits:Record<string,string>={
@@ -63,7 +63,7 @@ export function stewardBuildSuggestion(h:{wood?:number},d:IslandDevelopment,at:n
   return building('granary','More neighbours need a larger food store.');
  if(canPlanStartingCottage(d)&&startingCottageSupplies(h,d).ready)
   return {id:'home:new',name:'Neighbourhood Cottage',benefit:'Room for three neighbours.',reason:'Your first trade can help a new household settle here.',wood:30,stone:10,state:'suggested'};
- const direction=directionDetails(d.steward.direction);
+ const direction=directionDetails(directionFromCards(d.steward.cards));
  let guided:StewardBuildSuggestion|undefined;
  if(direction&&portions>=food.meals)for(const id of directionBuildings(direction.id,d.resources)){
   if(id==='tailor'&&!hasIslandBuilding(d,'hunting-lodge')&&!d.steward.contracts?.enabled)continue;

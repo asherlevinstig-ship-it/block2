@@ -1,3 +1,4 @@
+import {planIslandBuilding} from './island-planning';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readIslandDevelopment,cottageBuilt,islandDevelopment} from './island-development';
@@ -50,7 +51,10 @@ test('growth messages count completed real move-ins and expire without replaying
 test('earned success becomes a built home and a real newcomer through ordinary workers, equally offline',()=>{
  const d=fixture();d.steward.cards=['everyone-has-a-home'];
  const make=()=>({name:'Growth test',x:8,z:704,wood:0,gold:77,health:100,rideMode:'off',castAt:0,woodcutTree:'',combatLoot:JSON.stringify({version:1,island:d})});
- const online=make(),offline=make();let sawTimber=false,sawBlueprint=false,sawRoad=false;
+ const online=make();let placed=false;
+ for(let x=-34;x<=38&&!placed;x+=6)for(let z=670;z<=730&&!placed;z+=6)if(!placementReason(d,'cottage:brook',x,z,0)){assert(planIslandBuilding(online,{id:'cottage:brook',x,z,rotation:0},at).ok);placed=true;}
+ assert(placed,'The player chooses a legal cottage site before residents do the work');
+ const offline=structuredClone(online);let sawTimber=false,sawBlueprint=false,sawRoad=false;
  for(let elapsed=30000;elapsed<=1200000;elapsed+=30000){advanceResidents(online,at+elapsed);const state=islandDevelopment(online);sawTimber||=state.residents.some(w=>!!w.timberDelivery?.amount);sawBlueprint||=!!state.cottages[3].layout&&!state.cottages[3].builtAt;sawRoad||=!!state.constructionRoads?.tasks.some(t=>t.id==='cottage:brook'&&t.state==='done');}
  advanceResidents(offline,at+1200000);const end=islandDevelopment(online);
  const sameGrowth=(state:ReturnType<typeof islandDevelopment>)=>{const copy=structuredClone(state);for(const w of copy.residents)if(w.mind)delete w.mind.leisure;return copy;};

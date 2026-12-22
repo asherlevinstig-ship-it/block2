@@ -1,12 +1,13 @@
 import type {IslandResources} from './island-resources';
 import {resourceGrade} from './island-resources';
 import {kingdomSpeciality} from './kingdom-specialities';
+import {kingdomFocusCards,type FocusLoadout} from './kingdom-focus-model';
 
 export const kingdomDirections=[
  {id:'trade',name:'Trade hub',art:'airship-dock',focus:'prosperity',
   description:'Serve customers. Sell your surplus.',
   work:'Shops, hospitality and deliveries.',
-  policies:['trade-builds-bridges','fortune-favours-bold']},
+  policies:['trade-builds-bridges']},
  {id:'village',name:'Welcoming village',art:'cottage',focus:'comfort',
   description:'Make room for neighbours and shared spaces.',
   work:'Homes, meals and furnishings.',
@@ -14,11 +15,34 @@ export const kingdomDirections=[
  {id:'industry',name:'Industry centre',art:'blacksmith',focus:'growth',
   description:'Turn local materials into useful goods.',
   work:'Gathering, workshops and construction.',
-  policies:['earn-your-place','knowledge-is-wealth']}
+  policies:['earn-your-place']}
 ] as const;
 export type KingdomDirection=typeof kingdomDirections[number]['id'];
 export function isKingdomDirection(value:unknown):value is KingdomDirection{return kingdomDirections.some(d=>d.id===value);}
 export function directionDetails(id:KingdomDirection|undefined){return kingdomDirections.find(d=>d.id===id);}
+
+/** A featured project follows equipped cards; other values retain their existing philosophy planners. */
+export function directionFromCards(cards:FocusLoadout|undefined):KingdomDirection|undefined{
+ const equipped=[...new Set(cards?.filter(Boolean)??[])];
+ const ranked=kingdomDirections.map(direction=>({id:direction.id,matches:equipped.filter(id=>(direction.policies as readonly string[]).includes(id!))})).filter(d=>d.matches.length);
+ ranked.sort((a,b)=>b.matches.length-a.matches.length||equipped.indexOf(a.matches[0])-equipped.indexOf(b.matches[0]));
+ return ranked[0]?.id;
+}
+/** All card purposes contribute, including defence, learning, exploration and cultivation. */
+export function cardWorkBias(cards:FocusLoadout|undefined,job:string){
+ const amount=[...new Set(cards?.filter(Boolean)??[])].reduce((sum,id)=>{
+  const card=kingdomFocusCards.find(c=>c.id===id);
+  return sum+(card?(card.actions as Record<string,number>)[job]??0:0);
+ },0);
+ return Math.max(-6,Math.min(6,amount));
+}
+export function cardWorkFocus(cards:FocusLoadout|undefined):'balanced'|'growth'|'prosperity'|'comfort'{
+ const first=cards?.find(Boolean);
+ if(first==='everyone-has-a-home')return 'comfort';
+ if(first==='trade-builds-bridges'||first==='fortune-favours-bold')return 'prosperity';
+ if(first==='earn-your-place'||first==='strength-protects')return 'growth';
+ return 'balanced';
+}
 
 export function recommendedDirection(resources:IslandResources|undefined):KingdomDirection{
  if(!resources)return 'trade';
