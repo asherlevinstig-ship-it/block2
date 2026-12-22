@@ -1,3 +1,4 @@
+import {kingdomCharacterFit} from './kingdom-personality';
 import {residentVisitorPreference,visitorPreferenceFit,preferenceLabels} from './visitor-preferences';
 import {demandHouseholdJob} from './demand-employment';
 import {completeTravellingVisitor} from './supplier-visitors';
@@ -118,7 +119,7 @@ export async function advanceHouseholdTravelShopping(parties:MigrationParty[],lo
     const persona=old.personalityProfile??seededNpcPersonality(old.id),preference=residentVisitorPreference(persona),homeFit=visitorPreferenceFit(d,preference,at),local=residentShopOffers(d,at),home=citizenHomeSites(d).find(h=>h.id===old.home);if(!home)continue;
     const choices:{trip:ResidentTravelShopping;host:MigrationParty;score:number}[]=[];
     for(const id of destinations){
-     const p=byId.get(id);if(!p||locks.has(p.key))continue;const target=get(p);if(!hallBuilt(target)||kingdomSafety(target,at)<85)continue;const attraction=(visitorPreferenceFit(target,preference,at)-homeFit)*.08;
+     const p=byId.get(id);if(!p||locks.has(p.key))continue;const target=get(p);if(!hallBuilt(target)||kingdomSafety(target,at)<85)continue;const attraction=(visitorPreferenceFit(target,preference,at)-homeFit)*.08+kingdomCharacterFit(target,persona,at)-kingdomCharacterFit(d,persona,at);
      for(const offer of residentShopOffers(target,at)){
       const loyalty=shopPreference(old.mobility?.shopMemories,p.id,offer.store,offer.price,at);if(loyalty.blocked)continue;
       const favourite=offer.store==='kitchen'&&loyalty.returning&&persona.sociability>=60&&(old.work?.savings??0)>=offer.price+15&&d.population.shopping.packedMeals<Math.max(1,d.population.households);

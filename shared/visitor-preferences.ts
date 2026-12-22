@@ -1,3 +1,4 @@
+import {kingdomPersonality} from './kingdom-personality';
 import {projectComplete} from './island-planning';
 import type {IslandDevelopment} from './island-development';
 import type {NpcPersonality} from './npc-decisions';
@@ -14,5 +15,6 @@ export function visitorPreferenceFit(d:IslandDevelopment,p:VisitorPreference,at:
  const a=visitorAttractions(d,at),built=(id:string)=>d.projects.some(v=>v.id===id&&projectComplete(v)&&v.builtAt>0&&v.builtAt<=at),shops=d.projects.filter(v=>projectComplete(v)&&v.builtAt>0&&v.builtAt<=at&&['kitchen','bakery','tavern','tailor','blacksmith','potions'].includes(v.id)&&d.visitors.shelves[v.id as keyof typeof d.visitors.shelves]?.stock>0&&d.visitors.shelves[v.id as keyof typeof d.visitors.shelves].stockedAt<=at).length,cards=d.steward.cards??[];
  const base=p==='shopping'?Math.min(80,shops*20):p==='safety'?a.safe:p==='company'?Math.min(100,a.amenities*12+(a.welcoming?40:0)):a.equipped?60+(built('adventurers-guild')?30:0):0;
  const cultural=p==='shopping'?shops>0&&cards.includes('trade-builds-bridges'):p==='safety'?a.safe>=70&&built('guard-post')&&cards.includes('strength-protects'):p==='company'?a.welcoming&&cards.includes('no-one-left-behind'):a.equipped&&built('adventurers-guild')&&cards.includes('fortune-favours-bold');
- return Math.min(100,base+(cultural?5:0));
+ const traits=Object.fromEntries(kingdomPersonality(d,at).map(t=>[t.id,t.score])),earned=base<=0?0:p==='shopping'?traits.mercantile*.06:p==='company'||p==='safety'?traits.kind*.08-traits.aggressive*.12:traits.aggressive*.04+traits.scholarly*.04;
+ return Math.max(0,Math.min(100,base+(cultural?5:0)+earned));
 }
