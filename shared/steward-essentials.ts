@@ -22,7 +22,7 @@ export function planStewardEssentials(d:IslandDevelopment,at:number){
  const s=d.steward,settled=d.residents.filter((w,i)=>residentPresent(d,i)&&w.migration!=='departing'&&!(w.migration==='arriving'&&at-w.migrationAt<migrationDuration));
  if(!s.enabled||!s.initializedAt||at<s.initializedAt||!hallBuilt(d)||!d.kingdom.startedAt||!d.economy.startedAt||!s.enterprise?.startedAt||at<s.enterprise.startedAt||!settled.length||d.kingdom.founding?.opening&&!d.kingdom.founding.opening.ack||builderSites(d).length||!settled.some(w=>!s.locks.includes(w.id)&&w.job!=='guard'))return;
  const cash=kingdomCashPosition(d);if(cash.arrears||cash.available<Math.max(24,cash.payroll*2+12))return;
- const id=essentialBuildings.find(id=>!hasIslandBuilding(d,id)&&!(id==='vegetable-patch'&&farmhouseReady(d)));if(!id||d.projects.some(p=>p.id===id)||s.essentialPlans?.includes(id))return;
+ const id=essentialBuildings.find(id=>!hasIslandBuilding(d,id)&&!(id==='vegetable-patch'&&farmhouseReady(d)));if(!id||s.directionProject?.direction===s.direction&&s.directionProject?.target===id&&!s.directionProject.completedAt||d.projects.some(p=>p.id===id)||s.essentialPlans?.includes(id))return;
  // A second household shares growing and cooking before hunger becomes active.
  if(id==='kitchen'&&settled.length<2)return;
  const base=id==='airship-dock'?{x:-28,z:701}:id==='vegetable-patch'?{x:-34,z:710}:{x:-24,z:684},points=[base];

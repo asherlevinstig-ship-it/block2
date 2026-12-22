@@ -4,6 +4,7 @@ import {residentPresent,migrationDuration} from './kingdom';
 import {kingdomPopulation} from './kingdom-population';
 import {kingdomFinance} from './kingdom-finance';
 import {mealCapacity} from './island-food';
+import {builderSites} from './resident-building';
 import {planStewardHousing} from './steward-housing';
 import {planDemandDevelopment} from './demand-development';
 import {planPhilosophyDevelopment} from './philosophy-development';
@@ -26,7 +27,9 @@ export function kingdomExpansion(d:IslandDevelopment,at:number){
 
 /** One existing planner wins a site; builders and the normal migration clock do the work. */
 export function planKingdomExpansion(h:{wood:number;combatLoot?:string},d:IslandDevelopment,at:number){
- const growth=kingdomExpansion(d,at);
+ const growth=kingdomExpansion(d,at),project=d.steward.directionProject;
+ // The player chooses the direction project's site before optional expansion resumes.
+ if(project&&project.direction===d.steward.direction&&!project.completedAt&&!project.readyAt&&!builderSites(d).some(s=>s.key===project.target))return growth;
  if(d.steward.foodworksDemoAt){planFoodworksPreview(d,at);if(d.steward.foodworksDemoAt)return {...growth,bootstrap:false,ready:false};}
  if(growth.bootstrap){planStewardHousing(d,at);planDemandDevelopment(h,d,at);planPhilosophyDevelopment(d,at);return growth;}
  if(!growth.ready)return growth;
