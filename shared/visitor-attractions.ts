@@ -1,3 +1,4 @@
+import type {VisitorPreference} from './visitor-preferences';
 import type {IslandDevelopment} from './island-development';
 import {kingdomSafety} from './kingdom-standing';
 import {islandBuildingTypes} from './island-building-types';
@@ -11,9 +12,9 @@ export function visitorAttractions(d:IslandDevelopment,at:number){
 }
 /** Only real, stocked destinations offered by demand are eligible. This chooses
  * motives and a destination, never creates goods, visitors or money. */
-export function chooseVisitorAttraction<T extends {id:string}>(d:IslandDevelopment,shops:T[],id:number,at:number,select:(shops:T[])=>T|undefined){
+export function chooseVisitorAttraction<T extends {id:string}>(d:IslandDevelopment,shops:T[],id:number,at:number,select:(shops:T[])=>T|undefined,preference?:VisitorPreference){
  if(!shops.length)return;const a=visitorAttractions(d,at),food=shops.filter(s=>['kitchen','bakery','tavern'].includes(s.id)),supplies=shops.filter(s=>['blacksmith','potions'].includes(s.id)),choices:{purpose:VisitorPurpose;shops:T[]}[]=[{purpose:'shopper',shops},{purpose:'shopper',shops}];
  if(a.welcoming&&food.length)choices.push({purpose:'guest',shops:food});
  if(a.equipped&&supplies.length)choices.push({purpose:'adventurer',shops:supplies});
- const choice=choices[Math.max(0,id)%choices.length],shop=select(choice.shops);return shop?{shop,purpose:choice.purpose}:undefined;
+ const preferred=preference==='company'?'guest':preference==='adventure'||preference==='safety'?'adventurer':preference==='shopping'?'shopper':undefined;const choice=(preferred?choices.find(c=>c.purpose===preferred):undefined)??choices[Math.max(0,id)%choices.length],shop=select(choice.shops);return shop?{shop,purpose:choice.purpose}:undefined;
 }

@@ -14,6 +14,16 @@ import {advanceResidentEconomy,treasuryForecast} from './resident-economy';
 import {advanceResidentFurnishing} from './resident-furnishing';
 import type {MigrationParty} from './resident-migration';
 const now=10000000,save=async()=>{};
+test('sociable shoppers choose the more welcoming reachable kingdom, but never an empty shop',async()=>{
+ for(const empty of [false,true]){
+  const f=setup(),rival:MigrationParty={...f.host,id:'c',key:'owner-c',slot:2,hero:{...f.host.hero}};
+  edit(f.source,d=>{Object.assign(d.residents[0].personality!,{sociability:95,caution:20,curiosity:10,ambition:10});});
+  for(const p of [f.host,rival])edit(p,d=>{d.population.happiness=90;d.projects.push({id:'kitchen',x:-34,z:686,rotation:0,wood:25,stone:12,builtAt:1,placedAt:1});});
+  edit(rival,d=>{d.worldSlot=2;d.decor=[{id:'garden',kind:'garden',x:14,z:710,rotation:0,placedAt:1},{id:'bench',kind:'bench',x:18,z:713,rotation:0,placedAt:1}];if(empty)d.visitors.shelves.potions.stock=0;});
+  await advanceTravelShopping([...f.parties,rival],f.locks,save,now);
+  const trip=islandDevelopment(f.source.hero).residents[0].travelShopping!;assert(trip);assert.equal(trip.destination,empty?'b':'c');if(!empty)assert.match(trip.reason,/welcoming places/);assert.equal(islandDevelopment(f.source.hero).residents[0].savings,20);
+ }
+});
 function setup(){const a=readIslandDevelopment(),b=readIslandDevelopment();for(const [slot,d]of [a,b].entries()){d.worldSlot=slot;d.kingdom.publicId=slot?'b':'a';d.kingdom.publicName=slot?'B Kingdom':'A Kingdom';d.hall={wood:30,builtAt:1,tier:3,upgradedAt:1};d.kingdom.startedAt=d.kingdom.lastAt=now;d.kingdom.nextArrivalAt=now+9999999;d.residents.forEach(w=>w.present=false);}a.cottages[0].wood=20;a.cottages[0].builtAt=1;Object.assign(a.residents[0],{present:true,job:'rest',assignedAt:now,lastAt:now,hunger:90,rest:90,savings:20,migration:'',personality:{sociability:50,curiosity:50,caution:50,ambition:50,diligence:50,generosity:50}});b.projects=[{id:'potions',x:15,z:675,rotation:0,wood:25,stone:15,builtAt:1,placedAt:1}];Object.assign(b.visitors.shelves.potions,{stock:2,stockedAt:1,price:3});const source:MigrationParty={id:'a',key:'owner-a',slot:0,hero:{name:'A',wood:0,combatLoot:JSON.stringify({version:1,island:a})}},host:MigrationParty={id:'b',key:'owner-b',slot:1,hero:{name:'B',wood:0,combatLoot:JSON.stringify({version:1,island:b})}};return {source,host,parties:[source,host],locks:new Set<string>()};}
 function edit(p:MigrationParty,f:(d:ReturnType<typeof islandDevelopment>)=>void){const d=islandDevelopment(p.hero);f(d);p.hero.combatLoot=JSON.stringify({...JSON.parse(p.hero.combatLoot!),island:d});}
 test('affordable unavailable-local goods create a real round trip without moving home or spending early',async()=>{const f=setup();await advanceTravelShopping(f.parties,f.locks,save,now);const d=islandDevelopment(f.source.hero),w=d.residents[0],t=w.travelShopping!;assert(t);assert.equal(t.destination,'b');assert.equal(w.present,true);assert.equal(w.job,'rest');assert.equal(w.savings,20);assert.equal(w.goods.potions,0);assert(t.outbound.departureAt>=now+60000);assert(t.buyAt>t.outbound.arrivalAt);assert(t.inbound.departureAt>t.buyAt);assert(t.endAt>t.inbound.arrivalAt);assert(readTravelShopping(t));assert.equal(islandDevelopment(f.host.hero).visitors.shelves.potions.stock,2);});
