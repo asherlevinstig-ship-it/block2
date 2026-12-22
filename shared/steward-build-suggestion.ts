@@ -11,7 +11,9 @@ import {settlerHome} from './household-settlement';
 import {startingIslandProject} from './starting-island-landmark';
 import {farmhouseReady} from './farmhouse';
 import {discoveredDeposit} from './island-deposits';
-import {citizenHouseComplete} from './citizen-housing-model';
+import {citizenHouseComplete,citizenHouseLimit} from './citizen-housing-model';
+import {directionBuildings,directionDetails} from './kingdom-direction';
+import {localSpecialistJob} from './kingdom-specialities';
 
 const benefits:Record<string,string>={
  kitchen:'Cooks prepare meals for your neighbours.',
@@ -21,7 +23,16 @@ const benefits:Record<string,string>={
  granary:'Store up to 60 vegetables and 24 meals.',
  farmhouse:'Farmers grow grain for food and flour.',
  mill:'Millers turn grain into flour.',
- bakery:'Bakers turn flour into bread.'
+ bakery:'Bakers turn flour into bread.',
+ tavern:'A place to meet neighbours and serve paying customers.',
+ tailor:'Make and sell clothing to visiting shoppers.',
+ inn:'Host paying travellers in two guest rooms.',
+ 'hunting-lodge':'Hunters supply hides and cured leather.',
+ 'trading-house':'Earn 25% more gold from merchant sales.',
+ blacksmith:'Craft tools and equipment from your ore.',
+ 'herb-garden':'Grow herbs for medicine and brewing.',
+ potions:'Brew potions from your herb supply.',
+ school:'Teachers help residents learn practical skills.'
 };
 export type StewardBuildSuggestion={id:string;name:string;benefit:string;reason:string;wood:number;stone:number;state:'suggested'|'building';delivered?:number;total?:number};
 
@@ -52,12 +63,25 @@ export function stewardBuildSuggestion(h:{wood?:number},d:IslandDevelopment,at:n
   return building('granary','More neighbours need a larger food store.');
  if(canPlanStartingCottage(d)&&startingCottageSupplies(h,d).ready)
   return {id:'home:new',name:'Neighbourhood Cottage',benefit:'Room for three neighbours.',reason:'Your first trade can help a new household settle here.',wood:30,stone:10,state:'suggested'};
+ const direction=directionDetails(d.steward.direction);
+ let guided:StewardBuildSuggestion|undefined;
+ if(direction&&portions>=food.meals)for(const id of directionBuildings(direction.id,d.resources)){
+  if(id==='tailor'&&!hasIslandBuilding(d,'hunting-lodge')&&!d.steward.contracts?.enabled)continue;
+  if(id==='blacksmith'&&d.survey.iron<2&&localSpecialistJob(d.resources,'ironOre')!=='stone'&&!d.steward.contracts?.enabled)continue;
+  if(id==='tavern'&&d.herbs===0&&!hasIslandBuilding(d,'herb-garden')&&!discoveredDeposit(d,'gardener'))continue;
+  guided=building(id,direction.name+' focus. '+direction.work);
+  if(guided)break;
+ }
+ if(guided&&direction?.id!=='village')return guided;
  const incoming=d.population.visit&&d.population.visit.endAt>at||d.residents.some(w=>w.incoming||w.migration==='arriving'&&at<w.migrationAt+60000);
  const empty=d.cottages.some((c,i)=>cottageBuilt(c)&&!d.residents[i].present)||!!settlerHome(d,population.households);
  if(!incoming&&!empty&&portions>=Math.min(food.capacity,Math.max(3,population.foodPerBreak*2))){
   const i=d.cottages.findIndex((c,i)=>cottageUnlocked(d,i)&&!c.cancelled&&!cottageBuilt(c)&&!cottagePlaced(d,i));
   if(i>=0)return {id:'cottage:'+d.cottages[i].id,name:islandCottageSites(d)[i].name,benefit:'A home for new neighbours.',reason:'Your homes are occupied. Make room for the next arrival.',wood:20,stone:0,state:'suggested'};
+  if(direction?.id==='village'&&d.hall.tier>=2&&(d.population.housing?.homes.length??0)<citizenHouseLimit&&(d.population.housing?.sequence??0)<999999)
+   return {id:'home:new',name:'Neighbourhood Cottage',benefit:'Room for three neighbours.',reason:'Make room for another household.',wood:30,stone:10,state:'suggested'};
  }
+ if(guided)return guided;
  const local=startingIslandProject(d);
  if(local)return building(local.building.id,local.landmark.advice);
  if(portions<food.meals)return;

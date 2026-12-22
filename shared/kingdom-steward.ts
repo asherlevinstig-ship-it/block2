@@ -1,3 +1,4 @@
+import {directionDetails,isKingdomDirection,directionWorkBias} from './kingdom-direction';
 import {observeFoodRecovery} from './food-recovery';
 import {firstMealNeedsCook} from './starting-meal';
 import {starterTradeAction,starterTradeWork} from './starting-island-trade';
@@ -132,6 +133,8 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
  if(!cashLow)for(const job of demandStaffing(d,at))if((service.busyBakery||job!=='miller'&&job!=='baker')&&tasks.some(t=>t.job===job))add(job,73,'Help meet sustained shop demand after essential jobs are covered.',undefined,dayShift);
  if(firstMealNeedsCook(d,at)&&!tasks.some(task=>task.job==='cook'))add('cook',98,'Serve the new neighbours their first meal.');
  const starter=starterTradeWork(h,d,at);if(starter&&!tasks.some(task=>task.job===starter.job))tasks.push(starter);
+ if(d.meals+d.bread*2>=mealGoal)for(const task of tasks)
+  if(task.priority<100)task.priority=Math.min(99,task.priority+directionWorkBias(s.direction,task.job));
  return tasks.sort((a,b)=>b.priority-a.priority);
 }
 function present(d:IslandDevelopment,i:number,at:number){const w=d.residents[i];return residentPresent(d,i)&&w.migration!=='departing'&&!(w.migration==='arriving'&&at-w.migrationAt<migrationDuration);}
@@ -147,7 +150,16 @@ export function advanceSteward(h:{wood:number;combatLoot?:string},d:IslandDevelo
  recoverCourierOrders(d);s.status=payroll>budget?'Committed jobs exceed the protected payroll budget. Review locks or fund the treasury.':budget<3?'Reserve protected · Fund the Town Hall treasury to employ residents.':!tasks.length?'Kingdom needs are covered · Residents may rest.':changes?'Automatic staffing updated · '+tasks[0].reason:'Monitoring supplies, blueprints and resident needs.';if(tasks.length&&available.length&&!changes&&!available.some(({w})=>same(w,tasks[0])))s.status=budget>=3?'Waiting for a rested, unlocked resident · '+tasks[0].reason:s.status;if(s.status==='Monitoring supplies, blueprints and resident needs.'&&tasks[0]?.reason.startsWith('Low treasury buffer'))s.status=tasks[0].reason;if(!hasIslandBuilding(d,'kitchen')&&available.some(({w})=>w.hunger<50))s.status='Food service needed · Place a Kitchen blueprint; the Steward will staff it when built.';return true;
 }
 export function startKingdomSteward(h:{combatLoot?:string},now=Date.now()){const d=islandDevelopment(h);if(d.steward.initializedAt)return false;d.steward.initializedAt=d.steward.nextAt=now;d.steward.enabled=true;d.steward.locks=d.residents.filter(w=>w.job!=='rest').map(w=>w.id);d.steward.status='Balanced automation enabled · Existing assigned jobs are locked for you.';const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return true;}
-export function stewardAction(h:Owner,payload:unknown,now=Date.now()){const p=payload as any;if(p?.action==='starting-island-trade')return starterTradeAction(h,p,now);if(typeof p?.action==='string'&&p.action.startsWith('development-'))return kingdomDevelopmentAction(h,p,now);if(typeof p?.action==='string'&&p.action.startsWith('initiative-'))return residentInitiativeAction(h,p,now);const fail=(message:string)=>({ok:false,message});if(typeof p?.action==='string'&&p.action.startsWith('business-'))return residentBusinessAction(h,p,now);if(!personalIslandRegion(h.x,h.z))return fail('Manage the Steward in your own kingdom.');const d=islandDevelopment(h);if(!hallBuilt(d))return fail('Complete the Town Hall to manage the Steward.');if(p?.action==='visitor-reinvestment'){
+export function stewardAction(h:Owner,payload:unknown,now=Date.now()){const p=payload as any;if(p?.action==='starting-island-trade')return starterTradeAction(h,p,now);if(typeof p?.action==='string'&&p.action.startsWith('development-'))return kingdomDevelopmentAction(h,p,now);if(typeof p?.action==='string'&&p.action.startsWith('initiative-'))return residentInitiativeAction(h,p,now);const fail=(message:string)=>({ok:false,message});if(typeof p?.action==='string'&&p.action.startsWith('business-'))return residentBusinessAction(h,p,now);if(!personalIslandRegion(h.x,h.z))return fail('Manage the Steward in your own kingdom.');const d=islandDevelopment(h);if(!hallBuilt(d))return fail('Complete the Town Hall to manage the Steward.');
+ if(p?.action==='direction'){
+  if(!isKingdomDirection(p.direction))return fail('Choose a kingdom direction.');
+  const direction=directionDetails(p.direction)!;
+  d.steward.direction=direction.id;d.steward.focus=direction.focus;
+  d.steward.initializedAt||=now;d.steward.nextAt=now;
+  const book=readCombatLoot(h.combatLoot);book.island=d;h.combatLoot=JSON.stringify(book);
+  return {ok:true,message:direction.name+' selected. '+direction.work};
+ }
+if(p?.action==='visitor-reinvestment'){
  if(typeof p.enabled!=='boolean'||!hasIslandBuilding(d,'tailor'))return fail('Choose a plan after building the Tailor.');
  if(p.enabled)d.steward.reinvestShops=true;
  else{
