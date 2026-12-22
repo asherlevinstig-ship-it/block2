@@ -1,3 +1,4 @@
+import {observeTradeBuildings} from './steward-repeat-trade';
 import {residentName} from './resident-migration-model';
 import {recordDirectionWorker,advanceDirectionProject,recordDirectionProduction} from './direction-project';
 import {observeFoodRecovery} from './food-recovery';
@@ -131,6 +132,7 @@ export function advanceResidents(h:Owner,now=Date.now(),lodgeDemand?:number){
  if(advanceStarterTrade(h,d,now))changed=true;
  if(advanceStartingCottageArrival(d,now))changed=true;
  if(advanceDirectionProject(h,d,now))changed=true;
+ if(observeTradeBuildings(d,now))changed=true;
  if(changed){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return changed;
 }
 export function residentStatus(d:IslandDevelopment,i:number,wood:number,now=Date.now(),loot?:string){

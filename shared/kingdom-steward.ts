@@ -1,3 +1,4 @@
+import {repeatTradeProduction} from './steward-repeat-trade';
 import {advanceDirectionProject,directionProjectWork} from './direction-project';
 import {cardWorkBias} from './kingdom-direction';
 import {observeFoodRecovery} from './food-recovery';
@@ -136,6 +137,7 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
  const starter=starterTradeWork(h,d,at);if(starter&&!tasks.some(task=>task.job===starter.job))tasks.push(starter);
  if(d.meals+d.bread*2>=mealGoal)for(const task of tasks)
   if(task.priority<100)task.priority=Math.min(99,task.priority+cardWorkBias(s.cards,task.job));
+ const tradeWork=repeatTradeProduction(h,d,at);if(tradeWork&&!tasks.some(t=>t.job===tradeWork.job))add(tradeWork.job,66,tradeWork.reason);
  const projectJob=directionProjectWork(d);
  if(projectJob&&d.meals+d.bread*2>=food.meals&&(projectJob!=='shopkeeper'||hasIslandBuilding(d,'kitchen')&&!shopkeeperShortage(h,d,'kitchen'))&&!tasks.some(t=>t.job===projectJob))add(projectJob,96,'Working on our kingdom direction.',projectJob==='shopkeeper'?'kitchen':undefined);
  return tasks.sort((a,b)=>b.priority-a.priority);
