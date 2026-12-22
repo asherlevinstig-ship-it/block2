@@ -6,7 +6,7 @@ import type {IslandResources} from './island-resources';
 /** Persistent islands share world coordinates; local building layouts remain relative to (0,700). */
 export type WorldKingdom={speciality?:PublicCraftSpeciality;supplyRequests?:number;tradeReputation?:PublicTradeReputation;identity?:PublicIdentity;reputation?:number;conflict?:PublicFrontierConflict;allies?:string[];alliedServices?:{meals:boolean;potions:boolean};specialists?:number;householdPopulation?:number;housingCapacity?:number;resources?:IslandResources;id:string;slot:number;x:number;z:number;name:string;owner:string;online:boolean;appeal:number;population:number};
 export type WorldKingdomView=WorldKingdom&{wood:number;combatLoot:string};
-export type SatelliteView=WorldKingdomView&{satelliteOf:string;outpost:boolean;resources:IslandResources};
+export type SatelliteView=WorldKingdomView&{wild?:boolean;colony?:{purpose?:'mining'|'farming'|'frontier';landing?:{x:number;z:number};work:number;completedAt:number;settled:number};satelliteOf:string;outpost:boolean;resources:IslandResources};
 let atlas:WorldKingdomView[]=[];
 let primary:WorldKingdomView[]=[],satellites:SatelliteView[]=[];
 export function setKingdomAtlas(value:WorldKingdomView[]){atlas=value;primary=value.filter(k=>!isSatelliteView(k));satellites=value.filter(isSatelliteView);}

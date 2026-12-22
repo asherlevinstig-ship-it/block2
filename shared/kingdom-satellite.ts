@@ -59,6 +59,7 @@ export function satelliteFreightBlock(h: {wood:number;combatLoot?:string}, d: Is
 
 /** Process one shipment per visit to the clock, without a backlog of unpaid work. */
 export function advanceSatelliteFreight(h: {wood:number;combatLoot?:string}, d: IslandDevelopment, now: number) {
+  if(d.steward.realmExpansion?.claimedAt)return false;
   const island = d.territory.satellite;
   if (!island?.nextAt || now < island.nextAt || satelliteFreightBlock(h, d)) return false;
   const {good, amount} = satelliteSupply(satelliteResources(island));
