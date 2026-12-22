@@ -1,0 +1,19 @@
+export const belongingEventKinds=['welcome','ally-supplied','ally-defended','invasion','lesson','training','trade'] as const;
+export type BelongingEventKind=typeof belongingEventKinds[number];
+export type BelongingMemory={id:string;kind:BelongingEventKind;at:number;noticedAt:number;sentiment:'support'|'concern'};
+export type ResidentBelonging={country:string;person:string;startedAt:number;reviewedAt:number;window:number;value:number;experiences:number;memories:BelongingMemory[]};
+export const belongingReview=60000,belongingWindow=300000,belongingThoughtLife=120000,belongingNewsLife=600000;
+const time=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>=0?Number(v):0,text=(v:unknown,max:number)=>typeof v==='string'?v.slice(0,max):'';
+const lines:Record<BelongingEventKind,{support:[string,string];concern?:[string,string];reason:string}>={
+ welcome:{support:['🏡','I like seeing new neighbours welcomed here.'],reason:'A new neighbour or household joined our kingdom.'},
+ 'ally-supplied':{support:['🤝','I am proud we helped our neighbours.'],concern:['🤔','I would rather focus on our own plans.'],reason:'A supply delivery reached our ally.'},
+ 'ally-defended':{support:['🤝','I am proud we helped our neighbours.'],concern:['🤔','I would rather focus on our own plans.'],reason:'An allied outpost was successfully defended.'},
+ invasion:{support:['⚔️','A bold kingdom suits my ambitions.'],concern:['😟','Another invasion worries me.'],reason:'Our kingdom declared an invasion.'},
+ lesson:{support:['📚','I like living somewhere that helps people learn.'],concern:['🤔','Practical work matters more to me than lessons.'],reason:'Pupils completed a lesson at our school.'},
+ training:{support:['🛡️','Seeing people practise useful skills is reassuring.'],reason:'A Guild member completed a training course.'},
+ trade:{support:['🪙','I like seeing our kingdom earn through trade.'],concern:['🤔','Trade is useful, but a quieter life suits me.'],reason:'A customer completed a paid purchase or trade.'}
+};
+export function belongingReaction(kind:BelongingEventKind,sentiment:'support'|'concern'){const entry=lines[kind],line=entry[sentiment];return line?{emoji:line[0],text:line[1],reason:entry.reason}:undefined;}
+export function readResidentBelonging(raw:unknown):ResidentBelonging|undefined{const r=raw as any;if(!r||!text(r.country,100)||!text(r.person,160)||!time(r.startedAt)||time(r.reviewedAt)<r.startedAt)return;const seen=new Set<string>(),memories:BelongingMemory[]=[];for(const m of (Array.isArray(r.memories)?r.memories:[]).slice(-2)){const id=text(m?.id,160);if(!id||seen.has(id)||!belongingEventKinds.includes(m.kind)||!['support','concern'].includes(m.sentiment)||!belongingReaction(m.kind,m.sentiment)||!time(m.at)||m.at<r.startedAt||!time(m.noticedAt)||m.noticedAt<m.at||m.noticedAt>r.reviewedAt)continue;seen.add(id);memories.push({id,kind:m.kind,at:m.at,noticedAt:m.noticedAt,sentiment:m.sentiment});}return {country:text(r.country,100),person:text(r.person,160),startedAt:r.startedAt,reviewedAt:r.reviewedAt,window:r.window===-1?-1:Math.min(Math.floor(r.reviewedAt/belongingWindow),time(r.window)),value:typeof r.value==='number'&&Number.isFinite(r.value)?Math.max(-12,Math.min(12,r.value)):0,experiences:Math.min(1e6,time(r.experiences)),memories};}
+/** Presentation only. A single opinion cannot establish or break a sense of belonging. */
+export function residentBelongingView(s:ResidentBelonging|undefined,at:number){const established=!!s&&s.experiences>=3&&at-s.startedAt>=belongingWindow,title=!s||!s.experiences?'Finding my place':established&&s.value>=3?'Feeling at home':established&&s.value<=-3?'Unsure about this kingdom':'Getting to know the kingdom';return {title,memories:[...(s?.memories??[])].filter(m=>m.noticedAt<=at).reverse().map(m=>({...m,...belongingReaction(m.kind,m.sentiment)!})),explanation:'Opinions grow through experiences. One disagreement does not make me leave.'};}
