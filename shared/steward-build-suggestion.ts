@@ -1,3 +1,4 @@
+import {lumberyardOutcome} from './lumberyard-production';
 import {cottageBuilt,cottagePlaced,cottageUnlocked,hallBuilt,islandCottageSites,type IslandDevelopment} from './island-development';
 import {islandBuildingTypes,hasIslandBuilding,projectComplete} from './island-planning';
 import {kingdomPopulation} from './kingdom-population';
@@ -71,5 +72,6 @@ export function stewardBuildCompletion(d:IslandDevelopment,at:number){
   ...d.cottages.flatMap((c,i)=>cottageBuilt(c)?[{id:'cottage:'+c.id,name:islandCottageSites(d)[i].name,benefit:'A home for new neighbours.',at:c.builtAt}]:[]),
   ...(d.population.housing?.homes??[]).filter(citizenHouseComplete).map(h=>({id:h.id,name:'Neighbourhood Cottage',benefit:'Room for three neighbours.',at:h.builtAt}))
  ].filter(p=>p.at<=at).sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
- return completed[0];
+ const latest=completed[0];
+ return latest?{...latest,outcome:latest.id==='lumberyard'?lumberyardOutcome(d):undefined}:undefined;
 }
