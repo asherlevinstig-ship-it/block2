@@ -1,23 +1,31 @@
+import {kingdomFoodPlan} from './kingdom-food-plan';
 import type {IslandDevelopment,ResidentJob} from './island-development';
 import {hasIslandBuilding} from './island-planning';
 import {kingdomCashPosition} from './kingdom-finance';
 import {recordResidentCraft} from './resident-craft';
 import {recordToolStock} from './tool-stock-model';
 import {localSpecialistJob} from './kingdom-specialities';
+/** The player's bounded, accepted shipment takes precedence over routine commercial work. */
+export function ironExpeditionCommitted(d:IslandDevelopment){const e=d.steward.ironExpedition;return !!e?.returnedAt&&e.kits<3&&d.steward.enabled&&d.hall.tier>=2&&d.meals+d.bread*2>=Math.max(2,kingdomFoodPlan(d).meals)&&!kingdomCashPosition(d).low;}
+export function ironExpeditionHandoff(d:IslandDevelopment,from:ResidentJob,to:ResidentJob,store?:string){
+ if(!ironExpeditionCommitted(d))return false;
+ const next=to==='build'&&d.projects.some(p=>p.id==='blacksmith')&&!hasIslandBuilding(d,'blacksmith')||ironExpeditionTasks(d).some(t=>t.job===to);
+ return next&&(from==='build'&&to==='smith'||from==='wood'&&to==='smith'||from==='hunter'||from==='shopkeeper'&&!['kitchen','bakery'].includes(store??''));
+}
 export function ironExpeditionBlock(d:IslandDevelopment){
  if(!d.steward.enabled)return 'Resume the Steward';
  if(d.hall.tier<2)return 'Upgrade the Town Hall to Tier 2';
  if(!hasIslandBuilding(d,'blacksmith'))return 'Place and complete a Blacksmith';
- if(d.meals<2)return 'Restore meals first';
+ if(d.meals+d.bread*2<Math.max(2,kingdomFoodPlan(d).meals))return 'Restore the kingdom meal reserve first';
  if(kingdomCashPosition(d).low)return 'Protect wages and rebuild the treasury';
  if(d.industry.heartwood<2)return 'Need 2 Heartwood for the next kit';
  if(d.travelTools>=4294967295)return 'Gathering kit storage is full';
  return '';
 }
 export function ironExpeditionTasks(d:IslandDevelopment):{job:ResidentJob;priority:number;reason:string}[]{
- const e=d.steward.ironExpedition;if(!e?.returnedAt||e.kits>=3||!d.steward.enabled||d.meals<2||kingdomCashPosition(d).low)return [];
- if(d.industry.heartwood<2)return localSpecialistJob(d.resources,'heartwood')==='wood'?[{job:'wood',priority:68,reason:'Gather Heartwood handles for the expedition kits.'}]:[];
- return ironExpeditionBlock(d)?[]:[{job:'smith',priority:72,reason:'Forge gathering kits with the recovered expedition iron.'}];
+ const e=d.steward.ironExpedition;if(!e?.returnedAt||e.kits>=3||!ironExpeditionCommitted(d))return [];
+ if(d.industry.heartwood<2)return localSpecialistJob(d.resources,'heartwood')==='wood'?[{job:'wood',priority:95,reason:'Gather Heartwood handles for the expedition kits.'}]:[];
+ return ironExpeditionBlock(d)?[]:[{job:'smith',priority:95,reason:'Forge gathering kits with the recovered expedition iron.'}];
 }
 /** Reserved cargo holds 9 ore. Only actual smith work consumes 3 ore and 2 Heartwood per kit. */
 export function advanceIronExpeditionCraft(d:IslandDevelopment,i:number,at:number){

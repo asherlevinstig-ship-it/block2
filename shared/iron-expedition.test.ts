@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
-import {stewardAction,stewardTasks} from './kingdom-steward';
+import {stewardAction,stewardTasks,advanceSteward} from './kingdom-steward';
 import {frontierPlayerAction} from './frontier-actions';
 import {advanceIronExpeditionCraft,ironExpeditionView} from './iron-expedition';
 import {kingdomWorkshopActivity} from './kingdom-workshop-activity';
@@ -17,3 +17,10 @@ test('Steward requests a smith and the physical workshop shows reserved ore and 
 test('ordinary resident simulation assigns and completes the kits without manual job assignments',()=>{const h=recovered();let result=islandDevelopment(h);for(let i=1;i<=60;i++){advanceResidents(h,at+2000+i*30000);result=islandDevelopment(h);if(result.steward.ironExpedition!.kits===3)break;}assert.equal(result.steward.ironExpedition!.kits,3,JSON.stringify({status:result.steward.status,worker:result.residents[0],iron:result.steward.ironExpedition}));assert.equal(result.industry.heartwood,0);assert(result.economy.wagesPaid>0);});
 
 test('online cycles and bounded catch-up preserve the same expedition proof and cannot replay work',()=>{const a=recovered(),b={...a};for(let i=1;i<=10;i++)advanceResidents(a,at+2000+i*30000);advanceResidents(b,at+302000);assert.deepEqual(islandDevelopment(a).steward.ironExpedition,islandDevelopment(b).steward.ironExpedition);assert.equal(islandDevelopment(a).travelTools,islandDevelopment(b).travelTools);const before=b.combatLoot;advanceResidents(b,at+302000);assert.equal(b.combatLoot,before);});
+
+function competingExports(){const h=recovered(),d=islandDevelopment(h);for(const id of ['hunting-lodge','tailor']){const t=islandBuildingTypes.find(t=>t.id===id)!;d.projects.push({id:id as any,x:42,z:680,rotation:0,wood:t.wood,stone:t.stone,builtAt:1,placedAt:1});}d.visitors.shelves.tailor.target=4;d.visitors.shelves.tailor.stock=4;return {h,d};}
+test('an accepted iron shipment gets a smith ahead of routine leather stocking',()=>{const {h,d}=competingExports();assert(stewardTasks(h,d,at+60000).some(t=>t.job==='hunter'));advanceSteward(h,d,at+60000);assert.equal(d.residents[0].job,'smith');});
+test('the accepted shipment workshop is completed before routine leather stocking',()=>{const {h,d}=competingExports();const forge=d.projects.find(p=>p.id==='blacksmith')!;forge.wood=0;forge.stone=0;forge.builtAt=0;d.stone=20;advanceSteward(h,d,at+60000);assert.equal(d.residents[0].job,'build');});
+
+test('the expedition can reclaim routine export staffing and hand its builder straight to smithing',()=>{for(const from of ['hunter','build'] as const){const {h,d}=competingExports();d.residents[0].job=from;d.residents[0].assignedAt=at+59000;advanceSteward(h,d,at+60000);assert.equal(d.residents[0].job,'smith');}const {h,d}=competingExports();d.residents[0].job='hunter';d.residents[0].assignedAt=at+59000;d.steward.locks=['willow'];advanceSteward(h,d,at+60000);assert.equal(d.residents[0].job,'hunter');});
+test('higher expedition priority never displaces meal recovery and ends after three kits',()=>{const {h,d}=competingExports();d.meals=1;assert(!stewardTasks(h,d,at+60000).some(t=>t.job==='smith'));d.meals=100;d.steward.ironExpedition!.kits=3;assert(!stewardTasks(h,d,at+60000).some(t=>t.job==='smith'&&t.reason.includes('expedition')));});
