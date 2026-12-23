@@ -1,5 +1,6 @@
 import {stewardSpecialityPlan,specialityTaskPriority} from './steward-speciality';
 import {advanceCapitalProject,capitalAvailable} from './capital-project';
+import {ironExpeditionTasks} from './iron-expedition';
 import {advanceResourceExpedition,deliverResourceExpedition} from './resource-expedition';
 import {repeatTradeProduction} from './steward-repeat-trade';
 import {advanceDirectionProject,directionProjectWork} from './direction-project';
@@ -127,6 +128,7 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
    (cashLow&&d.economy.routeIncome&&hasIslandBuilding(d,'airship-dock')?'Low treasury buffer · ':'')+'Stock '+store+' shelves for visiting customers.',store);
  }
  for(const m of workshopMaterialTargets(d,at)){const job=workshopLocalJob(d,m.good);if(m.missing&&job&&!tasks.some(t=>t.job===job))add(job,64,'Gather local '+m.good+' for workshop supplies.');}
+ for(const t of ironExpeditionTasks(d)){const old=tasks.find(v=>v.job===t.job);if(!old)tasks.push(t);else if(t.priority>old.priority)Object.assign(old,t);}
  for(const t of enterpriseTasks(h,d,at)){if(!service.busyBakery&&(t.job==='baker'&&!service.bakery||t.job==='miller'&&!service.miller))continue;if(cashLow&&(t.job==='wood'&&woodNeed>0||t.job==='stone'&&stoneNeed>0))t.priority=Math.min(t.priority,70);const existing=tasks.find(v=>v.job===t.job);if(!existing)tasks.push({...t});else if(t.priority>existing.priority){existing.priority=t.priority;existing.reason=t.reason;}}
 
  const handoff=bakeryShiftSupply(d,at);
@@ -161,6 +163,18 @@ export function advanceSteward(h:{wood:number;combatLoot?:string},d:IslandDevelo
 }
 export function startKingdomSteward(h:{combatLoot?:string},now=Date.now()){const d=islandDevelopment(h);if(d.steward.initializedAt)return false;d.steward.initializedAt=d.steward.nextAt=now;d.steward.enabled=true;d.steward.locks=d.residents.filter(w=>w.job!=='rest').map(w=>w.id);d.steward.status='Balanced automation enabled · Existing assigned jobs are locked for you.';const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return true;}
 export function stewardAction(h:Owner,payload:unknown,now=Date.now()){const p=payload as any;if(p?.action==='starting-island-trade')return starterTradeAction(h,p,now);if(typeof p?.action==='string'&&p.action.startsWith('development-'))return kingdomDevelopmentAction(h,p,now);if(typeof p?.action==='string'&&p.action.startsWith('initiative-'))return residentInitiativeAction(h,p,now);const fail=(message:string)=>({ok:false,message});if(typeof p?.action==='string'&&p.action.startsWith('business-'))return residentBusinessAction(h,p,now);if(!personalIslandRegion(h.x,h.z))return fail('Manage the Steward in your own kingdom.');const d=islandDevelopment(h);if(!hallBuilt(d))return fail('Complete the Town Hall to manage the Steward.');
+ if(p?.action==='iron-expedition'){
+  const e=d.steward.ironExpedition;
+  if(p.choice==='start'){
+   if(e)return fail('This iron shipment is already assigned.');
+   d.steward.ironExpedition={acceptedAt:now,collectedAt:0,returnedAt:0,work:0,kits:0,lastWorkAt:0,lastCraftAt:0};
+  }else if(p.choice==='unload'){
+   if(!e?.collectedAt||e.returnedAt||now<e.collectedAt)return fail('Recover the iron and return home first.');
+   e.returnedAt=now;
+  }else return fail('Choose an iron expedition action.');
+  d.steward.nextAt=now;const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);
+  return {ok:true,message:p.choice==='start'?'Iron expedition marked at Brightstone on Elderwild. Board the airship at your mooring.':'9 iron unloaded and reserved for 3 gathering kits. Each kit also needs 2 Heartwood.'};
+ }
  if(p?.action==='mining-outpost'){
   const o=d.steward.miningOutpost;if(!o)return fail('Place your camp at Brightstone first.');
   if(p.choice==='recall'){o.recall=!!o.crew.length;o.enabled=false;}else if(p.choice==='resume'){o.enabled=true;o.recall=false;}else if(p.choice==='pause')o.enabled=false;else return fail('Choose Resume, Pause or Recall crew.');

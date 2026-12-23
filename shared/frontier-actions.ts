@@ -7,6 +7,12 @@ export function frontierPlayerAction(h:any,p:any,enemies:Iterable<{x:number;z:nu
  if(!site||h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree||Math.hypot(h.x-site.x,h.z-site.z)>(p.action==='outpost-place'?40:5))return fail('Approach the frontier landmark on foot, clear of other activities.');
  const d=islandDevelopment(h),g=d.adventurersGuild??={sequence:0,members:[],history:[],scrap:0,discoveries:[]},f=g.frontier??={chartedAt:0,sites:[],opened:[],trips:[]};
  if(p.action==='outpost-place'){if(site.id!=='stonevein')return fail('Choose a spot near Brightstone Quarry.');const result=placeMiningOutpost(d,h,p,otherCamps,at);if(result.ok){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return result;}
+ if(p.action==='iron'){
+  const e=d.steward.ironExpedition;
+  if(site.id!=='stonevein'||!e||e.collectedAt||at<e.acceptedAt)return fail('Accept the iron expedition with your Steward first. This shipment can only be recovered once.');
+  e.collectedAt=at;f.chartedAt||=at;if(!f.sites.includes(site.id))f.sites.push(site.id);
+  const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:'9 iron secured! Return home and unload with your Steward.'};
+ }
  if(p.action==='resource'){
   const e=d.steward.resourceExpedition;
   if(site.id!=='stonevein'||!e||e.mode!=='player'||e.collectedAt)return fail('Accept this expedition with your Steward first. Each kingdom can recover this shipment once.');

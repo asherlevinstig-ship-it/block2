@@ -1,0 +1,11 @@
+# Iron expedition → gathering kits
+
+The Steward offers Find iron. Player accepts, boards the existing ferry via Hearthgate to Elderwild, walks the southern bypass to Brightstone and recovers the iron shipment within 5m on foot. Return to the owner kingdom and unload with the Steward. Accepting permits ferry access without a prior Guild survey. Existing Brightstone stone/outpost journeys are independent.
+
+One shipment per kingdom: 9 ore, reserved in the saved expedition rather than the fungible ore store. Remaining ore is derived as 9 minus 3 per completed kit, so trade or unrelated workshop use cannot consume it. No cargo or kits are credited during collection. There is no remote unload, repeated collection or repeated claim.
+
+The existing resident smith job does the work at the Blacksmith. Each Ironwood gathering kit consumes 3 recovered ore and 2 real Heartwood, takes three productive resident efforts, credits actual kit stock and a named maker lot. Maximum three kits; lifetime made count survives subsequent equipping or sales. Pending smith orders retain priority. Normal meals, rest, travel and resident simulation still govern productive efforts. Low kingdom cash, paused Steward, missing workshop/Tier 2 and missing handles block crafting. Normal payroll applies. The Steward requests a smith automatically at optional priority 72, or local Heartwood harvesting at 68 when the island supports it. Food, defences and construction keep existing priorities; no job locks or enterprise choice are overwritten. Non-native Heartwood must be traded for through the existing economy.
+
+Steward card shows journey guidance, unload, exact kits forged, work progress, maker and blockage. Show Blacksmith watches the building or starts its placement if absent. Existing shared workshop scenery displays reserved iron ingots, handles, work status and actual finished stock. No new rendering loop or artificial stock/production animation was added.
+
+Validation includes authoritative journey/one-time rewards, persistence between efforts, exact materials and named lots, pauses, automatic unassigned resident production, physical workshop presentation state and online/catch-up replay checks. A live human kingdom is not modified by validation.
