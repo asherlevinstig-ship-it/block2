@@ -1,3 +1,5 @@
+import {residentOnDuty} from './resident-schedules';
+import {residentPresent} from './kingdom';
 import {kingdomFoodPlan} from './kingdom-food-plan';
 import type {IslandDevelopment,ResidentJob} from './island-development';
 import {hasIslandBuilding} from './island-planning';
@@ -36,11 +38,11 @@ export function advanceIronExpeditionCraft(d:IslandDevelopment,i:number,at:numbe
  const maker=recordResidentCraft(d,i,'smith','travelTools',at);e.maker=maker.name;recordToolStock(d,'travelTools',1,at,maker);
  return true;
 }
-export function ironExpeditionView(d:IslandDevelopment){
+export function ironExpeditionView(d:IslandDevelopment,at=Date.now()){
  const e=d.steward.ironExpedition;
  if(!e)return {text:'Recover 9 iron ore at Brightstone on Elderwild. Residents can forge 3 gathering kits. Bring 6 Heartwood for the handles.',progress:0};
  if(!e.collectedAt)return {text:'Board an airship via Hearthgate to Elderwild. Follow the southern trail to Brightstone and recover the iron shipment.',progress:0};
  if(!e.returnedAt)return {text:'9 iron secured. Return home and unload with your Steward.',progress:0};
- const blocked=ironExpeditionBlock(d),smith=d.residents.find(w=>w.job==='smith'&&w.present);
- return {text:e.kits===3?'Your expedition supplied 3 gathering kits. Residents can equip them or sell surplus.':blocked||d.smithOrder?'Waiting · '+(blocked||'Finish the existing smith order first'):smith?'Forging kit '+(e.kits+1)+' · '+e.work+'/3 work':'Waiting for an available smith',progress:(e.kits*3+e.work)/9};
+ const blocked=ironExpeditionBlock(d),smith=d.residents.findIndex((w,i)=>w.job==='smith'&&residentPresent(d,i));
+ return {text:e.kits===3?'Your expedition supplied 3 gathering kits. Residents can equip them or sell surplus.':blocked||d.smithOrder?'Waiting · '+(blocked||'Finish the existing smith order first'):smith>=0&&!residentOnDuty(d,smith,at)?'Off duty · Kit work resumes next shift':smith>=0?'Forging kit '+(e.kits+1)+' · '+e.work+'/3 work':'Waiting for an available smith',progress:(e.kits*3+e.work)/9};
 }

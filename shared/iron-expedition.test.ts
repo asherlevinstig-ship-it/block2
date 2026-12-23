@@ -1,3 +1,4 @@
+import {worldDayEpoch,worldDayDurationMs} from './day-night';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
@@ -24,3 +25,5 @@ test('the accepted shipment workshop is completed before routine leather stockin
 
 test('the expedition can reclaim routine export staffing and hand its builder straight to smithing',()=>{for(const from of ['hunter','build'] as const){const {h,d}=competingExports();d.residents[0].job=from;d.residents[0].assignedAt=at+59000;advanceSteward(h,d,at+60000);assert.equal(d.residents[0].job,'smith');}const {h,d}=competingExports();d.residents[0].job='hunter';d.residents[0].assignedAt=at+59000;d.steward.locks=['willow'];advanceSteward(h,d,at+60000);assert.equal(d.residents[0].job,'hunter');});
 test('higher expedition priority never displaces meal recovery and ends after three kits',()=>{const {h,d}=competingExports();d.meals=1;assert(!stewardTasks(h,d,at+60000).some(t=>t.job==='smith'));d.meals=100;d.steward.ironExpedition!.kits=3;assert(!stewardTasks(h,d,at+60000).some(t=>t.job==='smith'&&t.reason.includes('expedition')));});
+
+test('the real work schedule pauses the workshop overnight and preserves kit work for the next shift',()=>{const d=islandDevelopment(recovered());d.residents[0].job='smith';d.residents[0].shift='day';const night=worldDayEpoch+(Math.floor((at-worldDayEpoch)/worldDayDurationMs)+1.8)*worldDayDurationMs;d.schedulesStartedAt=at-1;d.steward.ironExpedition!.kits=1;d.steward.ironExpedition!.work=1;d.steward.ironExpedition!.lastWorkAt=at+3000;assert.match(ironExpeditionView(d,night).text,/Off duty/);const v=kingdomWorkshopActivity(d,night)!;assert.equal(v.phase,'paused');assert.equal(v.progress,1);assert.match(v.reason,/next shift/);assert.equal(d.steward.ironExpedition!.kits,1);assert.equal(d.steward.ironExpedition!.work,1);const morning=night+.4*worldDayDurationMs;assert.doesNotMatch(ironExpeditionView(d,morning).text,/Off duty/);});

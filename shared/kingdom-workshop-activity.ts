@@ -1,3 +1,4 @@
+import {residentOnDuty} from './resident-schedules';
 import {ironExpeditionView,ironExpeditionBlock} from './iron-expedition';
 import type {IslandDevelopment} from './island-development';
 
@@ -21,9 +22,9 @@ export function kingdomWorkshopActivity(d:IslandDevelopment,at:number){
 
  const iron=d.steward.ironExpedition,forge=d.projects.find(p=>p.id==='blacksmith'&&projectComplete(p));
  if(iron?.returnedAt&&forge&&(iron.kits<3||at-iron.lastCraftAt<12000)){
- const staffed=d.residents.some((w,i)=>residentPresent(d,i)&&w.job==='smith'&&w.hunger>35&&w.rest>20),block=ironExpeditionBlock(d);
- const phase=iron.kits===3||iron.lastCraftAt>0&&at>=iron.lastCraftAt&&at-iron.lastCraftAt<12000?'complete':block||d.smithOrder?'waiting':!staffed?'unstaffed':iron.work>0&&at-iron.lastWorkAt<30000?'working':'ready';
- return {id:'blacksmith',name:'Blacksmith',product:'Ironwood Gathering Kit',point:islandProjectEntrance(forge),rotation:forge.rotation,phase,reason:ironExpeditionView(d).text,materials:[{good:'ironOre',name:'Expedition iron (reserved)',quantity:9-iron.kits*3,needed:0},{good:'heartwood',name:'Heartwood',quantity:d.industry.heartwood,needed:Math.max(0,2-d.industry.heartwood)}],stock:d.travelTools,listed:0,progress:iron.work,lastCraftAt:iron.lastCraftAt};
+ const workers=d.residents.map((w,i)=>({w,i})).filter(({w,i})=>residentPresent(d,i)&&w.job==='smith'),offDuty=workers.length>0&&workers.every(({i})=>!residentOnDuty(d,i,at)),staffed=workers.some(({w})=>w.hunger>35&&w.rest>20),block=ironExpeditionBlock(d);
+ const phase=iron.kits===3||iron.lastCraftAt>0&&at>=iron.lastCraftAt&&at-iron.lastCraftAt<12000?'complete':block||d.smithOrder?'waiting':offDuty?'paused':!staffed?'unstaffed':iron.work>0&&at-iron.lastWorkAt<30000?'working':'ready';
+ return {id:'blacksmith',name:'Blacksmith',product:'Ironwood Gathering Kit',point:islandProjectEntrance(forge),rotation:forge.rotation,phase,reason:ironExpeditionView(d,at).text,materials:[{good:'ironOre',name:'Expedition iron (reserved)',quantity:9-iron.kits*3,needed:0},{good:'heartwood',name:'Heartwood',quantity:d.industry.heartwood,needed:Math.max(0,2-d.industry.heartwood)}],stock:d.travelTools,listed:0,progress:iron.work,lastCraftAt:iron.lastCraftAt};
  }
  const r=enterpriseRecipe(d),e=d.steward.enterprise;if(!r||!e||at<e.startedAt)return;
 
