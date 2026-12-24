@@ -33,6 +33,11 @@ function healthy(d:IslandDevelopment){const pop=kingdomPopulation(d);return d.me
 function spendingRoom(d:IslandDevelopment){const households=kingdomCashPosition(d).payroll-d.residents.reduce((n,w,i)=>n+(residentPresent(d,i)?publicResidentWage(d,w):0),0);const wages=households*2+d.residents.reduce((n,w)=>n+publicResidentWage(d,w)*2+w.arrears+Math.ceil(w.wageAccrued),0);return Math.max(0,d.economy.treasury-d.steward.reserve-wages-20);}
 function event(d:IslandDevelopment,at:number,text:string){const state=d.steward.publicWorks!;state.events.push({at,text});state.events=state.events.slice(-5);}
 function eligible(d:IslandDevelopment){return d.steward.enabled&&!!d.steward.initializedAt&&hallBuilt(d)&&(d.residents.some((_,i)=>residentPresent(d,i))||!!d.population.citizens?.length);}
+/** Build a modest optional-work buffer only after essentials are safe. Never reserve wages or force jobs. */
+export function publicWorksSupplyGoal(d:IslandDevelopment){
+ if(!eligible(d)||!healthy(d)||d.population.unhappyTicks>0||spendingRoom(d)<15||d.decor.length>=70||d.steward.publicWorks?.task||d.projects.some(p=>!projectComplete(p))||d.cottages.some(c=>c.wood>0&&!cottageBuilt(c))||d.population.housing?.homes.some(h=>!citizenHouseComplete(h)))return;
+ return {wood:30,stone:18};
+}
 export function publicWorksSite(d:IslandDevelopment){const t=d.steward.publicWorks?.task;return t?{key:'public-works',id:'public-works',name:t.district?craftInfo[t.district].name+' district display':t.pave?'Stone walkway':name[t.kind],x:t.x,z:t.z,w:0,d:0,entrance:{x:t.x+(t.kind==='village-square'?2.6:0),z:t.z},needWood:0,needStone:0,wood:0,stone:0}:undefined;}
 /** Reserve a single affordable project. No menus or approval records are involved. */
 export function planStewardPublicWorks(h:{wood:number},d:IslandDevelopment,at:number){

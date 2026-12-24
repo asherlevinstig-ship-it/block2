@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readIslandDevelopment} from './island-development';
 import {kingdomStreetDestinations,streetCharacter} from './kingdom-streets';
 import {constructionRoadRoute,roadSite} from './construction-roads';
-import {planStewardPublicWorks,advancePublicWorksBuilder,civicPlacementReason,civicInterval} from './steward-public-works';
+import {planStewardPublicWorks,advancePublicWorksBuilder,civicPlacementReason,civicInterval,publicWorksSupplyGoal} from './steward-public-works';
 import {advanceCitizenWorkforce} from './citizen-workforce';
 import {pathTileReason} from './island-paths';
 import {islandProjectEntrance} from './island-planning';
@@ -35,4 +35,12 @@ test('trade cards light an already paved, genuinely busy route while caring card
 });
 test('household wages and food distress prevent optional public spending',()=>{
  for(const stop of ['payroll','food']){const {d,h}=town();d.constructionRoads={enabled:false,tasks:[]};d.population.citizens=Array.from({length:8},(_,i)=>({id:'hh'+i,name:'Worker '+i,home:'willow',appearance:i,personality:'industrious' as const,joinedAt:1,work:{job:'wood' as const,lastAt:at,savings:0,xp:0,completed:0,status:'Working',task:{job:'wood' as const,target:'tree',startedAt:at,endsAt:at+120000,from:{x:0,z:700},to:{x:3,z:700}}}}));if(stop==='payroll')d.economy.treasury=70;else d.population.unhappyTicks=1;const before=[h.wood,d.stone,d.economy.treasury];assert(!planStewardPublicWorks(h,d,at),stop);assert.deepEqual([h.wood,d.stone,d.economy.treasury],before);}
+});
+
+test('automatic workers gather the small civic stone buffer and finish a gathering place without a material grant',()=>{
+ const {d,h}=town();d.residents.forEach(w=>w.present=false);d.cottages.forEach(c=>{c.wood=20;c.builtAt=1;});d.constructionRoads={enabled:false,tasks:[]};d.stone=0;d.resources={version:1,seed:1,biome:'woodland',timber:89,stone:61,fertility:66,herbs:57,water:{kind:'none',x:0,z:700,rx:0,rz:0}};d.survey.found=['quarry'];d.population.workforce={enabled:true,startedAt:at,lastAt:at,paid:0,completed:0};d.population.citizens=['Oren','Sera'].map((name,i)=>({id:'worker'+i,name,home:'willow',appearance:i,personality:'industrious',joinedAt:at-120000}));
+ assert.deepEqual(publicWorksSupplyGoal(d),{wood:30,stone:18});
+ const roles=new Set<string>();for(let i=1;i<=60&&!d.decor.length;i++){const time=at+i*30000;planStewardPublicWorks(h,d,time);advanceCitizenWorkforce(h,d,time);for(const c of d.population.citizens!)if(c.work?.task)roles.add(c.work.task.job);}
+ assert(d.decor.some(p=>p.kind==='village-square'||p.kind==='bench'),JSON.stringify({stone:d.stone,works:d.steward.publicWorks,people:d.population.citizens?.map(c=>c.work)}));assert(roles.has('stone')&&roles.has('build'));assert(d.stone>=12);assert.equal(h.gold,73);
+ d.meals=0;assert.equal(publicWorksSupplyGoal(d),undefined);
 });
