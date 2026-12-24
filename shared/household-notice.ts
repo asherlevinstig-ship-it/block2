@@ -1,3 +1,5 @@
+import {currentFirstMeal} from './starting-meal';
+import {kitchenGrowthResult} from './kitchen-welcome';
 import {foodRecoveryNotice} from './food-recovery';
 import {buildingUpgradeNotice,stewardUpgradeStartNotice} from './steward-building-upgrades';
 import {newcomerWorkNotice} from './newcomer-work-notice';
@@ -15,9 +17,10 @@ export function householdNotice(d:IslandDevelopment,now:number,ownIsland=false){
  const arrival=ownIsland?namedHouseholdArrival(d,now,householdNoticeDuration):undefined;
  if(arrival){
   const names=arrival.names.join(' & ');
-  return {id:arrival.id,text:names+(arrival.names.length===1?' has arrived':' have arrived')+' | Population '+kingdomPopulation(d).total};
+  const growth=d.population.kitchenWelcome?.arrivedAt===arrival.joinedAt?kitchenGrowthResult(d):undefined;
+  return {id:arrival.id,text:names+(arrival.names.length===1?' has arrived':' have arrived')+' | Population '+kingdomPopulation(d).total+(growth?' · '+growth:'')};
  }
- const meal=d.population.startingCottage?.meal;
+ const meal=currentFirstMeal(d);
  if(ownIsland&&meal){
   const served=meal.served;
   if(served&&now>=served.at&&now<served.at+householdNoticeDuration){

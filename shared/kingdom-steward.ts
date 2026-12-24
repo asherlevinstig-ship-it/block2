@@ -7,6 +7,7 @@ import {repeatTradeProduction} from './steward-repeat-trade';
 import {advanceDirectionProject,directionProjectWork} from './direction-project';
 import {cardWorkBias} from './kingdom-direction';
 import {observeFoodRecovery} from './food-recovery';
+import {mealCapacity} from './island-food';
 import {firstMealNeedsCook} from './starting-meal';
 import {starterTradeAction,starterTradeWork} from './starting-island-trade';
 import {bakeryShiftSupply,bakerySupplyPlan} from './bakery-supply';
@@ -141,7 +142,9 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
   else if(existing.priority<98)Object.assign(existing,{priority:98,reason:goal,shift:handoff.shift});
  }
  if(!cashLow)for(const job of demandStaffing(d,at))if((service.busyBakery||job!=='miller'&&job!=='baker')&&tasks.some(t=>t.job===job))add(job,73,'Help meet sustained shop demand after essential jobs are covered.',undefined,dayShift);
- if(firstMealNeedsCook(d,at)&&!tasks.some(task=>task.job==='cook'))add('cook',98,'Serve the new neighbours their first meal.');
+ const openingKitchen=kitchen&&d.projects.find(p=>p.id==='kitchen'&&p.builtAt>0&&d.mealCookedAt<p.builtAt);
+ if(openingKitchen&&d.meals<mealCapacity(d)){if(kitchenIngredient(d))add('cook',98,'Cook the Kitchen’s first batch for the village.');else if(farm)add('farmer',99,'Gather ingredients for the Kitchen’s first batch.');}
+ if(firstMealNeedsCook(d,at)&&!tasks.some(task=>task.job==='cook'&&task.priority>=98))add('cook',98,'Serve the new neighbours their first meal.');
  const starter=starterTradeWork(h,d,at);if(starter&&!tasks.some(task=>task.job===starter.job))tasks.push(starter);
  if(d.meals+d.bread*2>=mealGoal)for(const task of tasks)
   if(task.priority<100)task.priority=Math.min(99,task.priority+cardWorkBias(s.cards,task.job));

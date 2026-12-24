@@ -18,7 +18,7 @@ export function readStartingMeal(raw:unknown):StartingMeal|undefined{
   !Array.isArray(m.diners)||m.diners.length!==2||m.diners.some(c=>!c||typeof c.id!=='string'||!c.id||typeof c.name!=='string')||
   m.diners[0].id===m.diners[1].id||m.source!=='cooked'&&m.source!=='pantry')return;
  const serveAt=positive(m.serveAt)&&m.serveAt>=m.at+firstMealWalk&&m.serveAt<=m.at+180000?m.serveAt:m.at+firstMealWalk;
- const meal:StartingMeal={at:m.at,serveAt,cook:m.cook.slice(0,32),diners:m.diners.map(c=>({id:c.id.slice(0,96),name:c.name.slice(0,30)})),
+ const meal:StartingMeal={at:m.at,serveAt,cook:m.cook.slice(0,96),diners:m.diners.map(c=>({id:c.id.slice(0,96),name:c.name.slice(0,30)})),
   kitchen:{x:k.x,z:k.z,rotation:k.rotation,builtAt:k.builtAt},source:m.source};
  if(m.served?.at===serveAt&&Array.isArray(m.served.diners)){
   const diners=[...new Set(m.served.diners)].filter(id=>meal.diners.some(c=>c.id===id));

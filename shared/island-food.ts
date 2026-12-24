@@ -44,17 +44,18 @@ export function foodCondition(d:IslandDevelopment,i:number,now=Date.now()){const
 export function advanceFoodWork(d:IslandDevelopment,i:number,at=Date.now()){const w=d.residents[i],job=w.job;if(job!=='farmer'&&job!=='cook')return false;const id=job==='farmer'?'vegetable-patch':'kitchen';if(!hasIslandBuilding(d,id)&&!discoveredDeposit(d,job)&&!(job==='farmer'&&farmhouseReady(d))||!residentOnDuty(d,i,at))return false;
  if(job==='farmer'){if(farmhousePreferred(d))return advanceWheatWork(d,at);if(!hasIslandBuilding(d,'vegetable-patch')&&!discoveredDeposit(d,'farmer'))return false;if(d.vegetables>=vegetableCapacity(d)&&!(discoveredDeposit(d,'farmer')?.special&&specialistHarvestWanted(d,'grain',at)))return false;if(++d.cropGrowth>=3){d.cropGrowth=0;const amount=Math.max(0,Math.min(vegetableCapacity(d)-d.vegetables,resourceHarvest(d.resources,'fertility',3)));d.vegetables+=amount;d.cropHarvestAt=at;d.cropHarvestAmount=amount;const deposit=discoveredDeposit(d,'farmer'),grain=deposit?.special?Math.max(1,Math.floor(resourceHarvest(d.resources,'fertility',3)/2)):0;d.survey.grain=Math.min(4294967295,d.survey.grain+grain);if(deposit)recordExtraction(d,'soil',w.id,at,'+'+amount+' vegetables'+(grain?' / +'+grain+' meadow grain':''));}}
  else {if((d.meals>=mealCapacity(d)||!kitchenIngredient(d))&&prepareFirstMeal(d,w.id,at,'pantry'))return true;
- if(d.meals>=mealCapacity(d)||!kitchenIngredient(d)){d.cookWork=0;return false;}if(++d.cookWork>=2){d.cookWork=0;const amount=cookMealBatch(d,residentJobPerks(d,i).meals,at);d.mealCookedAt=at;d.mealCookedAmount=amount;if(amount>0)prepareFirstMeal(d,w.id,at,'cooked');}}
+ if(d.meals>=mealCapacity(d)||!kitchenIngredient(d)){d.cookWork=0;return false;}if(++d.cookWork>=2){d.cookWork=0;cookMealBatch(d,residentJobPerks(d,i).meals,at,w.id);}}
  return true;
 }
 /** Count the extra portion only if the pantry actually received it. */
-export function cookMealBatch(d:IslandDevelopment,base:number,at:number){
+export function cookMealBatch(d:IslandDevelopment,base:number,at:number,cook?:string){
  const room=mealCapacity(d)-d.meals;
  if(room<=0||!kitchenIngredient(d))return 0;
  consumeKitchenIngredients(d);
  const amount=Math.min(room,base+(townUpgradeComplete(d,'kitchen')?1:0));
  const extra=amount-Math.min(room,base);
  d.meals+=amount;
+ if(amount>0){d.mealCookedAt=at;d.mealCookedAmount=amount;if(cook)prepareFirstMeal(d,cook,at,'cooked');}
  if(extra>0&&cookhouseActiveAt(d,at))recordHospitality(d,at,{cookhouseExtraMeals:extra});
  return amount;
 }

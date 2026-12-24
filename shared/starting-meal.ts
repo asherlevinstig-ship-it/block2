@@ -11,8 +11,14 @@ import {firstMealDining,firstMealPoint,firstMealSeat,firstMealWalk,type Starting
 const unpackTime=60000,mealCoverMs=300000;
 export const firstMealKitchen=(d:IslandDevelopment)=>d.projects.find(p=>p.id==='kitchen'&&projectComplete(p));
 
+export function firstMealHome(d:IslandDevelopment){
+ const first=d.population.startingCottage,welcome=d.population.kitchenWelcome;
+ const pending=first&&!first.meal?.served&&(first.meal||!welcome||(d.population.citizens??[]).filter(c=>c.home===first.home&&c.joinedAt===first.arrivedAt).length===2);
+ return pending?first:welcome??first;
+}
+export const currentFirstMeal=(d:IslandDevelopment)=>firstMealHome(d)?.meal;
 function firstMealHousehold(d:IslandDevelopment,at:number){
- const home=d.population.startingCottage,arrived=home?.arrivedAt;
+ const home=firstMealHome(d),arrived=home?.arrivedAt;
  if(!home||!arrived||at<arrived+unpackTime||!citizenHomeBuilt(d,home.home))return [];
  return (d.population.citizens??[]).filter(c=>c.home===home.home&&c.joinedAt===arrived&&
   !citizenWorldAway(c,at)&&!activeHomeMove(d,c.id)).slice(0,2);
@@ -23,7 +29,7 @@ export function firstMealEligible(d:IslandDevelopment,at:number){
 }
 
 function mealWalkTime(d:IslandDevelopment,site:StartingMeal['kitchen']){
- const home=citizenHomeSites(d).find(p=>p.id===d.population.startingCottage?.home);
+ const home=citizenHomeSites(d).find(p=>p.id===firstMealHome(d)?.home);
  if(!home)return;
  const from=islandCottageDoor(home);
  let distance=0;
@@ -37,13 +43,13 @@ function mealWalkTime(d:IslandDevelopment,site:StartingMeal['kitchen']){
 }
 
 export function firstMealNeedsCook(d:IslandDevelopment,at:number){
- return !d.population.startingCottage?.meal&&!!firstMealKitchen(d)&&firstMealEligible(d,at)&&
+ return !currentFirstMeal(d)&&!!firstMealKitchen(d)&&firstMealEligible(d,at)&&
   (d.meals>=2||!!kitchenIngredient(d));
 }
 
 /** Two prepared portions leave the pantry when the cook sets them aside for this table. */
 export function prepareFirstMeal(d:IslandDevelopment,cook:string,at:number,source:StartingMeal['source']){
- const home=d.population.startingCottage,site=firstMealKitchen(d);
+ const home=firstMealHome(d),site=firstMealKitchen(d);
  if(!home||home.meal||!site||d.meals<2)return false;
  const family=firstMealHousehold(d,at);
  if(family.length!==2)return false;
@@ -61,7 +67,7 @@ function sameKitchen(d:IslandDevelopment,meal:StartingMeal){
 }
 
 export function advanceFirstMeal(d:IslandDevelopment,now:number,capacity:number){
- const home=d.population.startingCottage,meal=home?.meal;
+ const home=firstMealHome(d),meal=home?.meal;
  if(!home||!meal||meal.served||now<meal.serveAt)return false;
  const at=meal.serveAt;
  const diners=sameKitchen(d,meal)&&mealWalkTime(d,meal.kitchen)
@@ -77,7 +83,7 @@ export function advanceFirstMeal(d:IslandDevelopment,now:number,capacity:number)
 }
 
 export function firstMealDinerPlan(d:IslandDevelopment,id:string,from:{x:number;z:number},now:number){
- const m=d.population.startingCottage?.meal,seatIndex=m?.diners.findIndex(c=>c.id===id)??-1;
+ const m=currentFirstMeal(d),seatIndex=m?.diners.findIndex(c=>c.id===id)??-1;
  if(!m||seatIndex<0||now<m.at||now>=m.serveAt+firstMealDining||!sameKitchen(d,m))return;
  if(m.served&&!m.served.diners.includes(id))return;
  const to=firstMealSeat(m.kitchen,seatIndex),seated=!!m.served&&now>=m.served.at;
@@ -87,11 +93,11 @@ export function firstMealDinerPlan(d:IslandDevelopment,id:string,from:{x:number;
 }
 
 export function firstMealCookScene(d:IslandDevelopment,id:string,now:number){
- const m=d.population.startingCottage?.meal;
+ const m=currentFirstMeal(d);
  if(!m||m.cook!==id||now<m.serveAt-8500||now>=m.serveAt+2500||!sameKitchen(d,m))return;
  const age=now-(m.serveAt-8500),start=firstMealPoint(m.kitchen,2,5.5),end=firstMealPoint(m.kitchen,2.6,7.6);
  const t=Math.min(1,age/8500);
- return {x:start.x+(end.x-start.x)*t,z:start.z+(end.z-start.z)*t,
+ return {from:start,to:end,startedAt:m.serveAt-8500,moveUntil:m.serveAt,x:start.x+(end.x-start.x)*t,z:start.z+(end.z-start.z)*t,
   heading:t<1?Math.atan2(end.x-start.x,end.z-start.z)*180/Math.PI:-m.kitchen.rotation*90,
   elapsed:age/1000,moving:t<1,motion:t<1?'Carry_Walk' as const:'PutDown' as const};
 }
