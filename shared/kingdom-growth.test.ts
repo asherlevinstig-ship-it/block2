@@ -1,3 +1,5 @@
+import {kingdomStreetDestinations} from './kingdom-streets';
+import {roadSite} from './construction-roads';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
@@ -13,7 +15,7 @@ function town(){
  for(let i=0;i<3;i++){d.cottages[i].wood=20;d.cottages[i].builtAt=1;Object.assign(d.residents[i],{present:true,job:'rest',assignedAt:at,lastAt:at,hunger:100,rest:100,happiness:80,foodAt:at});}
  d.steward={initializedAt:at-60000,enabled:true,focus:'prosperity',reserve:20,nextAt:at,cards:[null,'trade-builds-bridges'],locks:[],status:'',events:[]};
  d.economy.startedAt=at;d.economy.nextPayAt=at+300000;d.economy.treasury=500;d.meals=12;d.vegetables=24;d.stone=100;
- const shop={id:'tailor' as const,x:15,z:675,rotation:0,wood:25,stone:12,builtAt:1,placedAt:1};d.projects=[shop];d.visitors.shelves.tailor.stock=5;
+ const shop={id:'tailor' as const,x:15,z:675,rotation:0,wood:25,stone:12,builtAt:1,placedAt:1};d.projects=[shop];d.steward.publicWorks={nextAt:0,done:kingdomStreetDestinations(d).map(p=>'road:'+p.id+':'+roadSite(d,p.id)!.signature),events:[]};d.visitors.shelves.tailor.stock=5;
  const door=islandProjectEntrance(shop),tiles=[];for(let x=-60;x<=60;x+=2)for(let z=650;z<=750;z+=2)if(Math.hypot(x-door.x,z-door.z)<8&&!pathTileReason(d,{x,z}))tiles.push({x,z});
  d.paths=tiles.sort((a,b)=>Math.hypot(a.x-door.x,a.z-door.z)-Math.hypot(b.x-door.x,b.z-door.z)).slice(0,8);
  d.visitors.receipts=[at-600000,at-300000,at].map(time=>({at:time,name:'Real buyer',store:'tailor' as const,outcome:'bought' as const,gold:18}));

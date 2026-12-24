@@ -40,8 +40,8 @@ export function householdAppearance(d:IslandDevelopment,id:string,now:number){
  return {id,site,offsets,settled,established,flourishing,neglected,garden:established&&!neglected&&exteriorRoom(d,site,offsets.side,-1.5,.55),laundry:established&&exteriorRoom(d,site,-1.8,offsets.back,1),personal:flourishing&&purchased&&exteriorRoom(d,site,offsets.side,1.7,.55),wear:neglected&&exteriorRoom(d,site,offsets.side,-1.5,.55),cloth:established&&!neglected,state:!settled?'vacant':neglected?'neglected':flourishing?'flourishing':established?'settled':'new'};
 }
 /** Existing route tiles at a shop with sustained, paid custom are eligible for paving. */
-export function busyShopRoute(d:IslandDevelopment,store:VisitorStore,now:number){
+export function busyShopRoute(d:IslandDevelopment,store:VisitorStore,now:number,includePaved=false){
  const state=shopAppearance(d,store,now);if(!state?.thriving)return [];
  const door=islandProjectEntrance(state.site),paved=new Set(d.steward.publicWorks?.paved?.map(p=>p.x+','+p.z));
- return d.paths.filter(p=>!paved.has(p.x+','+p.z)&&Math.hypot(p.x-door.x,p.z-door.z)<=10).sort((a,b)=>Math.hypot(a.x-door.x,a.z-door.z)-Math.hypot(b.x-door.x,b.z-door.z)||a.x-b.x||a.z-b.z).slice(0,12);
+ return d.paths.filter(p=>(includePaved||!paved.has(p.x+','+p.z))&&Math.hypot(p.x-door.x,p.z-door.z)<=10).sort((a,b)=>Math.hypot(a.x-door.x,a.z-door.z)-Math.hypot(b.x-door.x,b.z-door.z)||a.x-b.x||a.z-b.z).slice(0,12);
 }
