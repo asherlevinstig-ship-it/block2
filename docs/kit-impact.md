@@ -1,0 +1,15 @@
+# Expedition kits → gathering → a new building
+
+The existing Ironwood kit retains its +5% work multiplier. The Steward automatically equips up to the shipment's three finite kits to housed, present woodcutters or miners without replacing better purchased gear. Existing tool-import settings stay unchanged. No tools are granted or copied; warehouse stock and its maker lot are consumed in the same saved resident update.
+
+Newly forged expedition kits carry an explicit accepted-expedition marker through local warehouse saves. Issued equipment records the resident identity and actual maker/time so a replacement resident or upgraded kit cannot inherit its contribution. Old untagged shipments remain usable, but their results say Gathering kits rather than inventing an expedition origin.
+
+Wood gains use only the kit's fractional contribution to the existing successful-harvest yield formula. Whole units are reported only when the harvest actually received bonus timber. Full storage, occupied-kingdom tribute and timber already escrowed for cooperation are conservatively excluded; extra harvest attempts and quarry output are not presented as invented flat resource bonuses. Miners retain the genuine +5% work effect. The receipt shows the verified kit timber bonus and equipment appears through the existing public gear props.
+
+Up to 20 physically received bonus timber is saved outside ordinary warehouse stock for the next owner-placed building. The Steward card explicitly shows saved timber. No ordinary timber, wages, trade stock or building materials are created. Only an explicit successful owner placement binds the project; automatic essential/public works planning does not choose it. Cottages, household homes and ordinary buildings are supported. Named and household builders draw this material before ordinary timber within their normal work limits. Manual owner contributions do not claim the saved delivery as NPC work.
+
+A completion result appears only after the bound building is actually finished and consumes saved kit timber. The expedition wording additionally requires explicitly sourced expedition timber. Relocating or cancelling returns unused timber once, subject to inventory room. Completed buildings release unused material. A bounded goal and three equipment records keep saved state small. Online and catch-up updates use the same chronological resident work.
+
+The Steward offers one short summary of equipped gatherers, actual extra timber, saved/delivered supplies and a Watch construction button. Import policy, resident job locks, food recovery and existing night schedules retain their own rules.
+
+The owner-placed follow-up goal gets bounded project staffing ahead of routine commercial exports. Its current material shortage chooses woodcutting, quarrying or building; short work handoffs retain existing busy/lock/shift checks. This priority exists only while the exact bound blueprint is valid, wages are covered and the kingdom meal reserve is safe. It ends at completion or cancellation.

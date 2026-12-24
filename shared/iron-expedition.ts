@@ -35,7 +35,7 @@ export function advanceIronExpeditionCraft(d:IslandDevelopment,i:number,at:numbe
  if(!e?.returnedAt||at<e.returnedAt||at<=e.lastWorkAt||e.kits>=3||!w||w.job!=='smith'||d.smithOrder||ironExpeditionBlock(d))return false;
  e.lastWorkAt=at;if(++e.work<3)return true;
  d.industry.heartwood-=2;d.travelTools++;e.kits++;e.work=0;e.lastCraftAt=at;
- const maker=recordResidentCraft(d,i,'smith','travelTools',at);e.maker=maker.name;recordToolStock(d,'travelTools',1,at,maker);
+ const maker=recordResidentCraft(d,i,'smith','travelTools',at);e.maker=maker.name;recordToolStock(d,'travelTools',1,at,maker,undefined,e.acceptedAt);
  return true;
 }
 export function ironExpeditionView(d:IslandDevelopment,at=Date.now()){
