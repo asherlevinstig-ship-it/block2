@@ -1,3 +1,5 @@
+import {residentLifePlan} from '../shared/resident-life';
+import {householdCitizenPlan} from '../shared/household-citizens';
 import {newGoblin,type Goblin,type CombatHero} from '../shared/combat';
 import {islandDevelopment} from '../shared/island-development';
 import {readCombatLoot} from '../shared/combat-loot';
@@ -40,7 +42,7 @@ export class KingdomAirshipRaids{
     if(!active)changed=startKingdomRaid(next,draft,now);
     if(!next.raid)continue;const s=this.slot(p,next,now);if(!s)continue;const r=next.raid;
     if(!near)changed=finishKingdomRaid(next,draft,now,true)||changed;
-    else if(r.phase==='approach'&&now-r.phaseAt>=45000){r.phase='landing';r.phaseAt=now;this.room.combat.goblins[s.ship].health=r.shipHealth;r.message='Raiders landing! Workers are taking shelter.';changed=true;}
+    else if(r.phase==='approach'&&now-r.phaseAt>=45000){r.phase='landing';r.phaseAt=now;if(r.report)r.report.landedAt=now;this.room.combat.goblins[s.ship].health=r.shipHealth;r.message='Raiders landing! Workers are taking shelter.';changed=true;}
     else if(r.phase==='landing'&&now-r.phaseAt>=12000){r.phase='raiding';r.phaseAt=now;s.indices.forEach((index,i)=>{if(!r.members[i].dead&&!r.members[i].escaped){this.room.combat.goblins[index].health=i===2?90:48;this.room.combat.goblins[index].phase='idle';}});r.message='Protect your supplies · Defeat carriers to recover their cargo.';changed=true;}
     if(r.phase!=='approach')r.shipHealth=Math.max(0,this.room.combat.goblins[s.ship].health);if(r.shipHealth===0&&r.phase!=='finished'){changed=finishKingdomRaid(next,draft,now)||changed;}
     if(r.phase==='raiding'||r.phase==='retreat')for(let i=0;i<3;i++){const m=r.members[i],enemy=this.room.combat.goblins[s.indices[i]],local=this.local(s,enemy);if(!enemy.health&&!m.dead&&!m.escaped){recoverRaidCargo(next,draft,i);m.dead=true;changed=true;}
@@ -50,8 +52,13 @@ export class KingdomAirshipRaids{
     }
     if(r.phase==='raiding'&&(now-r.phaseAt>=150000||r.members.every(m=>m.dead||m.escaped))){r.phase='retreat';r.phaseAt=now;r.message='The raiders are retreating to their airship!';changed=true;}
     if(r.phase==='retreat'&&now-r.phaseAt>=30000){for(const m of r.members)if(!m.dead&&!m.escaped){recoverRaidCargo(next,draft,r.members.indexOf(m));m.escaped=true;}changed=finishKingdomRaid(next,draft,now)||changed;}
+    // Count inside-home plans, rather than assuming everyone sheltered.
+    if(r.report&&!r.report.sheltered&&r.report.landedAt&&now>r.report.landedAt+12000&&['landing','raiding','retreat'].includes(r.phase)){
+     const sheltered=next.residents.reduce((n,_,i)=>{const plan=residentLifePlan(next,i,now);return n+(plan?.key==='raid-shelter:'+r.id&&plan.inside?1:0);},0)+(next.population.citizens??[]).reduce((n,c,i)=>{const plan=householdCitizenPlan(next,c,i,now);return n+(plan?.key==='raid-shelter:'+r.id&&plan.inside?1:0);},0);
+     if(sheltered>r.report.sheltered){r.report.sheltered=sheltered;changed=true;}
+    }
     // Equipped, paid, on-duty guards intercept threats using their normal patrol actors.
-    if(r.phase==='raiding')for(const a of guards.values()){if((a.defending??a.kingdom)!==p.id||a.kingdom!==p.id||!a.ready)continue;const i=next.residents.findIndex(w=>w.id===a.resident);if(!guardDuty(next,i,now)||now-(this.guardHits.get(a.id)??0)<2000)continue;const enemy=s.indices.map(index=>({index,g:this.room.combat.goblins[index]})).find(({g})=>g.health>0&&Math.hypot(g.x-a.x,g.z-a.z)<3.5);if(!enemy)continue;this.guardHits.set(a.id,now);a.swingAt=now;a.hitAt=now;this.room.combat.hitRaidEnemy(enemy.index,14,a,now);const kit=next.residents[i].guard!;kit.health=Math.max(0,a.health-6);kit.hurtAt=now;kit.recoverAt=kit.health===0?now+60000:now;changed=true;}
+    if(r.phase==='raiding')for(const a of guards.values()){if((a.defending??a.kingdom)!==p.id||a.kingdom!==p.id||!a.ready)continue;const i=next.residents.findIndex(w=>w.id===a.resident);if(!guardDuty(next,i,now)||now-(this.guardHits.get(a.id)??0)<2000)continue;const enemy=s.indices.map(index=>({index,g:this.room.combat.goblins[index]})).find(({g})=>g.health>0&&Math.hypot(g.x-a.x,g.z-a.z)<3.5);if(!enemy)continue;this.guardHits.set(a.id,now);a.swingAt=now;a.hitAt=now;this.room.combat.hitRaidEnemy(enemy.index,14,a,now);if(r.report)r.report.guardStrikes++;const kit=next.residents[i].guard!;kit.health=Math.max(0,a.health-6);kit.hurtAt=now;kit.recoverAt=kit.health===0?now+60000:now;changed=true;}
     if(changed){const book=readCombatLoot(draft.combatLoot);book.island=next;draft.combatLoot=JSON.stringify(book);await this.save([[p.key,draft]]);const concurrent=p.hero.combatLoot!==beforeBook||p.hero.wood!==beforeWood,latest=readCombatLoot(p.hero.combatLoot);latest.island=next;p.hero.combatLoot=JSON.stringify(latest);p.hero.wood=Math.max(0,draft.wood+p.hero.wood-beforeWood);if(concurrent)await this.save([[p.key,{...snapshotProfile(p.hero)}]]);}s.d=changed?next:d;
    }catch{const s=this.slots.find(s=>s.party.id===p.id);if(s){s.d=islandDevelopment(p.hero);s.paths.clear();}}finally{this.locks.delete(p.key);}
   }
@@ -59,5 +66,5 @@ export class KingdomAirshipRaids{
   const views=this.views(now);for(const c of this.room.clients){const h=this.room.state.players.get(c.sessionId);if(!h)continue;const nearby=views.filter(v=>Math.hypot(h.x-v.origin.x,h.z-v.origin.z)<160),text=JSON.stringify(nearby);if(this.sent.get(c.sessionId)!==text){this.sent.set(c.sessionId,text);c.send('kingdom-raids',nearby);}}for(const key of this.sent.keys())if(!this.room.state.players.has(key))this.sent.delete(key);
  }
  threats(id:string){return this.slots.filter(s=>s.party.id===id&&s.d.raid?.phase==='raiding').flatMap(s=>s.indices.map(index=>({id:'raid:'+index,...this.room.combat.goblins[index]})).filter(g=>g.health>0));}
- views(now:number):RaidView[]{return this.slots.flatMap(s=>s.d.raid&&(s.d.raid.phase!=='finished'||now-s.d.raid.phaseAt<15000)?[{...s.d.raid,kingdom:s.party.id,name:islandDevelopment(s.party.hero).kingdom.publicName??'Kingdom',origin:kingdomOrigin(s.party.slot),indices:s.indices,shipIndex:s.ship}]:[]);}
+ views(now:number):RaidView[]{return this.slots.flatMap(s=>s.d.raid&&(s.d.raid.phase!=='finished'||now-s.d.raid.phaseAt<120000)?[{...s.d.raid,kingdom:s.party.id,name:islandDevelopment(s.party.hero).kingdom.publicName??'Kingdom',origin:kingdomOrigin(s.party.slot),indices:s.indices,shipIndex:s.ship}]:[]);}
 }

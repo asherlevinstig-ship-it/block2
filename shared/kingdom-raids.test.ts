@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {islandDevelopment,readIslandDevelopment} from './island-development';
 import {startKingdomRaid,takeRaidCargo,recoverRaidCargo,finishKingdomRaid,raidShieldBlocks} from './kingdom-raids';
-import {readKingdomRaid,raidShipPose,raidShelter} from './kingdom-raid-model';
+import {readKingdomRaid,raidShipPose,raidShelter,raidReportRows,raidShelterStarted} from './kingdom-raid-model';
 import {residentCanStartWork,residentRoutine} from './resident-schedules';
 import {KingdomAirshipRaids} from '../server/kingdom-airship-raids';
 import {CrownwoodCombat,type CombatHero} from './combat';
@@ -22,4 +22,21 @@ test('normal player strikes damage the landed airship; destroyed hull ends the r
 test('incoming passengers have no damageable ground proxy before they disembark',async()=>{const s=server();await s.raids.tick([s.party],new Map(),at);await s.raids.tick([s.party],new Map(),at+121000);const view=s.raids.views(at+121000)[0];assert([...view.indices,view.shipIndex].every(i=>s.combat.goblins[i].health===0));await s.raids.tick([s.party],new Map(),at+167000);assert.equal(s.combat.goblins[view.shipIndex].health,180);assert(view.indices.every(i=>s.combat.goblins[i].health===0));await s.raids.tick([s.party],new Map(),at+180000);assert(view.indices.every(i=>s.combat.goblins[i].health>0));});
 test('failed saves release their lock and reuse the bounded enemy pool on retry',async()=>{const s=server(),locks=new Set<string>();let fail=true;const raid=new KingdomAirshipRaids({combat:s.combat,state:s.state,clients:[]},()=>({}),locks,async()=>{if(fail)throw Error('disk unavailable');});await raid.tick([s.party],new Map(),at);await raid.tick([s.party],new Map(),at+121000);assert.equal(islandDevelopment(s.h).raid,undefined);assert.equal(locks.size,0);fail=false;await raid.tick([s.party],new Map(),at+122000);assert.equal(islandDevelopment(s.h).raid?.phase,'approach');assert.equal(s.state.goblins.length,4);});
 test('a raid checkpoint preserves loot and timber earned while persistence is awaiting',async()=>{const s=server();let once=false;const raid=new KingdomAirshipRaids({combat:s.combat,state:s.state,clients:[]},()=>({}),new Set(),async()=>{if(!once){once=true;const b=readCombatLoot(s.h.combatLoot);b.armour.owned.push('guard');s.h.combatLoot=JSON.stringify(b);s.h.wood+=3;}});await raid.tick([s.party],new Map(),at);await raid.tick([s.party],new Map(),at+121000);assert(readCombatLoot(s.h.combatLoot).armour.owned.includes('guard'));assert.equal(s.h.wood,83);assert.equal(islandDevelopment(s.h).raid?.phase,'approach');});
-test('equipped on-duty guards intercept raiders and take real return damage',async()=>{const s=server(),d=islandDevelopment(s.h),t=islandBuildingTypes.find(t=>t.id==='guard-post')!;d.projects.push({id:'guard-post',x:20,z:700,rotation:0,wood:t.wood,stone:t.stone,builtAt:1,placedAt:1});d.residents[0].job='guard';d.residents[0].guard={health:120,hurtAt:0,recoverAt:0};const book=readCombatLoot(s.h.combatLoot);book.island=d;s.h.combatLoot=JSON.stringify(book);const guards=new KingdomGuardPatrols();let fought=false;for(let n=0;n<300;n++){const now=at+n*1000;guards.update(s.party,[],now,undefined,s.raids.threats(s.party.id));await s.raids.tick([s.party],guards.actors,now);for(let j=0;j<10;j++)s.combat.update(s.state.players as any,now+j*100,.1);if([...guards.actors.values()].some(a=>a.swingAt>0))fought=true;}assert(fought);assert(islandDevelopment(s.h).residents[0].guard!.hurtAt>0);assert.equal(islandDevelopment(s.h).residents[0].job,'guard');});
+test('equipped on-duty guards intercept raiders and take real return damage',async()=>{const s=server(),d=islandDevelopment(s.h),t=islandBuildingTypes.find(t=>t.id==='guard-post')!;d.projects.push({id:'guard-post',x:20,z:700,rotation:0,wood:t.wood,stone:t.stone,builtAt:1,placedAt:1});d.residents[0].job='guard';d.residents[0].guard={health:120,hurtAt:0,recoverAt:0};const book=readCombatLoot(s.h.combatLoot);book.island=d;s.h.combatLoot=JSON.stringify(book);const guards=new KingdomGuardPatrols();let fought=false;for(let n=0;n<300;n++){const now=at+n*1000;guards.update(s.party,[],now,undefined,s.raids.threats(s.party.id));await s.raids.tick([s.party],guards.actors,now);for(let j=0;j<10;j++)s.combat.update(s.state.players as any,now+j*100,.1);if([...guards.actors.values()].some(a=>a.swingAt>0))fought=true;}assert(fought);assert(islandDevelopment(s.h).raid!.report!.guardStrikes>0);assert(islandDevelopment(s.h).raid!.report!.sheltered>0);assert(islandDevelopment(s.h).residents[0].guard!.hurtAt>0);assert.equal(islandDevelopment(s.h).residents[0].job,'guard');});
+
+
+test('report keeps exact taken and returned cargo through saves and duplicate recovery',()=>{
+ const {d,h}=fixture();startKingdomRaid(d,h,at);const r=d.raid!;r.phase='raiding';r.report!.landedAt=at+45000;
+ takeRaidCargo(d,h,0);takeRaidCargo(d,h,2);recoverRaidCargo(d,h,0);recoverRaidCargo(d,h,0);
+ assert.equal(r.report!.stolenWood,6);assert.equal(r.report!.stolenStone,2);assert.equal(r.report!.recoveredWood,2);
+ r.shipHealth=0;finishKingdomRaid(d,h,at+90000);finishKingdomRaid(d,h,at+90001);
+ assert.equal(r.report!.recoveredWood,6);assert.equal(r.report!.recoveredStone,2);assert.equal(h.wood,80);
+ assert.deepEqual(readKingdomRaid(r),r);assert(raidReportRows(r).some(v=>v.text.includes('No guard hits')));
+ const old={...r};delete old.report;assert(readKingdomRaid(old));assert(raidReportRows(old).some(v=>v.text.includes('not recorded')));
+ assert.equal(readKingdomRaid({...r,report:{...r.report,guardStrikes:-1}})?.report,undefined);
+});
+
+test('shelter travel begins at landing and does not restart when raiding or retreat begins',()=>{
+ const {d,h}=fixture();startKingdomRaid(d,h,at);const r=d.raid!;r.report!.landedAt=at+45000;r.phase='raiding';r.phaseAt=at+57000;
+ assert.equal(raidShelterStarted(r),at+45000);r.phase='retreat';r.phaseAt=at+180000;assert.equal(raidShelterStarted(r),at+45000);
+});
