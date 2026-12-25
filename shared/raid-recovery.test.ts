@@ -70,3 +70,12 @@ test('approved upgrade preview does not block automatic post-raid work, and empt
  const empty=village();advanceRaidRecovery(empty.d,at);recordRaidReplacement(empty.d,'wood',2,at+1);recordRaidReplacement(empty.d,'stone',1,at+1);
  assert(!raidRecoveryTasks(empty.d,0).some(t=>t.job==='build'),'a recovery builder cannot monopolise an unfunded site');assert(raidRecoveryTasks(empty.d,1).some(t=>t.job==='build'));
 });
+
+test('the automatic resident loop resumes a funded watched Townhouse after replacing raid losses',()=>{
+ const {d,h}=village();d.projects=d.projects.filter(p=>p.id!=='lumberyard');
+ d.townUpgrades=[{target:'willow',kind:'townhouse',startedAt:at-1,wood:45,stone:25,work:0,completedAt:0,watchFinish:true}];
+ h.combatLoot=JSON.stringify({version:1,island:d});
+ for(let step=1;step<=40;step++){advanceResidents(h,at+step*30000);if(islandDevelopment(h).raid?.recovery?.completedAt)break;}
+ const end=islandDevelopment(h);assert(end.raid!.recovery!.suppliesAt);assert(end.raid!.recovery!.resumedAt);assert(end.raid!.recovery!.completedAt);
+ assert(end.townUpgrades![0].work>0);assert(!end.townUpgrades![0].watchFinish);assert.equal(h.gold,99);
+});
