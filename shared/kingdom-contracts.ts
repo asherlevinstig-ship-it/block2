@@ -46,6 +46,7 @@ function canBundleLeather(d:IslandDevelopment,at:number){
 
 function needsRushLeather(h:ContractHero,d:IslandDevelopment,at:number){
  const plan=tailorLeatherPlan(h,d,at);
+ if(marketDayTailorGoal(d,at)&&plan.available<plan.reserve)return true;
  if(plan.available||plan.leather>=2)return false;
  const price=d.visitors.shelves.tailor.price;
  const coming=d.visitors.active.some(v=>v.store==='tailor'&&v.outcome==='pending'&&v.budget>=price&&v.buyAt<=at+leatherRushWait||

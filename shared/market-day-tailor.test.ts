@@ -10,6 +10,7 @@ import {readCombatLoot} from './combat-loot';
 import {recordTailorCash} from './hospitality-finance';
 import {advanceSteward} from './kingdom-steward';import {advanceShopkeeper} from './shopkeepers';
 import {worldDayEpoch,worldDayDurationMs} from './day-night';
+import {readHuntingLodge} from './hunting-lodge-model';
 const at=1800000000000;
 function town(){const d=readIslandDevelopment();d.hall={wood:30,builtAt:1,tier:3,upgradedAt:1};Object.assign(d.steward,{enabled:true,reinvestShops:true,initializedAt:at,nextAt:at});d.economy.startedAt=at;d.economy.treasury=1000;d.economy.routeIncome=true;d.kingdom.reputation=90;d.population.happiness=90;d.meals=100;
  d.projects=[{id:'airship-dock',x:-28,z:701,rotation:0,wood:30,stone:12,builtAt:1,placedAt:1},{id:'kitchen',x:15,z:675,rotation:0,wood:25,stone:12,builtAt:1,placedAt:1},{id:'tailor',x:28,z:708,rotation:0,wood:25,stone:10,builtAt:1,placedAt:1}];
@@ -37,4 +38,11 @@ test('Market Day Tailor coverage can use rested automatic evening workers, respe
  const h=hero(d),book=readCombatLoot(h.combatLoot);book.bag.leather=8;h.combatLoot=JSON.stringify(book);advanceSteward(h,d,night);
  assert.equal(d.residents.some(w=>w.job==='shopkeeper'&&w.shopStore==='tailor'&&w.shift==='night'),!locked);
  }
+});
+test('a partly filled fair buffer still takes a smaller permitted leather shipment before selling out',async()=>{
+ const d=town();d.visitors.shelves.tailor.stock=1;d.visitors.shelves.tailor.stockedAt=at;
+ const supplier=town();delete supplier.steward.reinvestShops;supplier.visitors.marketDay=undefined;supplier.steward.enterprise={kind:'natural',enabled:true,leatherExports:true,leatherBatch:4,startedAt:at,nextAt:at,work:0,crafted:0,listed:0,status:''};supplier.projects.push({id:'hunting-lodge',x:16,z:710,rotation:0,wood:35,stone:15,builtAt:1,placedAt:1});supplier.huntingLodge=readHuntingLodge({leather:6})!;
+ const buyer={id:'buyer',key:'buyer',slot:0,hero:hero(d)},seller={id:'seller',key:'seller',slot:1,hero:hero(supplier)};
+ await runSupplyContracts([buyer,seller],at,new Set(),async()=>{});const b=islandDevelopment(buyer.hero),s=islandDevelopment(seller.hero);
+ assert.equal(b.steward.contracts!.cargo!.quantity,2);assert.equal(b.steward.contracts!.cargo!.gold,10);assert.equal(s.huntingLodge!.leather,4);assert.equal(b.visitors.shelves.tailor.stock,1);
 });
