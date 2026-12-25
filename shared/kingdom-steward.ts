@@ -1,4 +1,3 @@
-import {advanceRaidRecovery,raidRecoveryTasks} from './raid-recovery';
 import {availableKitTimber,kitProjectTask,kitProjectHandoff} from './kit-impact';
 import {stewardSpecialityPlan,specialityTaskPriority} from './steward-speciality';
 import {advanceCapitalProject,capitalAvailable} from './capital-project';
@@ -68,6 +67,7 @@ import {residentWage,accrueResidentWages,residentShoppingNow,settleResidentArrea
 import {recoverCourierOrders} from './resident-courier';import {residentTalent} from './resident-profiles';import {residentRoutine,residentCanStartWork,routinePhase} from './resident-schedules';
 import {shopkeeperShortage} from './shopkeepers';import {stewardFocuses} from './kingdom-steward-model';
 import {huntingLodgeNeedsWorker,huntingLodgePlan} from './hunting-lodge';
+import {advanceRaidRecovery,raidRecoveryTasks} from './raid-recovery';
 export const stewardInterval=60000,stewardJobHold=300000;
 function hunterCanSwitch(d:IslandDevelopment,w:ResidentWork,at:number){
  return w.job==='hunter'&&!huntingLodgeNeedsWorker(d,at)&&!huntingLodgePlan(d,at).orders;
