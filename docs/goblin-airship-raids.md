@@ -29,3 +29,10 @@ New raids persist a bounded report: landing time, residents with an inside-home 
 The landing timestamp remains stable during raiding and retreat, preventing the shelter journey from restarting at phase changes. Cargo recovery is counted once for defeated carriers and only for outstanding ship cargo. Authoritative regression checks cover report persistence, old saves, exact accounting, duplicate recovery, guard strikes and shelter plans.
 
 A one-time backed-up Test replay adds/completes a Guard Post, equips two existing residents on opposite shifts and ensures a small surplus. It preserves an active raid and otherwise clears only the previous cooldown, then waits for normal player presence. This is scoped to Test's exact public identity and adds no general-purpose raid command.
+
+
+## Completed live Test replay
+
+The confirmed `goblin-raid-report` release ran a full raid on Test on 25 December 2026. Approach began at 01:56:18 UTC, landing at 01:57:03, active raiding at 01:57:16, and the encounter finished at 01:58:48. The live persisted report recorded 11 sheltered residents and 14 guard hits. Raiders took 8 timber / 3 stone; defeated carriers returned 6 timber / 2 stone. One survivor escaped with 2 timber / 1 stone. Bram took real return damage and fell back with 36 health. No manual job assignments or player attacks were made during this encounter.
+
+The Laptop-mode game visibly showed the red airship over its landing marker, the shelter count, recovered-cargo updates, Bram falling back and the completed report with its Close report button. The all-clear restores normal schedules; this is not a claim that off-shift residents immediately began working. The previous attempt recorded zero guard hits and exposed a production-only bug: spreading a Colyseus Schema enemy dropped accessor-backed coordinates and health. Explicit field reads fix the threat list. A production-shaped regression reproduces zero threats before the fix and three after it. All 85 raid and streets release checks pass.
