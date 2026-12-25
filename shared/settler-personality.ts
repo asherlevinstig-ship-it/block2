@@ -1,3 +1,5 @@
+import {settlementAttractionOptions,settlementAttractionFit} from './settlement-attraction';
+import type {SettlementAttraction} from './settlement-attraction-model';
 import type {IslandDevelopment} from './island-development';
 import {kingdomPersonality} from './kingdom-personality';
 import {seededNpcPersonality,type NpcPersonality} from './npc-decisions';
@@ -11,7 +13,8 @@ export function settlerCharacterFit(d:IslandDevelopment,p:NpcPersonality,at:numb
 }
 /** Four deterministic prospects, all remain possible. Identities and traits precede kingdom appraisal. */
 export function chooseNewcomerHousehold(d:IslandDevelopment,home:string,at:number,names:(offset:number)=>string[]){
- const candidates=Array.from({length:4},(_,i)=>{const guests=names(i),personalities=guests.map(name=>seededNpcPersonality('settler:'+Math.floor(at/300000)+':'+i+':'+name)),score=personalities.reduce((n,p)=>n+settlerCharacterFit(d,p,at).score,0)/personalities.length;return {guests,personalities,weight:Math.exp(score/6)};});
+ const opportunities=settlementAttractionOptions(d,at);
+ const candidates=Array.from({length:4},(_,i)=>{const guests=names(i),personalities=guests.map(name=>seededNpcPersonality('settler:'+Math.floor(at/300000)+':'+i+':'+name)),score=personalities.reduce((n,p)=>{return n+settlerCharacterFit(d,p,at).score+Math.max(0,...opportunities.map(kind=>settlementAttractionFit(kind,p)*6));},0)/personalities.length;return {guests,personalities,weight:Math.exp(score/6)};});
  let draw=hash('household:'+home+':'+at)/4294967296*candidates.reduce((n,c)=>n+c.weight,0);for(const c of candidates){draw-=c.weight;if(draw<0)return {guests:c.guests,personalities:c.personalities};}const c=candidates.at(-1)!;return {guests:c.guests,personalities:c.personalities};
 }
-export function newcomerArrival(d:IslandDevelopment,p:NpcPersonality,at:number):SettlerArrival|undefined{const fit=settlerCharacterFit(d,p,at);return fit.trait?{trait:fit.trait,at,kingdom:(d.kingdom.publicName||d.visitorAccess.name||'this kingdom').slice(0,80)}:undefined;}
+export function newcomerArrival(d:IslandDevelopment,p:NpcPersonality,at:number,evidence?:SettlementAttraction):SettlerArrival|undefined{if(evidence&&settlementAttractionOptions(d,at).includes(evidence))return {evidence,at,kingdom:(d.kingdom.publicName||d.visitorAccess.name||'this kingdom').slice(0,80)};const fit=settlerCharacterFit(d,p,at);return fit.trait?{trait:fit.trait,at,kingdom:(d.kingdom.publicName||d.visitorAccess.name||'this kingdom').slice(0,80)}:undefined;}
