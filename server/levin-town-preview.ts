@@ -34,7 +34,7 @@ export async function applyLevinTownPreview(){
  await applyTestTailorTrial();
  await applyHuntingLodgeDemo();
  await applyHuntingLodgeBatchDemo();
- await applyPreview('test-raid-report-20261225-v1',prepareTestRaidReport,testTownhouseIsland);
+ await applyPreview('test-raid-report-20261225-v2',prepareTestRaidReport,testTownhouseIsland);
 }
 
 export function armLevinFoodworksPreview(key:string,hero:{wood:number;combatLoot?:string},at=Date.now()){

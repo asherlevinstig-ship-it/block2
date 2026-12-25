@@ -17,6 +17,15 @@ The authoritative tests cover approach/landing/looting/escape, cargo accounting 
 
 ## Live server observation
 
-On 25 December 2026, the dedicated Release Check Haven account joined the production kingdom world without resource grants, forced jobs or a clock override. The server sent the approach warning at 01:00:47 UTC, the landing/shelter phase at 01:01:32, and the active raiding phase at 01:01:45. The shared room contained the three goblins at indices 41–43 and the 180-HP ship target at index 44. The observer then disconnected; the normal empty-island cancellation protects outstanding supplies. Cargo, combat, guard response and departure outcomes are covered by automated authoritative tests. A full rendered live raid playtest has not been completed.
+On 25 December 2026, the dedicated Release Check Haven account joined the production kingdom world without resource grants, forced jobs or a clock override. The server sent the approach warning at 01:00:47 UTC, the landing/shelter phase at 01:01:32, and the active raiding phase at 01:01:45. The shared room contained the three goblins at indices 41â€“43 and the 180-HP ship target at index 44. The observer then disconnected; the normal empty-island cancellation protects outstanding supplies. Cargo, combat, guard response and departure outcomes are covered by automated authoritative tests. A full rendered live raid playtest has not been completed.
 
 The final build also keeps passenger ground proxies inactive until disembarkation and keeps the ship ground target inactive during its approach. This prevents area attacks from farming invisible passengers. The release identifier is compiled from the ecosystem configuration, since PM2 can retain a previous runtime environment value during rolling deployments.
+
+
+## Compact raid report
+
+New raids persist a bounded report: landing time, residents with an inside-home shelter plan, successful guard strikes, exact timber/stone taken and returned, and the all-clear time. The HUD uses these recorded values and retains the result for two minutes with a Close report button. No guard contact is explicitly shown. Old saved raids remain readable and show unrecorded details instead of invented successes. Normal routines restored means the shelter override has ended; it does not claim every resident is at a workplace, since sleep and meal breaks still apply.
+
+The landing timestamp remains stable during raiding and retreat, preventing the shelter journey from restarting at phase changes. Cargo recovery is counted once for defeated carriers and only for outstanding ship cargo. Authoritative regression checks cover report persistence, old saves, exact accounting, duplicate recovery, guard strikes and shelter plans.
+
+A one-time backed-up Test replay adds/completes a Guard Post, equips two existing residents on opposite shifts and ensures a small surplus. It preserves an active raid and otherwise clears only the previous cooldown, then waits for normal player presence. This is scoped to Test's exact public identity and adds no general-purpose raid command.
