@@ -190,9 +190,10 @@ test('the saved shelf count measures one observation per minute without counting
 test('funded leather orders outrank routine restocking while emergency meals retain priority',()=>{
  const p=kingdom('funded-supplier',0,true),d=islandDevelopment(p.hero);
  d.huntingLodge=readHuntingLodge({demand:{quantity:4,at:now,seenAt:now}})!;
- const hunter=stewardTasks(p.hero,d,now).find(t=>t.job==='hunter');
- assert(hunter&&hunter.priority===98&&hunter.reason.includes('funded'));
- d.projects.push({id:'kitchen',x:15,z:675,rotation:0,wood:25,stone:12,builtAt:now,placedAt:now});
+ d.projects.push({id:'kitchen',x:15,z:675,rotation:0,wood:25,stone:12,builtAt:now,placedAt:now});d.meals=100;d.visitors.shelves.kitchen.target=10;d.visitors.shelves.kitchen.autoTarget=false;
+ const tasks=stewardTasks(p.hero,d,now),hunter=tasks.find(t=>t.job==='hunter');
+ assert(hunter&&hunter.priority===100&&hunter.reason.includes('funded'));
+ assert(tasks.some(t=>t.job==='shopkeeper'&&t.store==='kitchen'&&t.priority===99));assert(tasks.filter(t=>t.job==='shopkeeper').every(t=>t.priority<hunter.priority));
  d.meals=0;d.bread=0;d.vegetables=10;
  assert(stewardTasks(p.hero,d,now).some(t=>t.job==='cook'&&t.priority>hunter.priority));
 });
