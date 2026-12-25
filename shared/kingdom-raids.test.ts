@@ -44,7 +44,7 @@ test('shelter travel begins at landing and does not restart when raiding or retr
 
 
 test('live Colyseus schema enemies expose explicit guard threat coordinates and health',async()=>{
- class Enemy extends Schema{x=0;z=0;health=0;}defineTypes(Enemy,{x:'number',z:'number',health:'number'});
+ class Enemy extends Schema{declare x:number;declare z:number;declare health:number;constructor(){super();Object.assign(this,{x:0,z:0,health:0});}}defineTypes(Enemy,{x:'number',z:'number',health:'number'});
  const s=server(),raids=new KingdomAirshipRaids({combat:s.combat,state:s.state,clients:[]},()=>new Enemy(),new Set(),async()=>{});
  await raids.tick([s.party],new Map(),at);await raids.tick([s.party],new Map(),at+121000);await raids.tick([s.party],new Map(),at+167000);await raids.tick([s.party],new Map(),at+180000);
  const threats=raids.threats(s.party.id);assert.equal(threats.length,3);assert(threats.every(g=>Number.isFinite(g.x)&&Number.isFinite(g.z)&&g.health>0));
