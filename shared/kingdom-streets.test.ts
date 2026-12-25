@@ -4,6 +4,7 @@ import {kingdomStreetDestinations,streetCharacter} from './kingdom-streets';
 import {constructionRoadRoute,roadSite} from './construction-roads';
 import {planStewardPublicWorks,advancePublicWorksBuilder,civicPlacementReason,civicInterval,publicWorksSupplyGoal} from './steward-public-works';
 import {advanceCitizenWorkforce} from './citizen-workforce';
+import {citizenPublicSeats} from './citizen-social-preferences';
 import {pathTileReason} from './island-paths';
 import {islandProjectEntrance} from './island-planning';
 import {busyShopRoute} from './kingdom-appearance';
@@ -42,5 +43,7 @@ test('automatic workers gather the small civic stone buffer and finish a gatheri
  assert.deepEqual(publicWorksSupplyGoal(d),{wood:30,stone:18});
  const roles=new Set<string>();for(let i=1;i<=60&&!d.decor.length;i++){const time=at+i*30000;planStewardPublicWorks(h,d,time);advanceCitizenWorkforce(h,d,time);for(const c of d.population.citizens!)if(c.work?.task)roles.add(c.work.task.job);}
  assert(d.decor.some(p=>p.kind==='village-square'||p.kind==='bench'),JSON.stringify({stone:d.stone,works:d.steward.publicWorks,people:d.population.citizens?.map(c=>c.work)}));assert(roles.has('stone')&&roles.has('build'));assert(d.stone>=12);assert.equal(h.gold,73);
+ const leisure=worldDayEpoch+worldDayDurationMs*12+worldDayDurationMs*.67;
+ const seats=citizenPublicSeats(d,leisure);assert(seats.size>0,'neighbours reserve the actual completed gathering place');assert([...seats.values()].every(s=>d.decor.some(p=>p.id===s.decor)));assert.equal(new Set([...seats.values()].map(s=>s.x+','+s.z)).size,seats.size);
  d.meals=0;assert.equal(publicWorksSupplyGoal(d),undefined);
 });
