@@ -13,3 +13,10 @@ Ordinary workers shelter without changing saved jobs or shifts. Household work c
 At most four encounters (16 reusable combat actors) are active in a world process. Unobserved kingdoms are skipped before profile parsing. Durable transitions use the existing kingdom transaction lock and profile persistence. Raid commits preserve concurrently earned timber and combat loot. When everyone leaves, outstanding carried cargo is returned and the raid is cancelled with a shorter cooldown. Each raid ID includes its kingdom identity.
 
 The authoritative tests cover approach/landing/looting/escape, cargo accounting and repeat recovery, safe reserves, normal sword damage to the ship, ship defeat, no respawn, shelter and shift preservation, shield blocking, failed-save retries, concurrent loot preservation and actual guard pursuit/damage. These are automated server tests, not a claim of a rendered live raid playtest.
+
+
+## Live server observation
+
+On 25 December 2026, the dedicated Release Check Haven account joined the production kingdom world without resource grants, forced jobs or a clock override. The server sent the approach warning at 01:00:47 UTC, the landing/shelter phase at 01:01:32, and the active raiding phase at 01:01:45. The shared room contained the three goblins at indices 41–43 and the 180-HP ship target at index 44. The observer then disconnected; the normal empty-island cancellation protects outstanding supplies. Cargo, combat, guard response and departure outcomes are covered by automated authoritative tests. A full rendered live raid playtest has not been completed.
+
+The final build also keeps passenger ground proxies inactive until disembarkation and keeps the ship ground target inactive during its approach. This prevents area attacks from farming invisible passengers. The release identifier is compiled from the ecosystem configuration, since PM2 can retain a previous runtime environment value during rolling deployments.
