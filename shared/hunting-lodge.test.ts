@@ -185,3 +185,14 @@ test('the saved shelf count measures one observation per minute without counting
  assert.equal(saved.economy.hospitality?.buckets.at(-1)?.tailorReserveChecks,1);
  assert(!recordTailorStockCheck(saved,now+61000,2));
 });
+
+
+test('funded leather orders outrank routine restocking while emergency meals retain priority',()=>{
+ const p=kingdom('funded-supplier',0,true),d=islandDevelopment(p.hero);
+ d.huntingLodge=readHuntingLodge({demand:{quantity:4,at:now,seenAt:now}})!;
+ const hunter=stewardTasks(p.hero,d,now).find(t=>t.job==='hunter');
+ assert(hunter&&hunter.priority===98&&hunter.reason.includes('funded'));
+ d.projects.push({id:'kitchen',x:15,z:675,rotation:0,wood:25,stone:12,builtAt:now,placedAt:now});
+ d.meals=0;d.bread=0;d.vegetables=10;
+ assert(stewardTasks(p.hero,d,now).some(t=>t.job==='cook'&&t.priority>hunter.priority));
+});
