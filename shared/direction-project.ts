@@ -1,3 +1,4 @@
+import {recordRaidBuildingWork} from './raid-recovery-model';
 import {mealCapacity} from './island-food';
 import {kingdomPopulation} from './kingdom-population';
 import {visitorDemand} from './capital-visitors';
@@ -67,6 +68,7 @@ export function recordDirectionProduction(d:IslandDevelopment,job:string,amount:
 }
 /** Keep credit on the authoritative work clock, independent of client polling. */
 export function recordDirectionWorker(d:IslandDevelopment,job:string,target:string,name:string,at:number){
+ recordRaidBuildingWork(d,job,target,at);
  const p=d.steward.directionProject;
  if(!p||p.direction!==directionFromCards(d.steward.cards)||p.completedAt||at<p.startedAt)return;
  if(job==='build'&&(target===p.target||'cottage:'+target===p.target)||job==='shopkeeper'&&p.direction==='trade'&&p.readyAt){

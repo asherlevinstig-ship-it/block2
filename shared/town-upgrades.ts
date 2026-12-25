@@ -1,3 +1,4 @@
+import {recordRaidReplacement} from './raid-recovery-model';
 import {townUpgradeRecipes,townUpgradeRecipe,townUpgradeKey,townUpgradeComplete} from './town-upgrades-model';
 import {islandDevelopment,islandCottageDoor,type IslandDevelopment} from './island-development';
 import {citizenHomeSites,citizenHomeBuilt} from './citizen-housing';
@@ -53,6 +54,6 @@ export function upgradeQuarryOrder(d:IslandDevelopment){
 export function storeQuarriedStone(d:IslandDevelopment,amount:number,at:number){
  const order=upgradeQuarryOrder(d);
  const harvested=Math.min(4294967295-d.stone,amount);
- d.stone+=harvested;
+ d.stone+=harvested;recordRaidReplacement(d,'stone',harvested,at);
  if(order&&harvested>0)advanceTownUpgrade({wood:0},d,order.key,at,{wood:0,stone:harvested});
 }

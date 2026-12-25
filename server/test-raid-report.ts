@@ -6,7 +6,7 @@ import {residentPresent} from '../shared/kingdom';
 
 /** One backed-up, user-requested replay on Test; never enables general raid cheats. */
 export function prepareTestRaidReport(profile:SavedProfile,at:number){
- const hero={...profile,wood:Number(profile.wood)||0},d=islandDevelopment(hero),added:string[]=[];
+ const hero={...profile,combatLoot:typeof profile.combatLoot==='string'?profile.combatLoot:undefined,wood:Number(profile.wood)||0},d=islandDevelopment(hero),added:string[]=[];
  if(d.hall.tier<2)throw Error('Test needs an established Tier 2 kingdom.');
  if(d.raid&&d.raid.phase!=='finished')return {profile,added:['An active raid was preserved.']};
  const guards=d.residents.filter((_,i)=>residentPresent(d,i));
