@@ -25,7 +25,7 @@ export function guardDuty(d:ReturnType<typeof islandDevelopment>,i:number,now:nu
 /** Server-owned actors. A path is calculated only when the destination changes. */
 export class KingdomGuardPatrols{
  readonly actors=new Map<string,Actor>();
- update(host:SiegeParty,players:SiegeParty[],now:number,reinforcement?:{owner:SiegeParty;mission:ReinforcementMission}){
+ update(host:SiegeParty,players:SiegeParty[],now:number,reinforcement?:{owner:SiegeParty;mission:ReinforcementMission},threats:{id:string;x:number;z:number;health:number}[]=[]){
   const owner=reinforcement?.owner??host,d=islandDevelopment(owner.hero),terrain=islandDevelopment(host.hero),o=kingdomOrigin(host.slot),post=d.projects.find(p=>p.id==='guard-post'&&hasIslandBuilding(d,'guard-post')),seen=new Set<string>();
   if(post)for(let i=0;i<d.residents.length;i++){
    const w=d.residents[i];if(w.job!=='guard'||!w.guard||!residentPresent(d,i))continue;
@@ -38,6 +38,7 @@ export class KingdomGuardPatrols{
    const recovering=w.guard.recoverAt>now||a.health<guardHealth*.6&&(a.state==='retreat'||a.state==='recover'),duty=guardDuty(d,i,now,!!mission)&&!boarding&&mission?.state!=='returning'&&!recovering&&a.health>guardHealth*.3;
    a.ready=duty;let target:SiegeParty|undefined;
    if(duty&&conflict)target=players.find(p=>p.id===s.attacker&&p.hero.health>0&&p.hero.rideMode==='off'&&!(p.hero.pvpShieldUntil>now)&&siegeOpponents(host,p,now)&&inSiegeParcel(s,host.slot,p.hero)&&Math.hypot(p.hero.x-o.x-flag.x,p.hero.z-o.z-flag.z+700)<36+(owner.id===host.id&&completedImprovement(terrain,'warrior')?4:0));
+   if(duty&&!target){const enemy=threats.filter(g=>g.health>0).sort((a,b)=>Math.hypot(a.x-o.x-home.x,a.z-o.z-home.z+700)-Math.hypot(b.x-o.x-home.x,b.z-o.z-home.z+700))[0];if(enemy)target={id:enemy.id,key:'',slot:host.slot,hero:{...enemy,rideMode:'off'}};}
    let goal:Point;const distance=target?Math.hypot(target.hero.x-a.x,target.hero.z-a.z):Infinity;
    if(!duty){goal=home;a.state=boarding||mission?.state==='returning'?'boarding':w.missedPaydays>=2?'unpaid':!residentOnDuty(d,i,now)?'off-duty':Math.hypot(a.x-o.x-home.x,a.z-o.z-home.z+700)>1?'retreat':'recover';}
    else if(target){goal={x:target.hero.x-o.x,z:target.hero.z-o.z+700};a.state=distance<=2.8?'attack':'pursue';}

@@ -1,0 +1,15 @@
+# Goblin supply raids
+
+An established Tier 2 kingdom with three housed residents and surplus timber or stone can attract a goblin airship. The Hall must be at least ten minutes old. Someone must remain within the island for two minutes before the first approach. A completed raid has a one-hour cooldown. New islands, active sieges and unobserved islands do not start raids.
+
+The ship approaches visibly for 45 seconds, marks a safe landing clearing, then spends 12 seconds unloading. Two scavengers and a larger Sackmaster walk to the Lumberyard entrance, or the Town Hall supply point if there is no Lumberyard. They fight nearby players, spend six uninterrupted seconds taking supplies, carry visible sacks and retreat to their ship. The raid lasts at most 150 seconds plus a 30-second withdrawal.
+
+Only surplus above 30 timber and 12 stone can be taken. Each scavenger carries up to two timber and one stone; the leader carries up to four timber and one stone. Cargo is debited once and recorded in the durable raid state. Defeating a carrier returns its cargo once. Cargo loaded aboard remains recoverable by destroying the ship before departure. Raiders stranded when it leaves abandon their carried supplies. Destroying the landed ship returns outstanding carried cargo and repels the raid. Buildings and residents are not destroyed.
+
+The ship is a normal selected combat target: target it with the raid button or target cycling and use F within sword reach. Its hidden ground combat proxy has 180 health and never respawns. The visible hull, ropes, landing ring, goblins, Sackmaster and carried sacks use the existing airship and goblin renderers. Ship flight is interpolated locally from phase timestamps; only phase/cargo changes are streamed in the additional nearby raid message.
+
+Ordinary workers shelter without changing saved jobs or shifts. Household work clocks pause during the alarm and resume afterwards. Existing equipped, paid, rested, on-duty guards pursue raiders and exchange damage. Closed intact shield networks block raider navigation; goblins cannot bypass them by spawning inside. These early scavengers cannot break shield pillars.
+
+At most four encounters (16 reusable combat actors) are active in a world process. Unobserved kingdoms are skipped before profile parsing. Durable transitions use the existing kingdom transaction lock and profile persistence. Raid commits preserve concurrently earned timber and combat loot. When everyone leaves, outstanding carried cargo is returned and the raid is cancelled with a shorter cooldown. Each raid ID includes its kingdom identity.
+
+The authoritative tests cover approach/landing/looting/escape, cargo accounting and repeat recovery, safe reserves, normal sword damage to the ship, ship defeat, no respawn, shelter and shift preservation, shield blocking, failed-save retries, concurrent loot preservation and actual guard pursuit/damage. These are automated server tests, not a claim of a rendered live raid playtest.
