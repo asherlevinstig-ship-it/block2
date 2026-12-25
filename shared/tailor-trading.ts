@@ -1,15 +1,15 @@
 import type {IslandDevelopment} from './island-development';
-import {retailAutomatic,retailDemandTarget,activeShopHolds} from './retail-stock-model';
+import {retailAutomatic,retailDemandTarget,activeShopHolds,marketDayTailorGoal} from './retail-stock-model';
 import {tailorVisitorTrade,tailorProfit} from './hospitality-finance';
 import {kingdomCashPosition} from './kingdom-finance';
 
 const round=300000;
 
 /** A ready-to-sell buffer. Checkout still uses the whole unclaimed shelf. */
-export function tailorCloakReserve(d:IslandDevelopment,target:number){
+export function tailorCloakReserve(d:IslandDevelopment,target:number,at=Date.now()){
  const shelf=d.visitors.shelves.tailor;
  const publicShop=!d.businesses?.some(b=>b.store==='tailor'&&(b.state==='active'||b.state==='paused'));
- return d.steward.enabled&&d.steward.reinvestShops&&retailAutomatic(shelf)&&publicShop?Math.min(2,target):0;
+ return d.steward.enabled&&d.steward.reinvestShops&&retailAutomatic(shelf)&&publicShop?Math.min(marketDayTailorGoal(d,at)||2,target):0;
 }
 
 /** Review completed trading rounds before changing the public shop's stock goal. */
@@ -18,6 +18,7 @@ export function tailorTradingPlan(d:IslandDevelopment,at:number){
  const held=activeShopHolds(d,at).filter(h=>h.store==='tailor'&&!h.good).length;
  const automated=d.steward.enabled&&retailAutomatic(shelf)&&!d.businesses?.some(b=>b.store==='tailor'&&(b.state==='active'||b.state==='paused'));
  if(!automated||!base)return {mode:'steady' as const,target:base,message:d.steward.enabled?'Using your chosen stock target.':'Steward help is paused.'};
+ if(marketDayTailorGoal(d,at))return {mode:'steady' as const,target:Math.max(held,base,4),message:'Prepare four cloaks before Market Day. Leather orders still use the funded import budget.'};
  const current=Math.floor(at/round)*round;
  const rows=(d.economy.hospitality?.buckets??[]).filter(row=>row.at<=at&&row.at>=current-3*round);
  const sales=(row:typeof rows[number])=>row.tailorShopGold??row.tailorRouteTreasury??0;

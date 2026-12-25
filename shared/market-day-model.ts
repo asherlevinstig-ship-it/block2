@@ -13,7 +13,7 @@ const n=(v:unknown,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&Number
 function counts(r:any){return {arrivals:n(r.arrivals,100000),served:n(r.served,100000),sales:n(r.sales,200000),gold:n(r.gold),treasury:n(r.treasury),wanted:Object.fromEntries(marketDayStores.filter(k=>n(r.wanted?.[k],100000)>0).map(k=>[k,n(r.wanted[k],100000)]))};}
 export function readMarketDay(raw:unknown):MarketDay|undefined{const r=raw as any;if(!r||typeof r!=='object')return;const e=r.current,last=r.last,valid=e&&n(e.id,1e9)>0&&n(e.plannedAt)>0&&e.startsAt===e.plannedAt+90000&&e.endsAt===e.startsAt+240000&&['preparing','open','closing'].includes(e.phase),report=last&&n(last.id,1e9)>0&&n(last.at)>0;return {nextAt:n(r.nextAt),sequence:Math.max(n(r.sequence,1e9),valid?n(e.id,1e9):0,report?n(last.id,1e9):0),...(valid?{current:{id:e.id,plannedAt:e.plannedAt,startsAt:e.startsAt,endsAt:e.endsAt,phase:e.phase,...counts(e),stock:{sabre:n(e.stock?.sabre,1),leather:n(e.stock?.leather,1),scrap:n(e.stock?.scrap,1)}}}:{}),...(report?{last:{id:last.id,at:last.at,...counts(last),...(last.cancelled===true?{cancelled:true as const}:{})}}:{})};}
 export function marketDayWorking(day:MarketDay|undefined,at:number){const e=day?.current;return !!e&&e.plannedAt<=at&&at<e.endsAt&&e.phase!=='closing';}
+/** A postponed fair must be able to prepare its second shop before it can be scheduled again. */
+export const marketDayPreparationLead=15*60000;
+export function marketDayStocking(day:MarketDay|undefined,at:number){return marketDayWorking(day,at)||!!day&&!day.current&&at>=Math.max(0,day.nextAt-marketDayPreparationLead);}
 export function marketDayDue(day:MarketDay|undefined){const e=day?.current;return e?.phase==='preparing'?e.startsAt:e?.phase==='open'?e.endsAt:Infinity;}
-
-/** Prepare the second shop before retrying an overdue postponed fair. */
-export function marketDayStocking(day:MarketDay|undefined,at:number){return marketDayWorking(day,at)||!!day&&!day.current&&!!day.last?.cancelled&&at>=day.nextAt;}

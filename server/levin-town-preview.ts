@@ -1,5 +1,5 @@
 import {prepareTestRaidReport} from './test-raid-report';
-import {retryTestMarketDay} from './test-market-day-preview';
+import {retryTestMarketDay,prepareTestTailorMarket} from './test-market-day-preview';
 import {applyHuntingLodgeDemo,applyHuntingLodgeBatchDemo} from './hunting-lodge-demo';
 import {applyTestTailorDelivery,applyTestTailorTrial} from './test-tailor-delivery';
 import {correctTestTailorWages,prepareTestTailor,prepareTestGrainRecovery,prepareTestCookhouse,supplyTestMeadow,supplyTestWillow,testTownhouseIsland} from './test-townhouse-preview';
@@ -37,6 +37,7 @@ export async function applyLevinTownPreview(){
  await applyHuntingLodgeBatchDemo();
  await applyPreview('test-raid-report-20261225-v4',prepareTestRaidReport,testTownhouseIsland);
  await applyPreview('test-market-day-reserve-retry-20261225',retryTestMarketDay,testTownhouseIsland);
+ await applyPreview('test-market-day-tailor-rehearsal-20261225',prepareTestTailorMarket,testTownhouseIsland);
 }
 
 export function armLevinFoodworksPreview(key:string,hero:{wood:number;combatLoot?:string},at=Date.now()){

@@ -5,7 +5,7 @@ import {hasIslandBuilding,islandProjectEntrance,projectComplete} from './island-
 import {kingdomPopulation} from './kingdom-population';
 import {kingdomCashPosition} from './kingdom-finance';
 import {kingdomSafety} from './kingdom-standing';
-import {shelfStockAfterHolds} from './retail-stock-model';
+import {shelfStockAfterHolds,marketDayTailorGoal} from './retail-stock-model';
 import {readCombatLoot} from './combat-loot';
 import {worldDayDurationMs} from './day-night';
 import {personalIslandRegion} from './personal-island';
@@ -20,6 +20,7 @@ export function marketDayBlock(d:IslandDevelopment,at:number){
  if(d.kingdom.reputation<50||kingdomSafety(d,at)<70)return 'Visitors need a safe, reputable kingdom.';
  const shops=marketDayStores.filter(id=>id!=='tavern'&&built(id)&&shelfStockAfterHolds(d,id,at)>0);
  if(shops.length<2||!shops.some(id=>id==='kitchen'||id==='bakery'))return 'Stock a food shop and one other shop.';
+ const cloaks=marketDayTailorGoal(d,at,true);if(cloaks&&built('tailor')&&shelfStockAfterHolds(d,'tailor',at)<cloaks)return 'Prepare '+cloaks+' cloaks at the Tailor.';
  return '';
 }
 export function marketDayOpen(d:IslandDevelopment,at:number){const e=d.visitors.marketDay?.current;return e?.phase==='open'&&at>=e.startsAt&&at<e.endsAt?e:undefined;}

@@ -13,7 +13,7 @@ export function shopReplenishment(d:IslandDevelopment,store:VisitorStore,at:numb
  const base=retailDemandTarget(d,store,at);
  const standardTarget=cap&&business?.trading?.enabled&&retailAutomatic(shelf)?Math.min(base,cap):tailor?.target??base;
  const reserved=activeShopHolds(d,at).filter(h=>h.store===store&&!h.good).length;
- const available=Math.max(0,shelf.stock-reserved),reserve=tailor?tailorCloakReserve(d,standardTarget):0;
+ const available=Math.max(0,shelf.stock-reserved),reserve=tailor?tailorCloakReserve(d,standardTarget,at):0;
  const shiftExtra=reserve&&hasIslandBuilding(d,'tailor')?tailorShiftReserve(d,at,reserve,available):undefined;
  const target=shiftExtra?Math.min(20,Math.max(standardTarget,reserved+reserve+1)):standardTarget;
  const missing=Math.max(0,target-shelf.stock);

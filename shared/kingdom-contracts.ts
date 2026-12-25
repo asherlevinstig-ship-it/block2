@@ -12,7 +12,7 @@ import {exportReserve,exportRemaining} from './kingdom-export-orders';
 import {farmhouseReady} from './farmhouse';
 import {recordProsperityTrade} from './kingdom-prosperity-record';
 import {retailProductionTargets,shopReplenishment} from './shop-replenishment';
-import {availableListingStock} from './retail-stock-model';
+import {availableListingStock,marketDayTailorGoal} from './retail-stock-model';
 import {workshopSupplyNeeds} from './workshop-supplies';
 import type {SupplyWorkshop} from './kingdom-contracts-model';
 import {squareBenchNeeded} from './resident-square';
@@ -52,7 +52,7 @@ function needsRushLeather(h:ContractHero,d:IslandDevelopment,at:number){
   v.tailor?.outcome==='pending'&&v.budget-v.paid>=price&&v.tailor.buyAt<=at+leatherRushWait);
  const missed=(d.visitors.demand??[]).some(s=>s.store==='tailor'&&!s.good&&s.kind==='missed'&&s.at<=at&&s.at>at-leatherRushWait);
  const request=d.steward.contracts?.tailorRequest;
- return coming||missed||!!request&&at-request.id>=leatherRushWait;
+ return !!marketDayTailorGoal(d,at)||coming||missed||!!request&&at-request.id>=leatherRushWait;
 }
 
 function surplusLeatherOffer(supplier:ContractHero,d:IslandDevelopment,at:number){
@@ -164,7 +164,7 @@ export function contractNeeds(h:ContractHero,d:IslandDevelopment,at=Date.now()){
  for(const need of workshopSupplyNeeds(d,at))add(need.good,need.target,need.reason,need.workshop);
  if(d.alliances.supplies?.enabled)for(const g of alliedSupplyGoods){const t=d.alliances.supplies.goods[g.id];if(t.buy)add(g.id,Math.min(t.target,marketCapacity(h,d,g.id)),'Maintain agreed allied supplies');}
  const leather=tailorLeatherNeeded(h,d,at);
- if(leather)result.push({good:'leather',target:leather+marketStock(h,d,'leather'),missing:leather,maxPrice:Math.min(contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2)),reason:'Restock the Tailor',workshop:'tailor'});
+ if(leather)result.push({good:'leather',target:leather+marketStock(h,d,'leather'),missing:leather,maxPrice:Math.min(contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2)),reason:marketDayTailorGoal(d,at)?'Prepare cloaks for Market Day':'Restock the Tailor',workshop:'tailor'});
  return (d.steward.contracts?.source==='allies'?result.filter(v=>alliedSupplyGoods.some(g=>g.id===v.good)&&d.alliances.supplies?.goods[v.good as AlliedSupplyGood].buy):result).filter(v=>v.missing>0);
 }
 export function contractBudget(d:IslandDevelopment,now:number){const c=d.steward.contracts;if(!c)return {spent:0,available:0};const spent=c.spending.filter(s=>s.at>now-3600000&&s.at<=now).reduce((n,s)=>n+s.gold,0)+(d.alliances.support?.spending.filter(s=>s.at>now-3600000&&s.at<=now).reduce((n,s)=>n+s.gold,0)??0),cash=kingdomCashPosition(d);return {spent,available:Math.max(0,Math.min(c.hourlyBudget-spent,cash.available-cash.payroll*2))};}

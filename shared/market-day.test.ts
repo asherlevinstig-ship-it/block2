@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
 import {advanceCapitalVisitors,readVisitors,visitorGoods} from './capital-visitors';
 import {planMarketDay,advanceMarketDay,marketDayBlock,marketDayPoint,buyMarketDayGood} from './market-day';
-import {readMarketDay,marketDayDue,marketDayStocking} from './market-day-model';
+import {readMarketDay,marketDayDue,marketDayStocking,marketDayPreparationLead} from './market-day-model';
 import {advanceSteward,stewardTasks} from './kingdom-steward';
 import {retailDemandTarget,availableShelfStock,reserveShopStock,releaseShopStock,marketDayPreparationReserve,capitalShopClaim} from './retail-stock-model';
 import {readCombatLoot} from './combat-loot';
@@ -53,7 +53,7 @@ test('missed requests record real checkout failures rather than expected sales',
 test('Steward preparation raises replenishment targets while respecting explicit pauses and food emergencies',()=>{const d=town();planMarketDay(d,at);d.visitors.shelves.potions.stock=0;assert(retailDemandTarget(d,'potions',at)>=6);const tasks=stewardTasks(owner(d),d,at);assert(tasks.some(t=>t.job==='shopkeeper'&&t.store==='potions'&&t.priority>=97&&/Market Day/.test(t.reason)));d.visitors.shelves.potions.autoTarget=false;d.visitors.shelves.potions.target=2;assert.equal(retailDemandTarget(d,'potions',at),2);d.meals=0;assert(stewardTasks(owner(d),d,at)[0].priority>=100);});
 test('an overdue postponed fair requests real restocking before it has enough shops to schedule',()=>{
  const d=town();planMarketDay(d,at);d.visitors.shelves.potions.stock=0;advanceMarketDay(d,at+90000);assert(d.visitors.marketDay!.last!.cancelled);
- const due=d.visitors.marketDay!.nextAt;assert(!marketDayStocking(d.visitors.marketDay,due-1));assert(marketDayStocking(d.visitors.marketDay,due));
+ const due=d.visitors.marketDay!.nextAt;assert(!marketDayStocking(d.visitors.marketDay,due-marketDayPreparationLead-1));assert(marketDayStocking(d.visitors.marketDay,due));
  assert.equal(marketDayBlock(d,due),'Stock a food shop and one other shop.');assert(retailDemandTarget(d,'potions',due)>=6);
  const h=owner(d),tasks=stewardTasks(h,d,due);assert(tasks.some(t=>t.job==='shopkeeper'&&t.store==='potions'&&t.priority>=97&&/Market Day/.test(t.reason)));
  d.steward.nextAt=due;advanceSteward(h,d,due);assert(d.residents.some(w=>w.job==='shopkeeper'&&w.shopStore==='potions'));assert.equal(d.visitors.shelves.potions.stock,0);assert.equal(d.potions,10);

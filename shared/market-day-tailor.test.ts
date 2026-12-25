@@ -1,0 +1,25 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {readIslandDevelopment,islandDevelopment} from './island-development';
+import {marketDayBlock,planMarketDay,advanceMarketDay} from './market-day';
+import {marketDayPreparationLead} from './market-day-model';
+import {marketDayTailorGoal,marketDayPreparationReserve,availableShelfStock} from './retail-stock-model';
+import {shopReplenishment} from './shop-replenishment';
+import {tailorLeatherPlan,runSupplyContracts} from './kingdom-contracts';
+import {readSupplyContracts} from './kingdom-contracts-model';
+import {readCombatLoot} from './combat-loot';
+import {recordTailorCash} from './hospitality-finance';
+import {advanceSteward} from './kingdom-steward';import {advanceShopkeeper} from './shopkeepers';
+const at=1800000000000;
+function town(){const d=readIslandDevelopment();d.hall={wood:30,builtAt:1,tier:3,upgradedAt:1};Object.assign(d.steward,{enabled:true,reinvestShops:true,initializedAt:at,nextAt:at});d.economy.startedAt=at;d.economy.treasury=1000;d.economy.routeIncome=true;d.kingdom.reputation=90;d.population.happiness=90;d.meals=100;
+ d.projects=[{id:'airship-dock',x:-28,z:701,rotation:0,wood:30,stone:12,builtAt:1,placedAt:1},{id:'kitchen',x:15,z:675,rotation:0,wood:25,stone:12,builtAt:1,placedAt:1},{id:'tailor',x:28,z:708,rotation:0,wood:25,stone:10,builtAt:1,placedAt:1}];
+ d.visitors.shelves.kitchen.stock=20;d.visitors.shelves.tailor.autoTarget=true;d.visitors.marketDay={nextAt:at+marketDayPreparationLead,sequence:2,last:{id:2,at:at-1,arrivals:11,served:11,sales:11,gold:60,treasury:60,wanted:{tailor:2}}};d.steward.contracts=readSupplyContracts({enabled:false,hourlyBudget:60,pricePercent:100,nextAt:at})!;recordTailorCash(d,at-1,100,0);
+ for(let i=0;i<2;i++){d.cottages[i].wood=20;d.cottages[i].builtAt=1;Object.assign(d.residents[i],{present:true,job:'rest',hunger:100,rest:100,happiness:90,lastAt:at,assignedAt:at,foodAt:at});}return d;}
+const hero=(d=town())=>({wood:100,gold:0,x:0,z:707,combatLoot:JSON.stringify({version:1,island:d})});
+test('Market Day orders leather early and does not let loss-saving shrink the cloak buffer',()=>{const d=town();assert.equal(marketDayTailorGoal(d,at-1),0);assert.equal(marketDayTailorGoal(d,at),4);assert.equal(shopReplenishment(d,'tailor',at).reserve,4);assert.equal(tailorLeatherPlan(hero(d),d,at).needed,4);d.visitors.shelves.tailor.autoTarget=false;d.visitors.shelves.tailor.target=0;assert.equal(marketDayTailorGoal(d,at),0);assert.equal(tailorLeatherPlan(hero(d),d,at).needed,0);});
+test('four real cloaks are protected ahead of opening, surplus can sell, and the buffer releases for fair shoppers',()=>{const d=town();Object.assign(d.visitors.shelves.tailor,{stock:6,stockedAt:at});assert.equal(marketDayPreparationReserve(d,'tailor',at),4);assert.equal(availableShelfStock(d,'tailor',at),2);assert.equal(marketDayBlock(d,at),'');assert(planMarketDay(d,at+marketDayPreparationLead));d.visitors.shelves.tailor.stock=4;assert(advanceMarketDay(d,at+marketDayPreparationLead+90000));assert.equal(d.visitors.marketDay!.current!.phase,'open');assert.equal(availableShelfStock(d,'tailor',at+marketDayPreparationLead+90000),4);});
+test('an automatic public Tailor waits for real cloaks, while a manual or paused shop is respected',()=>{const d=town();d.visitors.shelves.tailor.stock=2;assert.equal(marketDayBlock(d,at),'Prepare 4 cloaks at the Tailor.');d.visitors.shelves.tailor.autoTarget=false;assert.equal(marketDayBlock(d,at),'');d.visitors.shelves.tailor.autoTarget=true;delete d.steward.reinvestShops;assert.equal(marketDayTailorGoal(d,at),0);});
+test('funded leather is bought and delivered once, then the Steward assigns real cloak work without manual jobs',async()=>{
+ const buyer={id:'buyer',key:'buyer',slot:0,hero:hero()},supplier=town();supplier.visitors.marketDay=undefined;delete supplier.steward.reinvestShops;supplier.market.listings=[{id:1,good:'leather',quantity:12,price:5,createdAt:at-1}];const seller={id:'seller',key:'seller',slot:1,hero:hero(supplier)},parties=[buyer,seller],save=async()=>{};
+ await runSupplyContracts(parties,at,new Set(),save);let d=islandDevelopment(buyer.hero);assert.equal(d.steward.contracts!.cargo!.good,'leather');assert.equal(d.steward.contracts!.cargo!.gold,20);assert.equal(d.economy.treasury,980);assert.equal(d.visitors.shelves.tailor.stock,0);
+ const arrive=d.steward.contracts!.cargo!.arriveAt;await runSupplyContracts(parties,arrive,new Set(),save);d=islandDevelopment(buyer.hero);assert.equal(readCombatLoot(buyer.hero.combatLoot).bag.leather,4);advanceSteward(buyer.hero,d,arrive);const i=d.residents.findIndex(w=>w.job==='shopkeeper'&&w.shopStore==='tailor');assert(i>=0);advanceShopkeeper(buyer.hero,d,i,arrive+30000);assert.equal(d.visitors.shelves.tailor.stock,1);assert.equal(readCombatLoot(buyer.hero.combatLoot).bag.leather,2);
+});
