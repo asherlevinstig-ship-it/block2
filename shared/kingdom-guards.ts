@@ -13,7 +13,7 @@ import {kingdomOrigin} from './kingdom-atlas';
 import {frontierParcels,frontierLookout} from './kingdom-territory-model';
 import {siegeBusy,siegeConflict,siegePhase} from './kingdom-siege-model';
 import {siegeOpponents,inSiegeParcel,siegeShieldLine,siegeBarrier,type SiegeParty} from './kingdom-siege';
-import {guardHealth,recoveredGuardHealth,type GuardView} from './kingdom-guards-model';
+import {guardHealth,recoveredGuardHealth,guardAwarenessRadius,inGuardPatrol,type GuardView} from './kingdom-guards-model';
 import {readCombatLoot,equippedWeapon} from './combat-loot';
 import {snapshotProfile} from './profile';
 
@@ -34,11 +34,11 @@ export class KingdomGuardPatrols{
    if(!a){a={id,kingdom:owner.id,defending:host.id,...(mission?{mission:mission.id}:{}),resident:w.id,name:w.citizen?.name??islandCottages[i].resident,x:o.x+home.x,z:o.z+home.z-700,heading:0,health:w.guard.health,state:'patrol',swingAt:0,hitAt:0,moving:false,route:[],goal:{x:NaN,z:NaN},last:now,routeAt:0,ready:false};this.actors.set(id,a);}
    const dt=Math.max(0,Math.min(.75,(now-a.last)/1000));a.last=now;
    a.appearance=residentAppearanceCode(d,i);a.name=w.citizen?.name??islandCottages[i].resident;a.health=recoveredGuardHealth(w.guard,now);a.awakened=w.citizen?.life?.awakening?.class==='warrior'||undefined;a.abilityAt=a.awakened?w.citizen?.life?.awakening?.lastUsedAt:undefined;a.awakenedAt=a.awakened?w.citizen?.life?.awakening?.awakenedAt:undefined;
-   const s=terrain.sieges.incoming,conflict=s&&siegeConflict(s,now),parcel=frontierParcels.find(p=>p.id===(s&&siegeBusy(s,now)?s.parcel:terrain.territory.claims[0]?.id)),flag=parcel?frontierLookout(parcel):home;
+   const s=terrain.sieges.incoming,conflict=s&&siegeConflict(s,now),parcel=frontierParcels.find(p=>p.id===(s&&siegeBusy(s,now)?s.parcel:terrain.territory.claims[0]?.id)),flag=parcel&&s&&siegeBusy(s,now)?frontierLookout(parcel):home;
    const recovering=w.guard.recoverAt>now||a.health<guardHealth*.6&&(a.state==='retreat'||a.state==='recover'),duty=guardDuty(d,i,now,!!mission)&&!boarding&&mission?.state!=='returning'&&!recovering&&a.health>guardHealth*.3;
    a.ready=duty;let target:SiegeParty|undefined;
    if(duty&&conflict)target=players.find(p=>p.id===s.attacker&&p.hero.health>0&&p.hero.rideMode==='off'&&!(p.hero.pvpShieldUntil>now)&&siegeOpponents(host,p,now)&&inSiegeParcel(s,host.slot,p.hero)&&Math.hypot(p.hero.x-o.x-flag.x,p.hero.z-o.z-flag.z+700)<36+(owner.id===host.id&&completedImprovement(terrain,'warrior')?4:0));
-   if(duty&&!target){const enemy=threats.filter(g=>g.health>0).sort((a,b)=>Math.hypot(a.x-o.x-home.x,a.z-o.z-home.z+700)-Math.hypot(b.x-o.x-home.x,b.z-o.z-home.z+700))[0];if(enemy)target={id:enemy.id,key:'',slot:host.slot,hero:{...enemy,rideMode:'off'}};}
+   if(duty&&!target){const enemy=threats.filter(g=>g.health>0&&(inGuardPatrol(home,{x:g.x-o.x,z:g.z-o.z+700})||Math.hypot(g.x-a!.x,g.z-a!.z)<=guardAwarenessRadius)).sort((a,b)=>Math.hypot(a.x-o.x-home.x,a.z-o.z-home.z+700)-Math.hypot(b.x-o.x-home.x,b.z-o.z-home.z+700))[0];if(enemy)target={id:enemy.id,key:'',slot:host.slot,hero:{...enemy,rideMode:'off'}};}
    let goal:Point;const distance=target?Math.hypot(target.hero.x-a.x,target.hero.z-a.z):Infinity;
    if(!duty){goal=home;a.state=boarding||mission?.state==='returning'?'boarding':w.missedPaydays>=2?'unpaid':!residentOnDuty(d,i,now)?'off-duty':Math.hypot(a.x-o.x-home.x,a.z-o.z-home.z+700)>1?'retreat':'recover';}
    else if(target){goal={x:target.hero.x-o.x,z:target.hero.z-o.z+700};a.state=distance<=2.8?'attack':'pursue';}
