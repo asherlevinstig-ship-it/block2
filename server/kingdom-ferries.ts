@@ -1,4 +1,6 @@
 import {islandDevelopment} from '../shared/island-development';
+import {holdingFerryRoutes} from '../shared/stronghold-holding-travel';
+import type {StrongholdHolding} from '../shared/stronghold-holding-model';
 import {elderwild} from '../shared/frontier-model';
 import {readCompanion,setCompanion} from '../shared/dragon-companion';
 import {buildFerryRoutes,ferryAt,ferrySeat,ferryStops,findFerry,ferryDeparture,ferryBoardingBlock,ferryCapacity,type FerryRoute,type FerryPassenger} from '../shared/kingdom-ferries';
@@ -10,7 +12,7 @@ import {walkable} from '../shared/world';
 export class KingdomFerries{
  routes:FerryRoute[]=[];passengers=new Map<string,FerryPassenger>();
  constructor(private room:any,private clock:()=>number=Date.now){}
- sync(kingdoms:WorldKingdom[]){this.routes=buildFerryRoutes(kingdoms,true);const text=JSON.stringify(this.routes);if(this.room.state.kingdomFerryRoutes!==text)this.room.state.kingdomFerryRoutes=text;this.publish();}
+ sync(kingdoms:WorldKingdom[],holdings:{id:string;name?:string;o:StrongholdHolding}[]=[]){this.routes=[...buildFerryRoutes(kingdoms,true),...holdingFerryRoutes(holdings)];const text=JSON.stringify(this.routes);if(this.room.state.kingdomFerryRoutes!==text)this.room.state.kingdomFerryRoutes=text;this.publish();}
  private publish(){const text=JSON.stringify(Object.fromEntries(this.passengers));if(this.room.state.kingdomFerryPassengers!==text)this.room.state.kingdomFerryPassengers=text;}
  private reply(client:any,ok:boolean,message:string){client.send('kingdom-result',{ok,message});return {ok,message};}
  private pose(id:string,now=this.clock()){const f=findFerry(this.routes,id);return f?ferryAt(f.route,f.variant,now):undefined;}

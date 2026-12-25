@@ -4,7 +4,7 @@ import {wolfForm} from './familiar-model';
 import {inDungeon} from './dungeon-layout';
 import type {DragonBond} from './dragon-bond-model';
 import type {FirstFlightLesson} from './first-flight-model';
-import {readFishBook} from './fish-collection';import {readKitchen} from './kitchen-book';import {perch,walkable,standingHeight,indoors} from './world';
+import {readFishBook} from './fish-collection';import {readKitchen} from './kitchen-book';import {walkable,standingHeight,indoors} from './world';import {perch} from './hearthgate-dragon-layout';
 export const rookPosition={x:perch.x-3.2,z:perch.z+2.5};
 export const dragonSummonMs=2600;
 export type Companion={babyFollowing?:boolean;bond?:DragonBond;lesson?:FirstFlightLesson;name:string;giftAt?:number;summonAt?:number;summoned?:{x:number;z:number}};

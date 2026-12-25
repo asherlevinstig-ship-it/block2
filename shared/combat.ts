@@ -135,6 +135,7 @@ let encounterSequence=0;
 export class CrownwoodCombat {
   private raidControllers=new Map<number,(enemy:Goblin,players:ReadonlyMap<string,CombatHero>,now:number,dt:number)=>boolean>();
   addRaidEnemy(enemy:Goblin,home:Point,control:(enemy:Goblin,players:ReadonlyMap<string,CombatHero>,now:number,dt:number)=>boolean){const index=this.addMiningEnemy(enemy,home);this.raidControllers.set(index,control);return index;}
+  hitMiningEnemy(index:number,amount:number,from:Point,now:number){const g=this.goblins[index];if(!this.miningEnemies.has(index)||!g?.health)return;g.health=Math.max(0,g.health-amount);g.hitEvent=this.event('impact',g,from,now,amount,'guard-strike',{defeated:g.health===0,reaction:g.health===0?'defeat':'light'});if(!g.health)this.phase(g,'down',now);}
   raidHome(index:number,home:Point){this.homes[index]=home;}
   hitRaidEnemy(index:number,amount:number,from:Point,now:number){const g=this.goblins[index];if(!this.raidControllers.has(index)||!g?.health)return;g.health=Math.max(0,g.health-amount);g.hitEvent=this.event('impact',g,from,now,amount,'guard-strike',{defeated:g.health===0,reaction:g.health===0?'defeat':'light'});if(!g.health)this.phase(g,'down',now);}
   private miningEnemies=new Set<number>();

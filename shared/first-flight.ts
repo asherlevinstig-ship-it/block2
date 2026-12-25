@@ -1,4 +1,4 @@
-import {readCompanion,setCompanion} from './dragon-companion';import {perch,standingHeight} from './world';import type {FirstFlightLesson} from './first-flight-model';
+import {readCompanion,setCompanion} from './dragon-companion';import {standingHeight} from './world';import {perch} from './hearthgate-dragon-layout';import type {FirstFlightLesson} from './first-flight-model';
 export const practiceRings=[{x:87,z:15,y:11,radius:6.5,nx:1,nz:0},{x:96,z:39,y:13,radius:7.5,nx:9/Math.hypot(9,24),nz:24/Math.hypot(9,24)},{x:73,z:48,y:11,radius:7.5,nx:-23/Math.hypot(23,9),nz:9/Math.hypot(23,9)}];
 export type FlightStudent={x:number;z:number;flightY:number;rideMode:string;flightStage:string;health:number;fishCollection?:string};
 type Sample={x:number;y:number;z:number;at:number;air:boolean};

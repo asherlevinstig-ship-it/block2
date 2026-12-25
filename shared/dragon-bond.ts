@@ -1,6 +1,6 @@
 import {cloudrestLanding} from './cloudrest-layout';
 import {evolutionDefinition} from './dragon-evolution-model';
-import {readCompanion,setCompanion} from './dragon-companion';import {readBond,bondLevel} from './dragon-bond-model';import {perch,skyIsland} from './world';import {racePad} from './galecrest';
+import {readCompanion,setCompanion} from './dragon-companion';import {readBond,bondLevel} from './dragon-bond-model';import {perch} from './hearthgate-dragon-layout';import {racePad} from './galecrest';
 export const bondLandingSites=[{id:'perch',name:'Drake’s Perch',...perch},{id:'cloudrest',name:'Cloudrest',...cloudrestLanding},{id:'galecrest',name:'Galecrest',...racePad}];
 type Owner={fishCollection?:string};
 export const burstDuration=1500,burstCooldown=15000;

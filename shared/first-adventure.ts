@@ -1,6 +1,6 @@
 import {smithState} from './smith-state';
 import {readCompanion,rookPosition} from './dragon-companion';
-import {readFishBook,fishTotal} from './fish-collection';import {readKitchen} from './kitchen-book';import {fishDock,perch,inHome} from './world';import {forgeLocation} from './forge';import {readCombatLoot} from './combat-loot';
+import {readFishBook,fishTotal} from './fish-collection';import {readKitchen} from './kitchen-book';import {fishDock,inHome} from './world';import {forgeLocation} from './forge';import {readCombatLoot} from './combat-loot';
 export const adventureChoices=['fishing','dragon','sword'] as const;
 export type AdventureChoice=typeof adventureChoices[number];
 export type AdventureOwner={x:number;z:number;fishCollection?:string;fish?:number;rideMode:string;ironSword?:boolean;windglassSword?:boolean;gold?:number;combatLoot?:string;health:number};

@@ -1,4 +1,5 @@
 import type {IslandDevelopment} from './island-development';
+import {chooseStrongholdHolding} from './stronghold-holding-model';
 import {kingdomFoodPlan} from './kingdom-food-plan';
 import {hasIslandBuilding} from './island-planning';
 import {commissionTownUpgrade} from './town-upgrades';
@@ -11,6 +12,8 @@ export function discoverRaiderStronghold(d:IslandDevelopment,raid:string,at:numb
 }
 export function chooseRaiderStronghold(d:IslandDevelopment,choice:unknown,at:number){
  const e=d.steward.raiderStronghold;if(!e)return {ok:false,message:'An escaped scout must reveal the stronghold first.'};
+ if(choice==='salvage'||choice==='outpost')return chooseStrongholdHolding(d,choice,at);
+ if(['holding-pause','holding-resume','holding-recall'].includes(String(choice))){const o=e.holding;if(!o||o.completedAt)return {ok:false,message:'Choose the stronghold future first.'};if(choice==='holding-recall'){o.recall=!!o.crew.length;o.enabled=false;}else o.enabled=choice==='holding-resume';o.nextAt=at;return {ok:true,message:o.recall?'Crew will return on booked airships. Cargo still arrives.':o.enabled?'Frontier work resumed.':'New frontier work paused.'};}
  if(choice==='unload')return deliverStronghold(d,at)?{ok:true,message:'Stronghold cargo home · +75 kingdom gold · +9 iron · Watchtower blueprint unlocked.'}:{ok:false,message:'Bring the stronghold cargo home first, or make room for 75 gold and 9 iron.'};
  if(!['player','guild'].includes(String(choice))||e.collectedAt||e.mission)return {ok:false,message:'Finish the current expedition before changing plans.'};
  e.mode=choice as 'player'|'guild';e.acceptedAt||=at;const g=d.adventurersGuild??={sequence:0,members:[],history:[],scrap:0,discoveries:[]},f=g.frontier??={chartedAt:0,sites:[],opened:[],trips:[]};f.chartedAt||=at;for(const id of ['landing','crownroot'] as const)if(!f.sites.includes(id))f.sites.push(id);

@@ -1,3 +1,4 @@
+import {perch} from './hearthgate-dragon-layout';
 import {frontierAirspace,frontierRegion,frontierHeight,frontierCamp} from './frontier-model';
 import {kingdomSky,kingdomAtlas,worldKingdomPoint} from './kingdom-atlas';
 import {islandHallBlocks,islandHall} from './island-development';
@@ -22,7 +23,7 @@ import {readCompanion,nearOwnDragon,restCompanion} from './dragon-companion';
 import {racePad,galecrestObstacleTop,galecrestSolid} from './galecrest';
 import {bracing} from './dread-warden';
 import {powerActive} from './powers';
-import { indoors,perch, skyIsland, standingHeight, walkable, type Input } from './world';
+import { indoors, skyIsland, standingHeight, walkable, type Input } from './world';
 type Point={x:number;z:number};
 export type DragonRider=Point&{health?:number;fishCollection?:string;powers?:string;combatLoot?:string;heading:number;rideMode:RideMode;flightY:number;airshipSeat?:number;verticalSpeed:number;velocityX:number;velocityZ:number;flightStage:FlightStage;flightPhaseTime:number;flightBank:number;flightPitch:number};
 export const flightCeiling=22,gravity=12,takeoffDuration=.65,landingDuration=.85;

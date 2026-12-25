@@ -69,7 +69,8 @@ export const hearthgateStalls = [
   { x: -7.4, z: -9.8, model: 'stall-a' }
 ] as const;
 export const lake = { x: -43, z: 18, rx: 26, rz: 33, level: -2.1 };
-export const perch = { x: 73, z: 15 };
+export {perch} from './hearthgate-dragon-layout';
+import {perch} from './hearthgate-dragon-layout';
 export const skyIsland = cloudrest;
 export const landmarks = [
  {name:'Hearthgate Royal Court',x:56,z:-8,type:'village'},
