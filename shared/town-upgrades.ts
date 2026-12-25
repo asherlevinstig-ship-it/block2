@@ -35,14 +35,16 @@ export function advanceTownUpgrade(h:{wood:number;x?:number;z?:number},d:IslandD
  if(u.watchFinish){
   // This one-off delivery lets the owner see the first finishing effort.
   const entrance=townUpgradeTargets(d).find(t=>t.target===u.target)?.entrance;
-  if(!entrance||h.x===undefined||h.z===undefined||Math.hypot(h.x-entrance.x,h.z-entrance.z)>12)return false;
+  if(!raidRecoveryCanResume(d,key)&&(!entrance||h.x===undefined||h.z===undefined||Math.hypot(h.x-entrance.x,h.z-entrance.z)>12))return false;
   delete u.watchFinish;
  }
  u.work=Math.min(r.work,u.work+1);if(u.work===r.work)u.completedAt=at;return true;
 }
 
 /** The oldest funded upgrade with a shortage gets first use of new quarry output. */
+function raidRecoveryCanResume(d:IslandDevelopment,key:string){return d.steward.enabled&&d.raid?.phase==='finished'&&d.raid.recovery?.site?.key===key&&!!d.raid.recovery.suppliesAt;}
 export function townUpgradeWaitingForOwner(d:IslandDevelopment,key:string){
+ if(raidRecoveryCanResume(d,key))return false;
  return d.townUpgrades?.some(upgrade=>townUpgradeKey(upgrade.target)===key&&upgrade.watchFinish)??false;
 }
 

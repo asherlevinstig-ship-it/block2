@@ -26,12 +26,13 @@ export function advanceRaidRecovery(d:IslandDevelopment,at:number){
  return changed;
 }
 
-export function raidRecoveryTasks(d:IslandDevelopment){
+export function raidRecoveryTasks(d:IslandDevelopment,wood=0){
  const r=d.raid?.recovery;if(d.raid?.phase!=='finished'||!r||r.completedAt)return [];
  const tasks:{job:'wood'|'stone'|'build';priority:number;reason:string}[]=[];
  if(r.wood<r.needWood)tasks.push({job:'wood',priority:104,reason:'Replace timber stolen in the raid.'});
  if(r.stone<r.needStone&&(!d.resources||discoveredDeposit(d,'stone')))tasks.push({job:'stone',priority:104,reason:'Replace stone stolen in the raid.'});
- if(r.site&&!r.resumedAt&&r.suppliesAt)tasks.push({job:'build',priority:104,reason:'Resume '+r.site.name+' after the raid.'});
+ const site=r.site&&builderSites(d).find(s=>s.key===r.site!.key),funded=site&&(site.wood>=site.needWood&&site.stone>=site.needStone||site.wood<site.needWood&&wood>0||site.stone<site.needStone&&d.stone>0);
+ if(r.site&&!r.resumedAt&&r.suppliesAt&&funded)tasks.push({job:'build',priority:104,reason:'Resume '+r.site.name+' after the raid.'});
  return tasks;
 }
 

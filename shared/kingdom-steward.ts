@@ -154,7 +154,7 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
  const projectJob=directionProjectWork(d);
  if(projectJob&&d.meals+d.bread*2>=food.meals&&(projectJob!=='shopkeeper'||hasIslandBuilding(d,'kitchen')&&!shopkeeperShortage(h,d,'kitchen'))&&!tasks.some(t=>t.job===projectJob))add(projectJob,96,'Working on our kingdom direction.',projectJob==='shopkeeper'?'kitchen':undefined);
  const speciality=stewardSpecialityPlan(h,d,at);if(speciality.active){for(const material of speciality.materials)if(material.job&&!tasks.some(t=>t.job===material.job))add(material.job,62,'Gather '+material.name.toLowerCase()+' for '+speciality.name+'.');for(const task of tasks){const priority=specialityTaskPriority(speciality,task);if(priority>task.priority){task.priority=priority;task.reason+=' Supporting '+speciality.name+'.';}}}
- for(const recovery of raidRecoveryTasks(d)){const existing=tasks.find(t=>t.job===recovery.job);if(!existing)tasks.push(recovery);else if(existing.priority<recovery.priority)Object.assign(existing,recovery);}
+ for(const recovery of raidRecoveryTasks(d,h.wood)){const existing=tasks.find(t=>t.job===recovery.job);if(!existing)tasks.push(recovery);else if(existing.priority<recovery.priority)Object.assign(existing,recovery);}
  return tasks.sort((a,b)=>b.priority-a.priority);
 }
 function present(d:IslandDevelopment,i:number,at:number){const w=d.residents[i];return residentPresent(d,i)&&w.migration!=='departing'&&!(w.migration==='arriving'&&at-w.migrationAt<migrationDuration);}

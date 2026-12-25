@@ -7,7 +7,8 @@ import {advanceSteward,stewardTasks} from './kingdom-steward';
 import {advanceResidents} from './resident-jobs';
 import {recoveredGuardHealth} from './kingdom-guards-model';
 import {readKingdomRaid,newRaidReport} from './kingdom-raid-model';
-import {storeQuarriedStone} from './town-upgrades';
+import {storeQuarriedStone,advanceTownUpgrade,townUpgradeWaitingForOwner} from './town-upgrades';
+import {raidRecoveryTasks} from './raid-recovery';
 const at=1800000000000;
 function village(){
  const d=readIslandDevelopment({hall:{wood:30,builtAt:1,tier:2},cottages:['willow','meadow','sunrise','brook'].map(id=>({id,wood:20,builtAt:1})),steward:{enabled:true,initializedAt:at-60000,nextAt:at,reserve:20},economy:{treasury:500},meals:20,vegetables:20,projects:[{id:'kitchen',x:30,z:720,rotation:0,wood:25,stone:12,builtAt:1,placedAt:1},{id:'vegetable-patch',x:36,z:700,rotation:0,wood:12,stone:4,builtAt:1,placedAt:1},{id:'lumberyard',x:-34,z:688,rotation:0,wood:0,stone:0,builtAt:0,placedAt:at-60000}]});
@@ -58,4 +59,14 @@ test('automatic paid work replaces losses and resumes a placed building without 
  assert(supplied);assert(resumed);assert(r.completedAt);assert.equal(end.residents[0].job,'guard');assert.equal(recoveredGuardHealth(end.residents[0].guard!,r.completedAt),120);
  assert(end.projects.find(p=>p.id==='lumberyard')!.wood>0);assert.equal(h.gold,99);assert(end.steward.events.some(e=>e.reason.includes('stolen')));
  assert(raidRecoveryNotice(end,r.completedAt));assert(!raidRecoveryNotice(end,r.completedAt+61000));
+});
+
+test('approved upgrade preview does not block automatic post-raid work, and empty sites release builders',()=>{
+ const {d,h}=village();d.townUpgrades=[{target:'willow',kind:'townhouse',startedAt:at-1,wood:45,stone:25,work:0,completedAt:0,watchFinish:true}];
+ d.projects=d.projects.filter(p=>p.id!=='lumberyard');advanceRaidRecovery(d,at);assert.equal(d.raid!.recovery!.site!.key,'town:willow');
+ assert(townUpgradeWaitingForOwner(d,'town:willow'));
+ recordRaidReplacement(d,'wood',2,at+1);recordRaidReplacement(d,'stone',1,at+1);
+ assert(!townUpgradeWaitingForOwner(d,'town:willow'));assert(advanceTownUpgrade({wood:0,x:70,z:700},d,'town:willow',at+2));assert.equal(d.townUpgrades[0].work,1);
+ const empty=village();advanceRaidRecovery(empty.d,at);recordRaidReplacement(empty.d,'wood',2,at+1);recordRaidReplacement(empty.d,'stone',1,at+1);
+ assert(!raidRecoveryTasks(empty.d,0).some(t=>t.job==='build'),'a recovery builder cannot monopolise an unfunded site');assert(raidRecoveryTasks(empty.d,1).some(t=>t.job==='build'));
 });
