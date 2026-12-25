@@ -48,7 +48,7 @@ test('invalid choices and remote changes are rejected without changing the save'
 
 test('directions suggest different useful unlocked buildings from the same safe kingdom',()=>{
  const {d,h}=village();d.steward.enabled=true;
- const expected={trade:'airship-dock',village:'tavern',industry:'stoneworks'};
+ const expected={military:'guard-post',trade:'airship-dock',village:'tavern',industry:'stoneworks'};
  for(const direction of kingdomDirections){
   d.steward.cards=[direction.policies[0]];
   assert.equal(stewardBuildSuggestion(h,d,at)?.id,expected[direction.id]);
@@ -69,7 +69,8 @@ test('every card keeps its own work preferences and food emergencies remain firs
 test('legacy independent choices cannot override equipped cards, and unrelated values retain their actual purpose',()=>{
  assert.equal(readKingdomSteward({direction:'industry',cards:['trade-builds-bridges']}).direction,'trade');
  assert.equal(readKingdomSteward({direction:'industry'}).direction,undefined);
- for(const id of ['strength-protects','knowledge-is-wealth','fortune-favours-bold','our-island-our-future'] as const)assert.equal(directionFromCards([id]),undefined);
+ for(const id of ['knowledge-is-wealth','fortune-favours-bold','our-island-our-future'] as const)assert.equal(directionFromCards([id]),undefined);
+ assert.equal(directionFromCards(['strength-protects']),'military');
  assert.equal(directionFromCards(['everyone-has-a-home','trade-builds-bridges','no-one-left-behind']),'village');
 });
 

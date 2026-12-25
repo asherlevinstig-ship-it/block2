@@ -22,7 +22,7 @@ export function advanceDirectionProject(h:{wood?:number},d:IslandDevelopment,at:
  if(!hallBuilt(d))return false;
  let p=d.steward.directionProject,changed=false;
  if(!p||p.direction!==direction){
-  let target=direction==='trade'?'airship-dock':direction==='industry'&&d.resources&&d.resources.stone>d.resources.timber?'stoneworks':'lumberyard';
+  let target=direction==='military'?'guard-post':direction==='trade'?'airship-dock':direction==='industry'&&d.resources&&d.resources.stone>d.resources.timber?'stoneworks':'lumberyard';
   if(direction==='village'){
    const vacantHome=d.population.housing?.homes.find(h=>citizenHouseComplete(h)&&homeOccupants(d,h.id)===0);
    const vacant=d.cottages.findIndex(c=>cottageBuilt(c)&&homeOccupants(d,c.id)===0);
@@ -49,10 +49,15 @@ export function advanceDirectionProject(h:{wood?:number},d:IslandDevelopment,at:
   const amount=homeOccupants(d,p.target.replace('cottage:',''));
   if(amount!==p.amount){p.amount=amount;changed=true;}
  }
+ if(direction==='military'){
+  const guards=d.residents.flatMap((w,i)=>w.present&&cottageBuilt(d.cottages[i])&&w.migration!=='departing'&&w.job==='guard'&&w.guard&&w.guard.health>0?[residentName(d,i,islandCottages[i].resident)]:[]);
+  if(p.amount!==guards.length){p.amount=guards.length;changed=true;}
+  if(p.workers.join('|')!==guards.join('|')){p.workers=guards;changed=true;}
+ }
  if(p.amount>=directionProjectGoal(direction)){p.completedAt=at;changed=true;}
  return changed;
 }
-export const directionProjectGoal=(direction:string)=>direction==='industry'?12:direction==='trade'?3:1;
+export const directionProjectGoal=(direction:string)=>direction==='military'?2:direction==='industry'?12:direction==='trade'?3:1;
 export function directionProjectReady(d:IslandDevelopment,target:string){
  if(target.startsWith('cottage:'))return !!d.cottages.find(c=>c.id===target.slice(8)&&cottageBuilt(c));
  if(target.startsWith('home:'))return !!d.population.housing?.homes.some(c=>c.id===target&&citizenHouseComplete(c));
@@ -87,15 +92,17 @@ export function directionProjectView(h:{wood?:number},d:IslandDevelopment,at:num
  const name=p.target.startsWith('cottage:')?islandCottageSites(d)[d.cottages.findIndex(c=>c.id===p.target.slice(8))]?.name??'Cottage':p.target.startsWith('home:')?'Neighbourhood Cottage':islandBuildingTypes.find(t=>t.id===p.target)?.name??p.target;
  const workers=directionProjectWorkers(h,d,p.target,ready);
  const cash=kingdomCashPosition(d),food=kingdomFoodPlan(d),supplies=site?[Math.max(0,site.needWood-site.wood-(h.wood??0)),Math.max(0,site.needStone-site.stone-d.stone)]:[];
- const title=p.direction==='trade'?'Welcome 3 customers':p.direction==='village'?'Welcome new neighbours':'First workshop delivery';
- const outcome=p.direction==='trade'?p.amount+' customers served':p.direction==='village'?p.amount+' neighbours living in '+name:p.amount+' '+(p.target==='stoneworks'?'stone':'timber')+' gathered';
+ const title=p.direction==='military'?'Prepare our guard watch':p.direction==='trade'?'Welcome 3 customers':p.direction==='village'?'Welcome new neighbours':'First workshop delivery';
+ const outcome=p.direction==='military'?p.amount+' equipped guards recruited':p.direction==='trade'?p.amount+' customers served':p.direction==='village'?p.amount+' neighbours living in '+name:p.amount+' '+(p.target==='stoneworks'?'stone':'timber')+' gathered';
  const blocked=!d.steward.enabled?'Steward paused':cash.arrears||cash.available<Math.max(2,cash.payroll)?'Waiting for funded wages':d.meals+d.bread*2<food.meals?'Restoring meals first':undefined;
- const detail=p.completedAt?outcome:blocked??(!ready?!site?'Choose where '+name+' goes':supplies.some(Boolean)?'Gathering '+[supplies[0]?supplies[0]+' timber':'',supplies[1]?supplies[1]+' stone':''].filter(Boolean).join(' + '):'Builders delivering materials':p.direction==='trade'?visitorDemand(d,at).reason||'Residents stock shops; visitors choose what to buy':p.direction==='village'?'Waiting for a household to arrive and settle':'Residents gathering '+(p.target==='stoneworks'?'stone':'timber'));
- return {title,direction:direction.name,target:p.target,name,detail,completed:!!p.completedAt,place:!ready&&!site,workers:[...new Set(p.completedAt?p.workers:workers)].slice(0,4),value:p.completedAt?1:!ready?site?(site.wood+site.stone)/(site.needWood+site.needStone)*.6:0:.6+Math.min(1,p.amount/goal)*.4,progress:!ready?site?(site.wood+site.stone)+' / '+(site.needWood+site.needStone)+' materials delivered':'Choose a building site':Math.min(p.amount,goal)+' / '+goal+(p.direction==='trade'?' customers':p.direction==='village'?' neighbour settled':' materials gathered')};
+ const detail=p.completedAt?outcome:blocked??(!ready?!site?'Choose where '+name+' goes':supplies.some(Boolean)?'Gathering '+[supplies[0]?supplies[0]+' timber':'',supplies[1]?supplies[1]+' stone':''].filter(Boolean).join(' + '):'Builders delivering materials':p.direction==='trade'?visitorDemand(d,at).reason||'Residents stock shops; visitors choose what to buy':p.direction==='village'?'Waiting for a household to arrive and settle':p.direction==='military'?!hasIslandBuilding(d,'blacksmith')?'Choose a Blacksmith site to make guard equipment':d.survey.iron<3?'Waiting for iron for guard equipment':'The Steward recruits idle adults; two residents keep everyday jobs.':'Residents gathering '+(p.target==='stoneworks'?'stone':'timber'));
+ const benefit=p.direction==='military'?'Equipped guards patrol near the Guard Post.':p.direction==='trade'?'Shops earn gold from visiting customers.':p.direction==='village'?'New neighbours can live and work here.':'Local materials supply your next buildings.';
+ const prerequisite=p.direction==='military'&&ready&&!p.completedAt&&!hasIslandBuilding(d,'blacksmith')&&!d.projects.some(b=>b.id==='blacksmith');
+ return {actionTarget:prerequisite?'blacksmith':p.target,actionName:prerequisite?'Blacksmith':name,benefit,title,direction:direction.name,target:p.target,name,detail,completed:!!p.completedAt,place:prerequisite||!ready&&!site,workers:[...new Set(p.completedAt?p.workers:workers)].slice(0,4),value:p.completedAt?1:!ready?site?(site.wood+site.stone)/(site.needWood+site.needStone)*.6:0:.6+Math.min(1,p.amount/goal)*.4,progress:!ready?site?(site.wood+site.stone)+' / '+(site.needWood+site.needStone)+' materials delivered':'Choose a building site':Math.min(p.amount,goal)+' / '+goal+(p.direction==='military'?' equipped guards':p.direction==='trade'?' customers':p.direction==='village'?' neighbour settled':' materials gathered')};
 }
 
 function directionProjectWorkers(h:{wood?:number},d:IslandDevelopment,target:string,ready:boolean){
- const project=d.steward.directionProject,job=ready?project?.direction==='industry'?(target==='stoneworks'?'stone':'wood'):project?.direction==='trade'?'shopkeeper':undefined:'build';
+ const project=d.steward.directionProject,job=ready?project?.direction==='industry'?(target==='stoneworks'?'stone':'wood'):project?.direction==='trade'?'shopkeeper':project?.direction==='military'?'guard':undefined:'build';
  const workers=d.residents.flatMap((w,i)=>w.present&&w.migration!=='arriving'&&w.migration!=='departing'&&w.job===job&&(ready||builderSite(d,i,h.wood)?.key===target)?[residentName(d,i,islandCottages[i].resident)]:[]);
  for(const c of d.population.citizens??[])if(c.work?.task?.job===job&&(ready||c.work?.task?.target===target))workers.push(c.name);
  return [...new Set(workers)].slice(0,4);

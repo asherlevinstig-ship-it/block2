@@ -4,6 +4,8 @@ import {kingdomSpeciality} from './kingdom-specialities';
 import {kingdomFocusCards,type FocusLoadout} from './kingdom-focus-model';
 
 export const kingdomDirections=[
+ {id:'military',name:'Protected kingdom',art:'guard-post',focus:'growth',
+  description:'Build a watch. Keep neighbours safe.',work:'Guards, equipment and patrols.',policies:['strength-protects']},
  {id:'trade',name:'Trade hub',art:'airship-dock',focus:'prosperity',
   description:'Serve customers. Sell your surplus.',
   work:'Shops, hospitality and deliveries.',
@@ -52,6 +54,7 @@ export function recommendedDirection(resources:IslandResources|undefined):Kingdo
 }
 export function directionIslandFit(id:KingdomDirection,resources:IslandResources|undefined){
  if(!resources)return 'Explore your island to learn its strengths.';
+ if(id==='military')return 'A Guard Post needs equipped residents, meals and wages.';
  if(id==='trade')return 'Local trade strength: '+kingdomSpeciality(resources).name+'.';
  if(id==='village')return resources.fertility>=50?resourceGrade(resources.fertility)+' soil can support your food supply.':'Food imports can support a growing village.';
  const strengths:[string,number][]=[['timber',resources.timber],['stone',resources.stone],['herbs',resources.herbs]];
@@ -60,6 +63,7 @@ export function directionIslandFit(id:KingdomDirection,resources:IslandResources
 }
 
 const directionJobs:Record<KingdomDirection,Record<string,number>>={
+  military:{smith:6,stone:3,build:4},
   trade:{shopkeeper:6,innkeeper:6,courier:4,tailor:3,baker:3},
   village:{carpenter:6,courier:5,cook:4,farmer:4,build:3,teacher:3},
   industry:{wood:6,stone:6,smith:6,tailor:6,carpenter:6,alchemist:6,miller:4,build:4}
@@ -69,6 +73,7 @@ export function directionWorkBias(direction:KingdomDirection|undefined,job:strin
 }
 
 export function directionBuildings(direction:KingdomDirection|undefined,resources:IslandResources|undefined):string[]{
+ if(direction==='military')return ['guard-post','blacksmith','stoneworks'];
  if(direction==='trade')return ['airship-dock','tavern','hunting-lodge','tailor','inn','trading-house'];
  if(direction==='village')return ['granary','tavern','school','farmhouse'];
  if(direction!=='industry')return [];
