@@ -63,24 +63,24 @@ function surplusLeatherOffer(supplier:ContractHero,d:IslandDevelopment,at:number
   marketStock(supplier,d,'leather')-Math.max(marketReserve(d,'leather'),enterpriseReserve(d,'leather'))));
 }
 export function contractLimit(d:IslandDevelopment,good:ContractGood){const price=marketGoods.find(g=>g.id===good)!.npcBudget;return Math.max(1,Math.floor(price*(d.steward.contracts?.pricePercent??100)/100));}
-export function tailorLeatherPlan(h:ContractHero,d:IslandDevelopment,at:number){
+export function tailorLeatherPlan(h:ContractHero,d:IslandDevelopment,at:number,incoming=0){
  const shelf=shopReplenishment(d,'tailor',at);
  const leather=marketStock(h,d,'leather');
- const coverage=shelf.available+Math.floor(leather/2);
+ const coverage=shelf.available+Math.floor((leather+incoming)/2);
  // Refill while the last ready cloaks can still sell, with inputs for one extra cloak.
  const target=Math.min(shelf.standardTarget,shelf.reserve+1);
  const needed=shelf.reserve&&hasIslandBuilding(d,'tailor')&&coverage<=shelf.reserve
-  ?Math.max(0,Math.min(4,(target-shelf.available)*2-leather)):0;
- return {reserve:shelf.reserve,available:shelf.available,leather,needed,minimum:leather%2?1:2};
+  ?Math.max(0,Math.min(4,(target-shelf.available)*2-leather-incoming)):0;
+ return {reserve:shelf.reserve,available:shelf.available,leather,needed,minimum:(leather+incoming)%2?1:2};
 }
 
 export function tailorLeatherNeeded(h:ContractHero,d:IslandDevelopment,at:number){
  return tailorLeatherPlan(h,d,at).needed;
 }
-function tailorQuote(h:ContractHero,d:IslandDevelopment,at:number){
+function tailorQuote(h:ContractHero,d:IslandDevelopment,at:number,production=false){
  const c=d.steward.contracts;
- if(!c||c.cargo||c.source==='allies'||c.sequence>=1e9||!hasIslandBuilding(d,'airship-dock'))return;
- const {needed,minimum}=tailorLeatherPlan(h,d,at),unitPrice=Math.min(leatherRequestPrice,contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2));
+ if(!c||c.cargo&&(!production||c.cargo.good!=='leather')||c.source==='allies'||c.sequence>=1e9||!hasIslandBuilding(d,'airship-dock'))return;
+ const {needed,minimum}=tailorLeatherPlan(h,d,at,production?c.cargo?.quantity??0:0),unitPrice=Math.min(leatherRequestPrice,contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2));
  if(!needed||unitPrice<1)return;
  const available=Math.min(tailorEarnedBudget(d,at),contractBudget(d,at).available);
  const quantity=Math.min(needed,Math.floor(available/unitPrice));
@@ -95,7 +95,7 @@ export function lodgeDemandByKingdom(parties:readonly ContractParty[],at:number)
  const result=new Map<string,number>();
  if(!suppliers.length)return result;
  for(const buyer of entries){
-  const quote=tailorQuote(buyer.p.hero,buyer.d,at);
+  const quote=tailorQuote(buyer.p.hero,buyer.d,at,true);
   if(!quote||quote.unitPrice!==leatherRequestPrice)continue;
   const distance=(e:typeof buyer)=>Math.hypot(e.point.x-buyer.point.x,e.point.z-buyer.point.z);
   const choice=suppliers.filter(e=>e.p.key!==buyer.p.key&&e.p.id!==buyer.p.id&&e.d.economy.treasury<4294967295&&

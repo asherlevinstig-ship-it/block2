@@ -4,11 +4,12 @@ import {marketDayBlock,planMarketDay,advanceMarketDay} from './market-day';
 import {marketDayPreparationLead} from './market-day-model';
 import {marketDayTailorGoal,marketDayPreparationReserve,availableShelfStock} from './retail-stock-model';
 import {shopReplenishment} from './shop-replenishment';
-import {tailorLeatherPlan,runSupplyContracts} from './kingdom-contracts';
+import {tailorLeatherPlan,runSupplyContracts,lodgeDemandByKingdom} from './kingdom-contracts';
 import {readSupplyContracts} from './kingdom-contracts-model';
 import {readCombatLoot} from './combat-loot';
 import {recordTailorCash} from './hospitality-finance';
 import {advanceSteward} from './kingdom-steward';import {advanceShopkeeper} from './shopkeepers';
+import {worldDayEpoch,worldDayDurationMs} from './day-night';
 const at=1800000000000;
 function town(){const d=readIslandDevelopment();d.hall={wood:30,builtAt:1,tier:3,upgradedAt:1};Object.assign(d.steward,{enabled:true,reinvestShops:true,initializedAt:at,nextAt:at});d.economy.startedAt=at;d.economy.treasury=1000;d.economy.routeIncome=true;d.kingdom.reputation=90;d.population.happiness=90;d.meals=100;
  d.projects=[{id:'airship-dock',x:-28,z:701,rotation:0,wood:30,stone:12,builtAt:1,placedAt:1},{id:'kitchen',x:15,z:675,rotation:0,wood:25,stone:12,builtAt:1,placedAt:1},{id:'tailor',x:28,z:708,rotation:0,wood:25,stone:10,builtAt:1,placedAt:1}];
@@ -22,4 +23,18 @@ test('funded leather is bought and delivered once, then the Steward assigns real
  const buyer={id:'buyer',key:'buyer',slot:0,hero:hero()},supplier=town();supplier.visitors.marketDay=undefined;delete supplier.steward.reinvestShops;supplier.market.listings=[{id:1,good:'leather',quantity:12,price:5,createdAt:at-1}];const seller={id:'seller',key:'seller',slot:1,hero:hero(supplier)},parties=[buyer,seller],save=async()=>{};
  await runSupplyContracts(parties,at,new Set(),save);let d=islandDevelopment(buyer.hero);assert.equal(d.steward.contracts!.cargo!.good,'leather');assert.equal(d.steward.contracts!.cargo!.gold,20);assert.equal(d.economy.treasury,980);assert.equal(d.visitors.shelves.tailor.stock,0);
  const arrive=d.steward.contracts!.cargo!.arriveAt;await runSupplyContracts(parties,arrive,new Set(),save);d=islandDevelopment(buyer.hero);assert.equal(readCombatLoot(buyer.hero.combatLoot).bag.leather,4);advanceSteward(buyer.hero,d,arrive);const i=d.residents.findIndex(w=>w.job==='shopkeeper'&&w.shopStore==='tailor');assert(i>=0);advanceShopkeeper(buyer.hero,d,i,arrive+30000);assert.equal(d.visitors.shelves.tailor.stock,1);assert.equal(readCombatLoot(buyer.hero.combatLoot).bag.leather,2);
+});
+test('in-flight leather is counted in funded production planning without booking a second cargo',async()=>{
+ const d=town();d.steward.contracts!.cargo={id:1,good:'leather',quantity:2,gold:10,supplier:'seller',supplierName:'Seller',departAt:at,arriveAt:at+60000,from:{x:0,z:0},to:{x:0,z:880},state:'flying'};d.steward.contracts!.spending=[{at,gold:10}];
+ const supplier=town();supplier.projects.push({id:'hunting-lodge',x:16,z:710,rotation:0,wood:35,stone:15,builtAt:1,placedAt:1});supplier.steward.enterprise={kind:'natural',enabled:true,leatherExports:true,startedAt:at,nextAt:at,work:0,crafted:0,listed:0,status:''};
+ const buyer={id:'buyer',key:'buyer',slot:0,hero:hero(d)},seller={id:'seller',key:'seller',slot:1,hero:hero(supplier)},parties=[buyer,seller];
+ assert((lodgeDemandByKingdom(parties,at).get('seller')??0)>0);const before=buyer.hero.combatLoot;await runSupplyContracts(parties,at+1,new Set(),async()=>{});assert.equal(buyer.hero.combatLoot,before);
+ d.visitors.shelves.tailor.stock=4;buyer.hero=hero(d);assert.equal(lodgeDemandByKingdom(parties,at).get('seller')??0,0);
+});
+test('Market Day Tailor coverage can use rested automatic evening workers, respecting locked shifts',()=>{
+ const night=worldDayEpoch+Math.ceil((at-worldDayEpoch)/worldDayDurationMs)*worldDayDurationMs+worldDayDurationMs*.8;
+ for(const locked of [false,true]){const d=town();d.schedulesStartedAt=at;d.steward.nextAt=night;for(const w of d.residents){w.shift='day';w.managedShift=true;if(locked)w.shiftLocked=true;w.lastAt=night;w.foodAt=w.mealAt=night-180000;w.fedUntil=night+worldDayDurationMs;}
+ const h=hero(d),book=readCombatLoot(h.combatLoot);book.bag.leather=8;h.combatLoot=JSON.stringify(book);advanceSteward(h,d,night);
+ assert.equal(d.residents.some(w=>w.job==='shopkeeper'&&w.shopStore==='tailor'&&w.shift==='night'),!locked);
+ }
 });

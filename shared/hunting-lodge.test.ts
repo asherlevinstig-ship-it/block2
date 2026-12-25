@@ -4,7 +4,7 @@ import {readCombatLoot} from './combat-loot';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
 import {lodgeDemandByKingdom,runSupplyContracts} from './kingdom-contracts';
 import {marketStock,marketOwnerAction,collectMarketPurchase} from './kingdom-market';
-import {stewardTasks} from './kingdom-steward';
+import {stewardTasks,advanceSteward} from './kingdom-steward';
 import {advanceResidents} from './resident-jobs';
 import {lodgeProfit,recordTailorCash,recordTailorStockCheck} from './hospitality-finance';
 import {advanceShopkeeper} from './shopkeepers';
@@ -56,7 +56,7 @@ test('an automatic Hunter produces real leather and the next kingdom imports it 
  assert.equal(cargo?.gold,10);
  assert.equal(lodgeProfit(stock,cargo!.departAt).sales,10);
  assert.equal(lodgeProfit(stock,cargo!.departAt).quantity,2);
- assert.equal(lodgeDemandByKingdom(parties,cargo!.departAt).get(supplier.id),undefined);
+ assert((lodgeDemandByKingdom(parties,cargo!.departAt).get(supplier.id)??0)>0,'remaining funded demand stays visible during transit');
  await runSupplyContracts(parties,cargo!.arriveAt,new Set(),save);
  const delivered=islandDevelopment(buyer.hero);
  assert.equal(marketStock(buyer.hero,delivered,'leather'),2);
@@ -196,4 +196,12 @@ test('funded leather orders outrank routine restocking while emergency meals ret
  assert(tasks.some(t=>t.job==='shopkeeper'&&t.store==='kitchen'&&t.priority===99));assert(tasks.filter(t=>t.job==='shopkeeper').every(t=>t.priority<hunter.priority));
  d.meals=0;d.bread=0;d.vegetables=10;
  assert(stewardTasks(p.hero,d,now).some(t=>t.job==='cook'&&t.priority>hunter.priority));
+});
+test('funded hunting uses only rested unlocked workers for automatic evening coverage',()=>{
+ const night=now+20*60000;
+ for(const scenario of ['automatic','locked','tired']){const p=kingdom('evening-supplier',0,true),d=islandDevelopment(p.hero);d.schedulesStartedAt=now;d.steward.nextAt=night;d.huntingLodge=readHuntingLodge({demand:{quantity:4,at:night,seenAt:night}})!;
+ Object.assign(d.residents[0],{shift:'day',managedShift:true,shiftLocked:scenario==='locked',rest:scenario==='tired'?59:100,lastAt:night,foodAt:night-180000,mealAt:night-180000,fedUntil:night+2400000});
+ advanceSteward(p.hero,d,night);
+ const result=d.residents[0];assert.equal(result.job==='hunter'&&result.shift==='night',scenario==='automatic',scenario);
+ }
 });
