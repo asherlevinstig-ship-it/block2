@@ -34,7 +34,7 @@ test('in-flight leather is counted in funded production planning without booking
 });
 test('Market Day Tailor coverage can use rested automatic evening workers, respecting locked shifts',()=>{
  const night=worldDayEpoch+Math.ceil((at-worldDayEpoch)/worldDayDurationMs)*worldDayDurationMs+worldDayDurationMs*.8;
- for(const locked of [false,true]){const d=town();d.schedulesStartedAt=at;d.steward.nextAt=night;for(const w of d.residents){w.shift='day';w.managedShift=true;if(locked)w.shiftLocked=true;w.lastAt=night;w.foodAt=w.mealAt=night-180000;w.fedUntil=night+worldDayDurationMs;}
+ for(const locked of [false,true]){const d=town();d.schedulesStartedAt=at;d.steward.nextAt=night;for(const w of d.residents){w.shift='day';w.managedShift=true;if(locked)w.shiftLocked=true;w.job='carpenter';w.assignedAt=night-600000;w.lastAt=night;w.foodAt=w.mealAt=night-180000;w.fedUntil=night+worldDayDurationMs;}
  const h=hero(d),book=readCombatLoot(h.combatLoot);book.bag.leather=8;h.combatLoot=JSON.stringify(book);advanceSteward(h,d,night);
  assert.equal(d.residents.some(w=>w.job==='shopkeeper'&&w.shopStore==='tailor'&&w.shift==='night'),!locked);
  }
