@@ -1,3 +1,4 @@
+import {Schema,defineTypes} from '@colyseus/schema';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {islandDevelopment,readIslandDevelopment} from './island-development';
 import {startKingdomRaid,takeRaidCargo,recoverRaidCargo,finishKingdomRaid,raidShieldBlocks} from './kingdom-raids';
@@ -39,4 +40,12 @@ test('report keeps exact taken and returned cargo through saves and duplicate re
 test('shelter travel begins at landing and does not restart when raiding or retreat begins',()=>{
  const {d,h}=fixture();startKingdomRaid(d,h,at);const r=d.raid!;r.report!.landedAt=at+45000;r.phase='raiding';r.phaseAt=at+57000;
  assert.equal(raidShelterStarted(r),at+45000);r.phase='retreat';r.phaseAt=at+180000;assert.equal(raidShelterStarted(r),at+45000);
+});
+
+
+test('live Colyseus schema enemies expose explicit guard threat coordinates and health',async()=>{
+ class Enemy extends Schema{x=0;z=0;health=0;}defineTypes(Enemy,{x:'number',z:'number',health:'number'});
+ const s=server(),raids=new KingdomAirshipRaids({combat:s.combat,state:s.state,clients:[]},()=>new Enemy(),new Set(),async()=>{});
+ await raids.tick([s.party],new Map(),at);await raids.tick([s.party],new Map(),at+121000);await raids.tick([s.party],new Map(),at+167000);await raids.tick([s.party],new Map(),at+180000);
+ const threats=raids.threats(s.party.id);assert.equal(threats.length,3);assert(threats.every(g=>Number.isFinite(g.x)&&Number.isFinite(g.z)&&g.health>0));
 });

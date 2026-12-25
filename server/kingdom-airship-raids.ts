@@ -65,6 +65,6 @@ export class KingdomAirshipRaids{
   for(const id of this.guardHits.keys())if(!guards.has(id))this.guardHits.delete(id);
   const views=this.views(now);for(const c of this.room.clients){const h=this.room.state.players.get(c.sessionId);if(!h)continue;const nearby=views.filter(v=>Math.hypot(h.x-v.origin.x,h.z-v.origin.z)<160),text=JSON.stringify(nearby);if(this.sent.get(c.sessionId)!==text){this.sent.set(c.sessionId,text);c.send('kingdom-raids',nearby);}}for(const key of this.sent.keys())if(!this.room.state.players.has(key))this.sent.delete(key);
  }
- threats(id:string){return this.slots.filter(s=>s.party.id===id&&s.d.raid?.phase==='raiding').flatMap(s=>s.indices.map(index=>({id:'raid:'+index,...this.room.combat.goblins[index]})).filter(g=>g.health>0));}
+ threats(id:string){return this.slots.filter(s=>s.party.id===id&&s.d.raid?.phase==='raiding').flatMap(s=>s.indices.map(index=>{const g=this.room.combat.goblins[index];return {id:'raid:'+index,x:g.x,z:g.z,health:g.health};}).filter(g=>g.health>0));}
  views(now:number):RaidView[]{return this.slots.flatMap(s=>s.d.raid&&(s.d.raid.phase!=='finished'||now-s.d.raid.phaseAt<120000)?[{...s.d.raid,kingdom:s.party.id,name:islandDevelopment(s.party.hero).kingdom.publicName??'Kingdom',origin:kingdomOrigin(s.party.slot),indices:s.indices,shipIndex:s.ship}]:[]);}
 }
