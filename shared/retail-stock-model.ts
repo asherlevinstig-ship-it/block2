@@ -1,3 +1,4 @@
+import {marketDayWorking} from './market-day-model';
 import {residentProduct,type ShopProductGood} from './shop-products-model';
 import type {VisitorStore} from './capital-visitors';
 import type {IslandDevelopment} from './island-development';
@@ -29,7 +30,7 @@ export function retailAutomatic(shelf:{autoTarget?:boolean;targetSetAt:number}){
 export function retailDemandTarget(d:IslandDevelopment,store:VisitorStore,at:number){
  const s=d.visitors.shelves[store];if(!s.target||!retailAutomatic(s))return s.target;
  const recent=(d.visitors.demand??[]).filter(v=>v.store===store&&!v.good&&v.at<=at&&v.at>at-retailDemandWindow).reduce((n,v)=>n+v.quantity,0),held=activeShopHolds(d,at).filter(h=>h.store===store&&!h.good).length;
- return Math.min(20,Math.max(s.target,2+recent+held));
+ return Math.min(20,Math.max(s.target,marketDayWorking(d.visitors.marketDay,at)?6:0,2+recent+held));
 }
 export function productDemandTarget(d:IslandDevelopment,good:string,at:number,base:number){
  const recent=(d.visitors.demand??[]).filter(v=>v.good===good&&v.at<=at&&v.at>at-retailDemandWindow).reduce((n,v)=>n+v.quantity,0),held=activeShopHolds(d,at).filter(h=>h.good===good).length;

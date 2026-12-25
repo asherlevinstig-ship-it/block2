@@ -1,0 +1,13 @@
+# Market Day
+
+The visitor clock schedules a Market Day when a kingdom has a completed Dock, a stocked food shop and another stocked shop, reliable shared meals, funded wages, reputation 50 and safety 70. Active raids postpone preparation. The Steward must be enabled. There is at most one event per 40-minute world day.
+
+A 90-second preparation period is followed by four minutes of trading. Conditions are rechecked before opening. If they fail, the event is postponed and no shopper or sale is awarded. During preparation and opening, automatic retail targets can rise to six, and supplied shopkeeping receives priority below food emergencies. Manual targets, paused shops, guard medicine, food and construction reserves remain authoritative. Actual paid resident work moves ingredients onto shelves.
+
+Market visitors reuse normal stock reservations, personal budgets, routes, browsing, checkout, secondary Tailor trips and return travel. New groups are considered every minute, with the existing six-active-visitor cap. The event counts tagged arrivals and actual checkouts, not predicted income. Its report closes after the last tagged visitor leaves and includes unique primary customers served, total purchases, gross shop sales, actual treasury credits and unsuccessful requests by shop. No visitor pool is added.
+
+The existing Dock airship and crew render the visiting merchant. A nearby N prompt opens a concise limited-stock shop. One Crownwood Sabre, one six-leather bundle and one four-scrap bundle are shared per event. Purchases spend personal gold; no kingdom shop income is claimed for those purchases. Existing inventory limits apply. Multiplayer locks and a two-profile save commit before either buyer gold or host stock changes, preventing overselling and restoring unchanged state on failed saves. Guests must actually visit the host island and Dock. No ability unlock is granted.
+
+The Steward shows a preparation/open/results card and short notifications. Public world-map details show event times and Dock location so other players can plan a trip; no private treasury or merchant stock is exposed there. Nearby shoppers receive Market Day labels. New effects/lights and per-frame profile decoding are not added to the Dock renderer.
+
+Validation covers eligibility, cancellation, real stock/gold, bounded shoppers, incremental/offline event equality, actual missed checkouts, automatic staffing and physical restocking, personal purchases, two-player concurrency, failed saves, inventory and public-map bounds. Existing visitor, shopkeeping, market, shuttle and settlement regressions checked. No full live visual playtest is claimed.

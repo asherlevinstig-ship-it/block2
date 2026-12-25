@@ -1,3 +1,4 @@
+import {purchaseMarketDay} from '../shared/market-day-purchase';
 import {KingdomAirshipRaids} from './kingdom-airship-raids';
 import {planKitBuilding} from '../shared/kit-building-planning';
 import {kingdomDirectoryPage} from '../shared/kingdom-directory';
@@ -177,6 +178,13 @@ export class SharedKingdomWorld{
    return;
   }
   if(p?.action==='export-select'||p?.action==='export-cancel'){if(p.buyer===kingdomId(key))return this.result(c,{ok:false,message:'Choose another kingdom’s order.'},'kingdom-market-result');const target=typeof p.buyer==='string'?this.records.get(p.buyer):undefined;if(target)target.hero=worldCharacters.get(target.key)??target.hero;return this.change(c,p,h=>chooseExportOrder(h,p,target&&{id:p.buyer,key:target.key,slot:target.slot,hero:target.hero},Date.now()),'kingdom-market-result');}
+  if(p?.action==='market-day-buy'){
+   const place=kingdomAt(buyer.x,buyer.z),host=place&&this.records.get(place.id),fail=(message:string)=>this.result(c,{ok:false,message},'kingdom-market-result');
+   if(!host||place!.id!==p.sellerId)return fail('Visit the Market Day merchant at that kingdom’s Dock.');
+   host.hero=worldCharacters.get(host.key)??host.hero;
+   const result=await purchaseMarketDay({key,slot:host.slot,hero:buyer},{key:host.key,slot:host.slot,hero:host.key===key?buyer:host.hero},p,this.locks,saveProfiles,Date.now());this.result(c,result,'kingdom-market-result');this.publish();return;
+  }
+
   if(p?.action!=='buy'){return this.change(c,p,h=>marketOwnerAction(h,p),'kingdom-market-result');}
   const at=kingdomAt(buyer.x,buyer.z),host=at&&this.records.get(at.id);if(!host||at!.id!==p.sellerId||key===host.key)return this.result(c,{ok:false,message:'Travel to the seller’s Kingdom Market Board to collect.'},'kingdom-market-result');
   if(this.locks.has(key)||this.locks.has(host.key))return this.result(c,{ok:false,message:'A market transaction is saving. Please retry.'},'kingdom-market-result');
