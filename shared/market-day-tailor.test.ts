@@ -46,3 +46,10 @@ test('a partly filled fair buffer still takes a smaller permitted leather shipme
  await runSupplyContracts([buyer,seller],at,new Set(),async()=>{});const b=islandDevelopment(buyer.hero),s=islandDevelopment(seller.hero);
  assert.equal(b.steward.contracts!.cargo!.quantity,2);assert.equal(b.steward.contracts!.cargo!.gold,10);assert.equal(s.huntingLodge!.leather,4);assert.equal(b.visitors.shelves.tailor.stock,1);
 });
+test('an active fair retains an evening Tailor for real shoppers even with a full buffer and a fresh off-duty job',()=>{
+ const night=worldDayEpoch+Math.ceil((at-worldDayEpoch)/worldDayDurationMs)*worldDayDurationMs+worldDayDurationMs*.8,d=town();d.schedulesStartedAt=at;d.steward.nextAt=night;Object.assign(d.visitors.shelves.tailor,{stock:4,stockedAt:at});
+ for(const w of d.residents){w.job='carpenter';w.assignedAt=night-30000;w.lastAt=night;w.shift='day';w.managedShift=true;w.foodAt=w.mealAt=night-180000;w.fedUntil=night+worldDayDurationMs;}
+ assert(planMarketDay(d,night));const h=hero(d);advanceSteward(h,d,night);const worker=d.residents.find(w=>w.job==='shopkeeper'&&w.shopStore==='tailor');assert(worker);assert.equal(worker.shift,'night');assert.equal(d.visitors.shelves.tailor.stock,4);
+ advanceSteward(h,d,night+60000);assert.equal(worker.job,'shopkeeper');assert.equal(worker.shopStore,'tailor');assert.equal(d.visitors.shelves.tailor.stock,4);
+ advanceMarketDay(d,night+90000);advanceMarketDay(d,night+330000);advanceSteward(h,d,night+360000);assert(!d.residents.some(w=>w.job==='shopkeeper'&&w.shopStore==='tailor'));assert.equal(d.visitors.shelves.tailor.stock,4);
+});

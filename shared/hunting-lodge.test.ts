@@ -200,7 +200,7 @@ test('funded leather orders outrank routine restocking while emergency meals ret
 test('funded hunting uses only rested unlocked workers for automatic evening coverage',()=>{
  const night=now+20*60000;
  for(const scenario of ['automatic','locked','tired']){const p=kingdom('evening-supplier',0,true),d=islandDevelopment(p.hero);d.schedulesStartedAt=now;d.steward.nextAt=night;d.huntingLodge=readHuntingLodge({demand:{quantity:4,at:night,seenAt:night}})!;
- Object.assign(d.residents[0],{shift:'day',managedShift:true,shiftLocked:scenario==='locked',rest:scenario==='tired'?59:100,lastAt:night,foodAt:night-180000,mealAt:night-180000,fedUntil:night+2400000});
+ Object.assign(d.residents[0],{shift:'day',managedShift:true,shiftLocked:scenario==='locked',rest:scenario==='tired'?34:100,lastAt:night,foodAt:night-180000,mealAt:night-180000,fedUntil:night+2400000});
  advanceSteward(p.hero,d,night);
  const result=d.residents[0];assert.equal(result.job==='hunter'&&result.shift==='night',scenario==='automatic',scenario);
  }

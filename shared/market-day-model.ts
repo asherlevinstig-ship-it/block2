@@ -17,3 +17,6 @@ export function marketDayWorking(day:MarketDay|undefined,at:number){const e=day?
 export const marketDayPreparationLead=15*60000;
 export function marketDayStocking(day:MarketDay|undefined,at:number){return marketDayWorking(day,at)||!!day&&!day.current&&at>=Math.max(0,day.nextAt-marketDayPreparationLead);}
 export function marketDayDue(day:MarketDay|undefined){const e=day?.current;return e?.phase==='preparing'?e.startsAt:e?.phase==='open'?e.endsAt:Infinity;}
+
+/** Bounded retail coverage includes the last tagged shoppers finishing after the advertised close. */
+export function marketDayServing(day:MarketDay|undefined,at:number){const e=day?.current;return !!e&&at>=e.plannedAt&&at<e.endsAt+120000;}

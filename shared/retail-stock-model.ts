@@ -1,4 +1,4 @@
-import {marketDayStocking} from './market-day-model';
+import {marketDayStocking,marketDayServing} from './market-day-model';
 import {residentProduct,type ShopProductGood} from './shop-products-model';
 import type {VisitorStore} from './capital-visitors';
 import type {IslandDevelopment} from './island-development';
@@ -16,7 +16,7 @@ export function activeShopHolds(d:IslandDevelopment,at:number){return (d.visitor
 /** Physical shelf goods after customer reservations. Market Day eligibility includes its protected stock. */
 export function shelfStockAfterHolds(d:IslandDevelopment,store:VisitorStore,at:number,claim?:string){const shelf=d.visitors.shelves[store];return shelf.stockedAt>at?0:Math.max(0,shelf.stock-activeShopHolds(d,at).filter(h=>!h.good&&h.store===store&&h.id!==claim).length);}
 /** A small public-shop buffer; explicit targets, paused/private shops and import budgets retain control. */
-export function marketDayTailorGoal(d:IslandDevelopment,at:number,opening=false){const s=d.visitors.shelves.tailor;return !!d.visitors.marketDay&&d.steward.enabled&&d.steward.reinvestShops&&s.target>0&&retailAutomatic(s)&&!d.businesses?.some(b=>b.store==='tailor'&&(b.state==='active'||b.state==='paused'))&&d.projects.some(p=>p.id==='airship-dock'&&p.builtAt>0&&p.builtAt<=at)&&(opening||marketDayStocking(d.visitors.marketDay,at))?4:0;}
+export function marketDayTailorGoal(d:IslandDevelopment,at:number,opening=false){const s=d.visitors.shelves.tailor;return !!d.visitors.marketDay&&d.steward.enabled&&d.steward.reinvestShops&&s.target>0&&retailAutomatic(s)&&!d.businesses?.some(b=>b.store==='tailor'&&(b.state==='active'||b.state==='paused'))&&d.projects.some(p=>p.id==='airship-dock'&&p.builtAt>0&&p.builtAt<=at)&&(opening||marketDayStocking(d.visitors.marketDay,at)||marketDayServing(d.visitors.marketDay,at))?4:0;}
 export function marketDayPreparationReserve(d:IslandDevelopment,store:VisitorStore,at:number){const e=d.visitors.marketDay?.current,cloaks=store==='tailor'&&(!e||e.phase==='preparing')?marketDayTailorGoal(d,at):0;return cloaks?Math.min(cloaks,shelfStockAfterHolds(d,store,at)):store!=='tavern'&&e?.phase==='preparing'&&at>=e.plannedAt&&at<e.startsAt?Math.min(2,shelfStockAfterHolds(d,store,at)):0;}
 export function availableShelfStock(d:IslandDevelopment,store:VisitorStore,at:number,claim?:string){const held=claim&&activeShopHolds(d,at).some(h=>h.id===claim&&!h.good&&h.store===store);return Math.max(0,shelfStockAfterHolds(d,store,at,claim)-(held?0:marketDayPreparationReserve(d,store,at)));}
 export function availableListingStock(d:IslandDevelopment,item:{id:number;quantity:number;createdAt:number},at:number,claim?:string){return item.createdAt>at?0:Math.max(0,item.quantity-activeShopHolds(d,at).filter(h=>h.listing===item.id&&h.id!==claim).length);}
