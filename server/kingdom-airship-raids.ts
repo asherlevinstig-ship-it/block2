@@ -29,7 +29,7 @@ export class KingdomAirshipRaids{
  }
  private slot(p:Party,d:ReturnType<typeof islandDevelopment>,now:number){let s=this.slots.find(s=>s.party.id===p.id&&s.id===d.raid?.id);if(s){s.party=p;s.d=d;return s;}s=this.slots.find(s=>!s.d.raid||s.d.raid.phase==='finished');if(!s&&this.slots.length>=4)return;
   const r=d.raid!;if(!s){s={party:p,d,id:r.id,indices:[],ship:-1,paths:new Map(),lootAt:new Map()};this.slots.push(s);for(let i=0;i<4;i++){const point=this.world(s,r.landing),g=Object.assign(this.makeEnemy(),newGoblin(point,'goblin'));this.room.state.goblins.push(g);const slot=s,index=this.room.combat.addRaidEnemy(g,point,(enemy:Goblin,players:ReadonlyMap<string,CombatHero>,at:number,dt:number)=>this.controlled(slot,i,enemy,players,at,dt));if(i===3)s.ship=index;else s.indices.push(index);}}
-  s.party=p;s.d=d;s.id=r.id;s.paths.clear();s.lootAt.clear();[...s.indices,s.ship].forEach((index,i)=>{const point=this.world(s!,{x:r.landing.x+(i===3?0:(i-1)*1.2),z:r.landing.z}),g=this.room.combat.goblins[index];Object.assign(g,newGoblin(point,'goblin'),{health:i===3?r.shipHealth:r.members[i].dead||r.members[i].escaped?0:i===2?90:48,phase:'reserve',changedAt:now,trail:i===3?'raid-ship:'+r.id:i===2?'raid-chief:'+r.id:'raid-goblin:'+r.id});});return s;
+  s.party=p;s.d=d;s.id=r.id;s.paths.clear();s.lootAt.clear();[...s.indices,s.ship].forEach((index,i)=>{const point=this.world(s!,{x:r.landing.x+(i===3?0:(i-1)*1.2),z:r.landing.z}),g=this.room.combat.goblins[index];Object.assign(g,newGoblin(point,'goblin'),{health:i===3?(r.phase==='approach'?0:r.shipHealth):r.phase==='approach'||r.phase==='landing'||r.members[i].dead||r.members[i].escaped?0:i===2?90:48,phase:'reserve',changedAt:now,trail:i===3?'raid-ship:'+r.id:i===2?'raid-chief:'+r.id:'raid-goblin:'+r.id});});return s;
  }
  async tick(parties:Party[],guards:Map<string,any>,now:number){
   for(const p of parties){const origin=kingdomOrigin(p.slot),near=[...this.room.state.players.values()].some((h:any)=>h.health>0&&Math.hypot(h.x-origin.x,h.z-origin.z)<105);if(!near&&!this.slots.some(s=>s.party.id===p.id&&s.d.raid&&s.d.raid.phase!=='finished')){this.presence.delete(p.id);continue;}const d=islandDevelopment(p.hero),active=d.raid&&d.raid.phase!=='finished';
@@ -40,9 +40,9 @@ export class KingdomAirshipRaids{
     if(!active)changed=startKingdomRaid(next,draft,now);
     if(!next.raid)continue;const s=this.slot(p,next,now);if(!s)continue;const r=next.raid;
     if(!near)changed=finishKingdomRaid(next,draft,now,true)||changed;
-    else if(r.phase==='approach'&&now-r.phaseAt>=45000){r.phase='landing';r.phaseAt=now;r.message='Raiders landing! Workers are taking shelter.';changed=true;}
-    else if(r.phase==='landing'&&now-r.phaseAt>=12000){r.phase='raiding';r.phaseAt=now;r.message='Protect your supplies · Defeat carriers to recover their cargo.';changed=true;}
-    r.shipHealth=Math.max(0,this.room.combat.goblins[s.ship].health);if(r.shipHealth===0&&r.phase!=='finished'){changed=finishKingdomRaid(next,draft,now)||changed;}
+    else if(r.phase==='approach'&&now-r.phaseAt>=45000){r.phase='landing';r.phaseAt=now;this.room.combat.goblins[s.ship].health=r.shipHealth;r.message='Raiders landing! Workers are taking shelter.';changed=true;}
+    else if(r.phase==='landing'&&now-r.phaseAt>=12000){r.phase='raiding';r.phaseAt=now;s.indices.forEach((index,i)=>{if(!r.members[i].dead&&!r.members[i].escaped){this.room.combat.goblins[index].health=i===2?90:48;this.room.combat.goblins[index].phase='idle';}});r.message='Protect your supplies · Defeat carriers to recover their cargo.';changed=true;}
+    if(r.phase!=='approach')r.shipHealth=Math.max(0,this.room.combat.goblins[s.ship].health);if(r.shipHealth===0&&r.phase!=='finished'){changed=finishKingdomRaid(next,draft,now)||changed;}
     if(r.phase==='raiding'||r.phase==='retreat')for(let i=0;i<3;i++){const m=r.members[i],enemy=this.room.combat.goblins[s.indices[i]],local=this.local(s,enemy);if(!enemy.health&&!m.dead&&!m.escaped){recoverRaidCargo(next,draft,i);m.dead=true;changed=true;}
      if(m.dead||m.escaped)continue;
      if(r.phase==='raiding'&&!m.looted&&Math.hypot(local.x-r.target.x,local.z-r.target.z)<1.8){const started=s.lootAt.get(i);if(!started)s.lootAt.set(i,now);else if(now-started>=6000){changed=takeRaidCargo(next,draft,i)||changed;s.paths.delete(i);}}else s.lootAt.delete(i);
