@@ -11,3 +11,5 @@ The existing Dock airship and crew render the visiting merchant. A nearby N prom
 The Steward shows a preparation/open/results card and short notifications. Public world-map details show event times and Dock location so other players can plan a trip; no private treasury or merchant stock is exposed there. Nearby shoppers receive Market Day labels. New effects/lights and per-frame profile decoding are not added to the Dock renderer.
 
 Validation covers eligibility, cancellation, real stock/gold, bounded shoppers, incremental/offline event equality, actual missed checkouts, automatic staffing and physical restocking, personal purchases, two-player concurrency, failed saves, inventory and public-map bounds. Existing visitor, shopkeeping, market, shuttle and settlement regressions checked. No full live visual playtest is claimed.
+
+When a postponed fair becomes due again, automatic retail targets and supplied shopkeeping receive preparation priority even before both shops qualify. This breaks the empty-second-shop scheduling deadlock without creating stock or changing manual targets, shifts or food/wage safeguards.

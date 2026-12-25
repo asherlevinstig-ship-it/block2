@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
 import {advanceCapitalVisitors,readVisitors,visitorGoods} from './capital-visitors';
 import {planMarketDay,advanceMarketDay,marketDayBlock,marketDayPoint,buyMarketDayGood} from './market-day';
-import {readMarketDay,marketDayDue} from './market-day-model';
+import {readMarketDay,marketDayDue,marketDayStocking} from './market-day-model';
 import {advanceSteward,stewardTasks} from './kingdom-steward';
 import {retailDemandTarget,availableShelfStock,reserveShopStock,releaseShopStock,marketDayPreparationReserve,capitalShopClaim} from './retail-stock-model';
 import {readCombatLoot} from './combat-loot';
@@ -51,6 +51,15 @@ test('actual visitor shopping fills a durable report, stays bounded, and replays
 test('incremental and offline visitor clocks report the same paid sales and finite remaining stock',()=>{const a=town(),b=structuredClone(a),ha={gold:200},hb={gold:200};planMarketDay(a,at);planMarketDay(b,at);for(let i=1;i<=30;i++)advanceCapitalVisitors(ha,a,at+i*30000);advanceCapitalVisitors(hb,b,at+900000);assert.deepEqual(a.visitors,b.visitors);assert.equal(a.economy.treasury,b.economy.treasury);assert.equal(ha.gold,hb.gold);});
 test('missed requests record real checkout failures rather than expected sales',()=>{const d=town(),h={gold:200};planMarketDay(d,at);advanceCapitalVisitors(h,d,at+90001);const visit=d.visitors.active.find(v=>v.marketDay)!;assert(visit);d.visitors.shelves[visit.store].stock=0;advanceCapitalVisitors(h,d,visit.buyAt);const e=d.visitors.marketDay!.current!;assert((e.wanted[visit.store]??0)>0);assert(e.served<e.arrivals);});
 test('Steward preparation raises replenishment targets while respecting explicit pauses and food emergencies',()=>{const d=town();planMarketDay(d,at);d.visitors.shelves.potions.stock=0;assert(retailDemandTarget(d,'potions',at)>=6);const tasks=stewardTasks(owner(d),d,at);assert(tasks.some(t=>t.job==='shopkeeper'&&t.store==='potions'&&t.priority>=97&&/Market Day/.test(t.reason)));d.visitors.shelves.potions.autoTarget=false;d.visitors.shelves.potions.target=2;assert.equal(retailDemandTarget(d,'potions',at),2);d.meals=0;assert(stewardTasks(owner(d),d,at)[0].priority>=100);});
+test('an overdue postponed fair requests real restocking before it has enough shops to schedule',()=>{
+ const d=town();planMarketDay(d,at);d.visitors.shelves.potions.stock=0;advanceMarketDay(d,at+90000);assert(d.visitors.marketDay!.last!.cancelled);
+ const due=d.visitors.marketDay!.nextAt;assert(!marketDayStocking(d.visitors.marketDay,due-1));assert(marketDayStocking(d.visitors.marketDay,due));
+ assert.equal(marketDayBlock(d,due),'Stock a food shop and one other shop.');assert(retailDemandTarget(d,'potions',due)>=6);
+ const h=owner(d),tasks=stewardTasks(h,d,due);assert(tasks.some(t=>t.job==='shopkeeper'&&t.store==='potions'&&t.priority>=97&&/Market Day/.test(t.reason)));
+ d.steward.nextAt=due;advanceSteward(h,d,due);assert(d.residents.some(w=>w.job==='shopkeeper'&&w.shopStore==='potions'));assert.equal(d.visitors.shelves.potions.stock,0);assert.equal(d.potions,10);
+ d.visitors.shelves.potions.autoTarget=false;d.visitors.shelves.potions.target=0;assert.equal(retailDemandTarget(d,'potions',due),0);assert(!stewardTasks(h,d,due).some(t=>t.job==='shopkeeper'&&t.store==='potions'));
+ d.meals=0;assert(stewardTasks(h,d,due)[0].priority>=100);
+});
 test('personal merchant purchases consume one shared offer and exact personal gold, never treasury income',()=>{
  const d=town();planMarketDay(d,at);advanceMarketDay(d,at+90000);const h=owner(d),point=marketDayPoint(d)!;h.x=point.x;h.z=point.z;const treasury=d.economy.treasury;
  assert(buyMarketDayGood(h,h,{event:1,item:'sabre'},at+90001).ok);assert.equal(h.gold,110);assert.equal(readCombatLoot(h.combatLoot).bag.sabre,1);assert.equal(readCombatLoot(h.combatLoot).kept.sabre,1);assert.equal(islandDevelopment(h).economy.treasury,treasury);

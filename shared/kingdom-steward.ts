@@ -1,4 +1,4 @@
-import {marketDayWorking} from './market-day-model';
+import {marketDayStocking} from './market-day-model';
 import {availableKitTimber,kitProjectTask,kitProjectHandoff} from './kit-impact';
 import {stewardSpecialityPlan,specialityTaskPriority} from './steward-speciality';
 import {advanceCapitalProject,capitalAvailable} from './capital-project';
@@ -131,7 +131,7 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
    ?d.economy.routeIncome&&hasIslandBuilding(d,'airship-dock')&&(store!=='blacksmith'||h.wood-2>=Math.max(enterpriseReserve(d,'wood'),woodNeed+12))?Math.max(84,plan.priority):50
    :s.focus==='prosperity'?Math.max(96,plan.priority)
    :d.development?.tradePort&&!d.development.tradePort.completedAt&&d.economy.routeIncome&&hasIslandBuilding(d,'airship-dock')?Math.max(82,plan.priority):plan.priority;
-  const fair=marketDayWorking(d.visitors.marketDay,at)&&!hungry&&!cashLow;
+  const fair=marketDayStocking(d.visitors.marketDay,at)&&!hungry&&!cashLow;
   add('shopkeeper',fair?Math.max(priority,97):priority,fair?'Prepare stocked shelves for Market Day.':restockBakery?'Refill Bakery shelves from surplus bread.':
    (cashLow&&d.economy.routeIncome&&hasIslandBuilding(d,'airship-dock')?'Low treasury buffer · ':'')+'Stock '+store+' shelves for visiting customers.',store);
  }
