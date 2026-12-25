@@ -4,13 +4,13 @@ import {projectComplete,islandProjectEntrance} from './island-planning';
 import {islandBuildingTypes} from './island-building-types';
 import {residentOnDuty} from './resident-schedules';
 import {deployedGuard} from './kingdom-reinforcements-model';
-import {guardHealth,guardMedicineReserve,inGuardPatrol} from './kingdom-guards-model';
+import {guardHealth,guardMedicineReserve,inGuardPatrol,guardPatrolRange} from './kingdom-guards-model';
 import {recoveredGuardHealth} from './kingdom-guards-model';
 
 export function defencePost(d:IslandDevelopment){const p=d.projects.find(p=>p.id==='guard-post'&&projectComplete(p));return p?islandProjectEntrance(p):undefined;}
 export function defenceStores(d:IslandDevelopment,post=defencePost(d)){
  const stores=[{id:'hall',name:'Town Hall supplies',...islandHall.board},...d.projects.filter(p=>projectComplete(p)&&['lumberyard','warehouse','stoneworks','blacksmith','tailor','potions','bakery','mill','kitchen','granary'].includes(p.id)).map(p=>({id:p.id,name:islandBuildingTypes.find(t=>t.id===p.id)!.name,...islandProjectEntrance(p)}))];
- return stores.map(s=>({...s,covered:!!post&&inGuardPatrol(post,s)}));
+ return stores.map(s=>({...s,covered:!!post&&inGuardPatrol(post,s,guardPatrolRange(d))}));
 }
 export function defenceReadiness(d:IslandDevelopment,at:number){
  const guards=d.residents.filter((w,i)=>w.present&&d.cottages[i]?.builtAt>0&&w.job==='guard'&&w.guard),ready=guards.filter(w=>w.missedPaydays<2&&w.hunger>=20&&w.rest>=20&&w.guard!.recoverAt<=at&&recoveredGuardHealth(w.guard!,at)>=guardHealth*.6&&residentOnDuty(d,d.residents.indexOf(w),at)&&!deployedGuard(d,w.id,at));

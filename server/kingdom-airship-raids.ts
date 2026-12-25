@@ -10,7 +10,8 @@ import {guardDuty} from '../shared/kingdom-guards';
 import {canRaid,startKingdomRaid,takeRaidCargo,recoverRaidCargo,finishKingdomRaid,raidShieldBlocks,raidTargetStock} from '../shared/kingdom-raids';
 import {raidScoutMission,raidEnemyHealth,type RaidView,type RaidPoint} from '../shared/kingdom-raid-model';
 import {defencePost} from '../shared/kingdom-defence';
-import {inGuardPatrol,guardAwarenessRadius} from '../shared/kingdom-guards-model';
+import {discoverRaiderStronghold} from '../shared/raider-stronghold';
+import {inGuardPatrol,guardAwarenessRadius,guardPatrolRange} from '../shared/kingdom-guards-model';
 type Party={id:string;key:string;slot:number;hero:any};
 type Slot={party:Party;d:ReturnType<typeof islandDevelopment>;id:string;indices:number[];ship:number;paths:Map<number,{goal:RaidPoint;route:RaidPoint[];at:number}>;lootAt:Map<number,number>};
 /** Four bounded encounters. Durable cargo changes use the same profile lock as trades. */
@@ -55,10 +56,10 @@ export class KingdomAirshipRaids{
      if(!enemy.health){scout.outcome='defeated';scout.resolvedAt=now;r.members[0].dead=true;r.phase='retreat';r.phaseAt=now;r.message='Scout defeated · No reinforcements · Next raid delayed.';changed=true;}
      else{
       const stock=raidTargetStock(next,draft,r.targetId);if(!scout.returningAt&&!stock.wood&&!stock.stone){scout.returningAt=now;scout.position=local;r.message='Supplies secured · The scout is withdrawing empty-handed.';s.paths.delete(0);changed=true;}
-      if(!scout.spottedAt&&[...guards.values()].some(a=>a.kingdom===p.id&&(a.defending??a.kingdom)===p.id&&a.ready&&(post&&inGuardPatrol(post,local)||Math.hypot(a.x-enemy.x,a.z-enemy.z)<=guardAwarenessRadius))){scout.spottedAt=now;scout.position=local;r.message='Guards spotted the scout · Stop it before it escapes!';changed=true;}
+      if(!scout.spottedAt&&[...guards.values()].some(a=>a.kingdom===p.id&&(a.defending??a.kingdom)===p.id&&a.ready&&(post&&inGuardPatrol(post,local,guardPatrolRange(next))||Math.hypot(a.x-enemy.x,a.z-enemy.z)<=guardAwarenessRadius))){scout.spottedAt=now;scout.position=local;r.message='Guards spotted the scout · Stop it before it escapes!';changed=true;}
       if(!scout.observedAt&&!scout.returningAt&&Math.hypot(local.x-r.target.x,local.z-r.target.z)<1.8){const seen=s.lootAt.get(0);if(!seen)s.lootAt.set(0,now);else if(now-seen>=6000){scout.observedAt=scout.returningAt=now;scout.position=local;r.message='The scout is fleeing with information · Stop its escape!';s.paths.delete(0);changed=true;}}else s.lootAt.delete(0);
       if(!scout.returningAt&&now-r.phaseAt>=90000){scout.returningAt=now;scout.position=local;r.message='The scout found no opening and is withdrawing.';s.paths.delete(0);changed=true;}
-      if(scout.returningAt&&Math.hypot(local.x-r.landing.x,local.z-r.landing.z)<2){scout.resolvedAt=now;r.members[0].escaped=true;enemy.health=0;enemy.phase='down';scout.outcome=scout.observedAt?'reported':'withdrawn';r.phase=scout.observedAt?'rallying':'retreat';r.phaseAt=now;r.message=scout.observedAt?'Scout escaped · Three raiders are preparing to return.':'Scout withdrew empty-handed · Next raid delayed.';if(scout.observedAt){r.members=r.members.map(()=>({dead:false,escaped:false,looted:false,wood:0,stone:0}));this.deploy(s,now);}changed=true;}
+      if(scout.returningAt&&Math.hypot(local.x-r.landing.x,local.z-r.landing.z)<2){scout.resolvedAt=now;r.members[0].escaped=true;enemy.health=0;enemy.phase='down';scout.outcome=scout.observedAt?'reported':'withdrawn';r.phase=scout.observedAt?'rallying':'retreat';r.phaseAt=now;r.message=scout.observedAt?'Scout escaped · Three raiders are preparing to return.':'Scout withdrew empty-handed · Next raid delayed.';if(scout.observedAt){discoverRaiderStronghold(next,r.id,now);r.message='Scout escaped · Stronghold located on Elderwild · Three raiders are preparing to return.';r.members=r.members.map(()=>({dead:false,escaped:false,looted:false,wood:0,stone:0}));this.deploy(s,now);}changed=true;}
       // A trapped scout cannot keep the kingdom in an encounter indefinitely.
       else if(scout.returningAt&&now-scout.returningAt>=90000){scout.outcome='withdrawn';scout.resolvedAt=now;r.members[0].escaped=true;enemy.health=0;r.phase='retreat';r.phaseAt=now;r.message='Scout abandoned its report · Next raid delayed.';changed=true;}
      }

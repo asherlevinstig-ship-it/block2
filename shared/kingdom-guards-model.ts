@@ -1,7 +1,9 @@
+import {townUpgradeComplete} from './town-upgrades-model';
 /** Durable guard equipment and recovery. Runtime movement is streamed separately. */
 export const guardHealth=120,guardKitGold=25,guardKitIron=3,guardLimit=2;
 export const guardPatrolRadius=30,guardAwarenessRadius=8;
-export const inGuardPatrol=(post:{x:number;z:number},point:{x:number;z:number})=>Math.hypot(post.x-point.x,post.z-point.z)<=guardPatrolRadius;
+export const guardPatrolRange=(d:Pick<import('./island-development').IslandDevelopment,'townUpgrades'>)=>townUpgradeComplete(d,'guard-post')?42:guardPatrolRadius;
+export const inGuardPatrol=(post:{x:number;z:number},point:{x:number;z:number},radius=guardPatrolRadius)=>Math.hypot(post.x-point.x,post.z-point.z)<=radius;
 /** Keep a small central medicine stock for employed guards before automatic sales. */
 export function guardMedicineReserve(d:Pick<import('./island-development').IslandDevelopment,'steward'|'projects'|'residents'|'cottages'>){return d.steward.enabled&&d.projects.some(p=>p.id==='guard-post'&&p.builtAt>0)?Math.min(guardLimit,d.residents.filter((w,i)=>w.present&&d.cottages[i]?.builtAt>0&&w.job==='guard'&&w.guard).length):0;}
 export type GuardKit={health:number;hurtAt:number;recoverAt:number};

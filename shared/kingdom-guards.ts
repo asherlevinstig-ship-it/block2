@@ -13,7 +13,7 @@ import {kingdomOrigin} from './kingdom-atlas';
 import {frontierParcels,frontierLookout} from './kingdom-territory-model';
 import {siegeBusy,siegeConflict,siegePhase} from './kingdom-siege-model';
 import {siegeOpponents,inSiegeParcel,siegeShieldLine,siegeBarrier,type SiegeParty} from './kingdom-siege';
-import {guardHealth,recoveredGuardHealth,guardAwarenessRadius,inGuardPatrol,type GuardView} from './kingdom-guards-model';
+import {guardHealth,recoveredGuardHealth,guardAwarenessRadius,inGuardPatrol,guardPatrolRange,type GuardView} from './kingdom-guards-model';
 import {readCombatLoot,equippedWeapon} from './combat-loot';
 import {snapshotProfile} from './profile';
 
@@ -38,7 +38,7 @@ export class KingdomGuardPatrols{
    const recovering=w.guard.recoverAt>now||a.health<guardHealth*.6&&(a.state==='retreat'||a.state==='recover'),duty=guardDuty(d,i,now,!!mission)&&!boarding&&mission?.state!=='returning'&&!recovering&&a.health>guardHealth*.3;
    a.ready=duty;let target:SiegeParty|undefined;
    if(duty&&conflict)target=players.find(p=>p.id===s.attacker&&p.hero.health>0&&p.hero.rideMode==='off'&&!(p.hero.pvpShieldUntil>now)&&siegeOpponents(host,p,now)&&inSiegeParcel(s,host.slot,p.hero)&&Math.hypot(p.hero.x-o.x-flag.x,p.hero.z-o.z-flag.z+700)<36+(owner.id===host.id&&completedImprovement(terrain,'warrior')?4:0));
-   if(duty&&!target){const enemy=threats.filter(g=>g.health>0&&(inGuardPatrol(home,{x:g.x-o.x,z:g.z-o.z+700})||Math.hypot(g.x-a!.x,g.z-a!.z)<=guardAwarenessRadius)).sort((a,b)=>Math.hypot(a.x-o.x-home.x,a.z-o.z-home.z+700)-Math.hypot(b.x-o.x-home.x,b.z-o.z-home.z+700))[0];if(enemy)target={id:enemy.id,key:'',slot:host.slot,hero:{...enemy,rideMode:'off'}};}
+   if(duty&&!target){const enemy=threats.filter(g=>g.health>0&&(inGuardPatrol(home,{x:g.x-o.x,z:g.z-o.z+700},guardPatrolRange(d))||Math.hypot(g.x-a!.x,g.z-a!.z)<=guardAwarenessRadius)).sort((a,b)=>Math.hypot(a.x-o.x-home.x,a.z-o.z-home.z+700)-Math.hypot(b.x-o.x-home.x,b.z-o.z-home.z+700))[0];if(enemy)target={id:enemy.id,key:'',slot:host.slot,hero:{...enemy,rideMode:'off'}};}
    let goal:Point;const distance=target?Math.hypot(target.hero.x-a.x,target.hero.z-a.z):Infinity;
    if(!duty){goal=home;a.state=boarding||mission?.state==='returning'?'boarding':w.missedPaydays>=2?'unpaid':!residentOnDuty(d,i,now)?'off-duty':Math.hypot(a.x-o.x-home.x,a.z-o.z-home.z+700)>1?'retreat':'recover';}
    else if(target){goal={x:target.hero.x-o.x,z:target.hero.z-o.z+700};a.state=distance<=2.8?'attack':'pursue';}

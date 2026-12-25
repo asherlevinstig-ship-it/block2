@@ -1,3 +1,4 @@
+import {strongholdFoeTrail} from './raider-stronghold-model';
 import {frontierFoes,frontierFoeAt,frontierRegion} from './frontier-model';
 import {testingFlags} from './testing-state';
 import {skywreckFoes,wreckFoeAt} from './skywreck-layout';
@@ -103,7 +104,7 @@ export function slide(point: Point, input: Input, speed: number, dt: number) {
   return { x: nx, z: walkable(nx, z,point.vaultOpen??true,point.vaultEntranceOpen??true) ? z : point.z };
 }
 export const newGoblin = (home: Point,kind:Goblin['kind']='goblin'): Goblin => ({
-  ...home,trail:'[]',hitEvent:'',attackEvent:'', heading: 0, health: frontierFoeAt(home)?.health??(wreckFoeAt(home)?.id==='guard'?240:kind==='trial-beast'?trialBeastHealth:kind==='trial-hunter'?trialHunterHealth:kind==='vault-gatekeeper'?vaultGatekeeper.health:kind==='vault-archon'?guardianMaxHealth:kind==='vault-wisp'?65:kind==='vault-revenant'?190:kind==='vault-warden'?140:kind==='vault-channeler'?95:kind==='wolf'?wolfHealth:kind==='deer'?deerHealth:kind==='boar'?boarHealth:kind==='guardian'?guardianHealth:kind==='patrol'?guardHealth:goblinHealth), phase: 'idle', strike: '',kind,
+  ...home,trail:strongholdFoeTrail(home),hitEvent:'',attackEvent:'', heading: 0, health: frontierFoeAt(home)?.health??(wreckFoeAt(home)?.id==='guard'?240:kind==='trial-beast'?trialBeastHealth:kind==='trial-hunter'?trialHunterHealth:kind==='vault-gatekeeper'?vaultGatekeeper.health:kind==='vault-archon'?guardianMaxHealth:kind==='vault-wisp'?65:kind==='vault-revenant'?190:kind==='vault-warden'?140:kind==='vault-channeler'?95:kind==='wolf'?wolfHealth:kind==='deer'?deerHealth:kind==='boar'?boarHealth:kind==='guardian'?guardianHealth:kind==='patrol'?guardHealth:goblinHealth), phase: 'idle', strike: '',kind,
   aimX: home.x, aimZ: home.z, changedAt: 0
 });
 export const createEnemies = () => [
@@ -519,7 +520,7 @@ export class CrownwoodCombat {
     if (goblin.phase === 'down') {
       if(this.fullCamp&&index>=4&&!wreckFoeAt(home)&&!frontierFoeAt(home))return;
       if(campMember&&(this.campEncounter.mask&(1<<index))&&now<this.campEncounter.resetAt)return;
-      if (now-goblin.changedAt>=(guardian?30000:respawnDelay)){Object.assign(goblin,newGoblin(home,goblin.kind));this.attackCount.delete(index);}
+      if (now-goblin.changedAt>=(goblin.trail?.startsWith('raider-')?120000:guardian?30000:respawnDelay)){Object.assign(goblin,newGoblin(home,goblin.kind));this.attackCount.delete(index);}
       return;
     }
     if (goblin.phase === 'return') {
