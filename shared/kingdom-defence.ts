@@ -22,6 +22,6 @@ export function defenceReadinessLine(d:IslandDevelopment,at:number){
  if(!r.guards)return 'Guard Post needs staff. The Steward can equip rested residents with a Blacksmith, iron and treasury gold.';
  if(!r.ready)return 'No patrol ready now. Guards need their shift, rest, meals and pay.';
  if(!r.day||!r.night)return 'A watch is missing. The Steward will arrange a second shift when resources and unlocked residents are available.';
- if(r.medicine<r.medicineTarget)return d.potionTarget===0?'Medicine production is paused. Enable it at the Potion Shop.':`Guard medicine: ${r.medicine}/${r.medicineTarget}. The Steward is checking herbs and a Potion Shop.`;
+ if(r.medicine<r.medicineTarget){const stock=`Guard medicine: ${r.medicine}/${r.medicineTarget}. `;if(!defenceStores(d).some(s=>s.id==='potions'))return stock+'Build a Potion Shop to brew replacements.';if(d.potionTarget===0)return stock+'Production is paused. Enable it at the Potion Shop.';if(d.herbs<2&&!d.projects.some(p=>p.id==='herb-garden'&&projectComplete(p)))return stock+'Supply 2 herbs per potion or build Herb Beds.';return stock+'The Steward will assign herb gathering and brewing as workers become available.';}
  return `${r.ready} guard ready · Day and night watches arranged · ${r.medicine} medicine reserved.`;
 }
