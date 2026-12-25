@@ -13,7 +13,10 @@ export function readShopStockHolds(raw:unknown):ShopStockHold[]{const seen=new S
  });}
 export function readShopDemandSignals(raw:unknown):ShopDemandSignal[]{return (Array.isArray(raw)?raw.slice(-128):[]).flatMap(r=>r&&time(r.at)&&stores.includes(r.store)&&['sale','missed'].includes(r.kind)&&Number.isSafeInteger(r.quantity)&&r.quantity>0&&r.quantity<=20&&(!r.good||residentProduct(r.good)?.store===r.store)?[{at:r.at,store:r.store,kind:r.kind,quantity:r.quantity,...(r.good?{good:r.good}:{})}]:[]);}
 export function activeShopHolds(d:IslandDevelopment,at:number){return (d.visitors.holds??[]).filter(h=>h.createdAt<=at&&h.expiresAt>at);}
-export function availableShelfStock(d:IslandDevelopment,store:VisitorStore,at:number,claim?:string){const shelf=d.visitors.shelves[store];return shelf.stockedAt>at?0:Math.max(0,shelf.stock-activeShopHolds(d,at).filter(h=>!h.good&&h.store===store&&h.id!==claim).length);}
+/** Physical shelf goods after customer reservations. Market Day eligibility includes its protected stock. */
+export function shelfStockAfterHolds(d:IslandDevelopment,store:VisitorStore,at:number,claim?:string){const shelf=d.visitors.shelves[store];return shelf.stockedAt>at?0:Math.max(0,shelf.stock-activeShopHolds(d,at).filter(h=>!h.good&&h.store===store&&h.id!==claim).length);}
+export function marketDayPreparationReserve(d:IslandDevelopment,store:VisitorStore,at:number){const e=d.visitors.marketDay?.current;return store!=='tavern'&&e?.phase==='preparing'&&at>=e.plannedAt&&at<e.startsAt?Math.min(2,shelfStockAfterHolds(d,store,at)):0;}
+export function availableShelfStock(d:IslandDevelopment,store:VisitorStore,at:number,claim?:string){const held=claim&&activeShopHolds(d,at).some(h=>h.id===claim&&!h.good&&h.store===store);return Math.max(0,shelfStockAfterHolds(d,store,at,claim)-(held?0:marketDayPreparationReserve(d,store,at)));}
 export function availableListingStock(d:IslandDevelopment,item:{id:number;quantity:number;createdAt:number},at:number,claim?:string){return item.createdAt>at?0:Math.max(0,item.quantity-activeShopHolds(d,at).filter(h=>h.listing===item.id&&h.id!==claim).length);}
 export function reserveShopStock(d:IslandDevelopment,hold:ShopStockHold){
  const at=hold.createdAt;d.visitors.holds=(d.visitors.holds??[]).filter(h=>h.expiresAt>at);

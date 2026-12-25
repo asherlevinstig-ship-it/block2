@@ -9,7 +9,7 @@ import {advanceCapitalVisitors,readVisitors,visitorGoods} from './capital-visito
 import {planMarketDay,advanceMarketDay,marketDayBlock,marketDayPoint,buyMarketDayGood} from './market-day';
 import {readMarketDay,marketDayDue} from './market-day-model';
 import {advanceSteward,stewardTasks} from './kingdom-steward';
-import {retailDemandTarget} from './retail-stock-model';
+import {retailDemandTarget,availableShelfStock,reserveShopStock,releaseShopStock,marketDayPreparationReserve,capitalShopClaim} from './retail-stock-model';
 import {readCombatLoot} from './combat-loot';
 const at=1800000000000;
 function town(){const d=readIslandDevelopment();d.hall={wood:30,builtAt:1,tier:3,upgradedAt:1};d.steward.enabled=true;d.steward.initializedAt=at;d.economy.startedAt=at;d.economy.treasury=1000;d.economy.routeIncome=true;d.kingdom.reputation=90;d.population.happiness=90;d.meals=100;d.vegetables=20;d.potions=10;
@@ -23,6 +23,25 @@ test('a Market Day requires stocked food and shops, meals, wages and safety with
  for(const reason of ['food','wages','shops','paused','reputation']){const x=JSON.parse(before);if(reason==='food')x.meals=0;if(reason==='wages')x.economy.treasury=0;if(reason==='shops')x.visitors.shelves.potions.stock=0;if(reason==='paused')x.steward.enabled=false;if(reason==='reputation')x.kingdom.reputation=0;assert(!planMarketDay(x,at),reason);assert.equal(x.visitors.marketDay,undefined);}
 });
 test('opening rechecks conditions and cancellation has no fake shoppers or gold',()=>{const d=town();planMarketDay(d,at);d.meals=0;assert(advanceMarketDay(d,at+90000));assert(!d.visitors.marketDay!.current);assert(d.visitors.marketDay!.last!.cancelled);assert.equal(d.visitors.marketDay!.last!.gold,0);assert(!planMarketDay(d,at+100000));});
+test('preparation protects two real shelf goods, honours earlier customer holds and releases stock on opening',()=>{
+ const d=town();d.visitors.shelves.kitchen.stock=3;d.visitors.shelves.potions.stock=1;
+ const earlier={id:capitalShopClaim(7,at),source:'capital',store:'kitchen' as const,createdAt:at,expiresAt:at+180000};
+ assert(reserveShopStock(d,earlier));assert(planMarketDay(d,at));assert.equal(marketDayPreparationReserve(d,'kitchen',at),2);assert.equal(availableShelfStock(d,'kitchen',at),0);
+ assert.equal(availableShelfStock(d,'kitchen',at,earlier.id),3);assert.equal(availableShelfStock(d,'kitchen',at,'invented-claim'),0);
+ assert(!reserveShopStock(d,{...earlier,id:'new'}));assert.equal(marketDayBlock(d,at),'');
+ d.visitors.shelves.kitchen.stock--;releaseShopStock(d,earlier.id);assert.equal(availableShelfStock(d,'kitchen',at+1),0);
+ assert(advanceMarketDay(d,at+90000));assert.equal(d.visitors.marketDay!.current!.phase,'open');assert.equal(availableShelfStock(d,'kitchen',at+90000),2);assert.equal(availableShelfStock(d,'potions',at+90000),1);
+});
+test('ordinary preparation shoppers cannot drain the final food and second-shop goods before the fair opens',()=>{
+ const d=town(),h={gold:200};d.visitors.shelves.kitchen.stock=2;d.visitors.shelves.potions.stock=2;d.visitors.nextWaveAt=at+1;
+ assert(planMarketDay(d,at));advanceCapitalVisitors(h,d,at+89999);assert.equal(d.visitors.shelves.kitchen.stock,2);assert.equal(d.visitors.shelves.potions.stock,2);assert.equal(d.visitors.income,0);
+ advanceCapitalVisitors(h,d,at+90000);assert.equal(d.visitors.marketDay!.current!.phase,'open');assert(d.visitors.active.some(v=>v.marketDay===1));
+ advanceCapitalVisitors(h,d,at+600000);const r=d.visitors.marketDay!.last!;assert(!r.cancelled);assert(r.arrivals>0);assert(r.gold>0);assert.equal(r.treasury,r.gold);
+});
+test('preparation reserve permits excess stock sales and disappears after cancellation without granting goods',()=>{
+ const d=town();d.visitors.shelves.kitchen.stock=5;assert(planMarketDay(d,at));assert.equal(availableShelfStock(d,'kitchen',at),3);assert.equal(marketDayPreparationReserve(d,'kitchen',at-1),0);
+ d.meals=0;advanceMarketDay(d,at+90000);assert.equal(availableShelfStock(d,'kitchen',at+90000),5);assert.equal(marketDayPreparationReserve(d,'kitchen',at+90000),0);assert.equal(d.visitors.shelves.kitchen.stock,5);
+});
 test('actual visitor shopping fills a durable report, stays bounded, and replays neither income nor stock',()=>{
  const d=town(),h={gold:200};planMarketDay(d,at);let max=0;for(let i=1;i<=30;i++){advanceCapitalVisitors(h,d,at+i*30000);max=Math.max(max,d.visitors.active.length);}
  const r=d.visitors.marketDay!.last!;assert(r.arrivals>0);assert(r.served>0);assert(r.sales>=r.served);assert(r.gold>0);assert.equal(r.treasury,r.gold);assert.equal(d.visitors.marketDay!.current,undefined);assert(max<=6);

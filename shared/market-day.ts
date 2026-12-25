@@ -5,7 +5,7 @@ import {hasIslandBuilding,islandProjectEntrance,projectComplete} from './island-
 import {kingdomPopulation} from './kingdom-population';
 import {kingdomCashPosition} from './kingdom-finance';
 import {kingdomSafety} from './kingdom-standing';
-import {availableShelfStock} from './retail-stock-model';
+import {shelfStockAfterHolds} from './retail-stock-model';
 import {readCombatLoot} from './combat-loot';
 import {worldDayDurationMs} from './day-night';
 import {personalIslandRegion} from './personal-island';
@@ -18,7 +18,7 @@ export function marketDayBlock(d:IslandDevelopment,at:number){
  if(!d.economy.startedAt||cash.arrears||cash.available<Math.max(24,cash.payroll*2))return 'Keep resident wages funded.';
  if(raidShelter(d.raid,at))return 'Visitors wait until the raid is over.';
  if(d.kingdom.reputation<50||kingdomSafety(d,at)<70)return 'Visitors need a safe, reputable kingdom.';
- const shops=marketDayStores.filter(id=>id!=='tavern'&&built(id)&&availableShelfStock(d,id,at)>0);
+ const shops=marketDayStores.filter(id=>id!=='tavern'&&built(id)&&shelfStockAfterHolds(d,id,at)>0);
  if(shops.length<2||!shops.some(id=>id==='kitchen'||id==='bakery'))return 'Stock a food shop and one other shop.';
  return '';
 }
