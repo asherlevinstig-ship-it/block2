@@ -11,8 +11,8 @@ export function hallConstructionSite(d:IslandDevelopment,includeComplete=false){
 export function advanceHallConstruction(d:IslandDevelopment,at:number,allowance={wood:3,stone:1}){
  const u=d.hall.construction,s=hallConstructionSite(d);
  if(!u||!s||at<u.startedAt)return false;
- if(u.wood<s.needWood||u.stone<s.needStone){u.wood+=Math.max(0,Math.min(Math.floor(allowance.wood),s.needWood-u.wood));u.stone+=Math.max(0,Math.min(Math.floor(allowance.stone),s.needStone-u.stone));return true;}
- u.work=Math.min(hallFinishingWork,u.work+1);
+ if(u.wood<s.needWood||u.stone<s.needStone){const wood=Number.isFinite(allowance.wood)&&allowance.wood>0?Math.max(Math.floor(allowance.wood),30):0,stone=Number.isFinite(allowance.stone)&&allowance.stone>0?Math.max(Math.floor(allowance.stone),u.tier===2?15:18):0;if(!wood&&!stone)return false;u.wood+=Math.min(wood,s.needWood-u.wood);u.stone+=Math.min(stone,s.needStone-u.stone);return true;}
+ u.work=Math.min(hallFinishingWork,u.work+(u.tier===2?2:1));
  if(u.work===hallFinishingWork){u.completedAt=at;d.hall.tier=u.tier;d.hall.upgradedAt=at;unlockHallCards(d);d.steward.nextAt=at;}
  return true;
 }
