@@ -10,7 +10,7 @@ The Steward begins preparation fifteen minutes before a known fair is due. A pos
 
 Leather uses permitted suppliers, earned cloak funds, price ceilings, import limits and protected payroll. Already-paid incoming leather is counted when forecasting the remaining funded production need. Only one cargo can be booked at a time. Source hunting for funded orders outranks routine shop replenishment, while food emergencies and guarded roles remain protected. Local supplier reserves still apply.
 
-Automatic funded hunting and Tailor preparation can use the active day or evening shift. Starting an evening assignment requires at least 35 rest; locked shifts and job locks remain fixed. Existing work uses normal meal and rest breaks. An active fair retains its clerk for bounded service, including at most two minutes beyond advertised close for remaining shoppers. Lower-priority off-duty work can hand off for this service; guards, private business operators, busy residents and payroll safeguards are preserved. Small workforces or scarce supplies can postpone the fair.
+Automatic funded hunting and Tailor preparation can use the active day or evening shift. Starting either shift handoff requires at least 35 rest; locked shifts and job locks remain fixed. Existing work uses normal meal and rest breaks. An active fair retains its clerk for bounded service, including at most two minutes beyond advertised close for remaining shoppers. Lower-priority off-duty work can hand off for this service; guards, private business operators, busy residents and payroll safeguards are preserved. Small workforces or scarce supplies can postpone the fair.
 
 ## Stock-backed visits
 
