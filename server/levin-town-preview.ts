@@ -38,6 +38,7 @@ export async function applyLevinTownPreview(){
  await applyPreview('test-raid-report-20261225-v4',prepareTestRaidReport,testTownhouseIsland);
  await applyPreview('test-market-day-reserve-retry-20261225',retryTestMarketDay,testTownhouseIsland);
  await applyPreview('test-market-day-tailor-rehearsal-20261225',prepareTestTailorMarket,testTownhouseIsland);
+ await applyPreview('test-market-day-reserved-cloaks-20261225',prepareTestTailorMarket,testTownhouseIsland);
 }
 
 export function armLevinFoodworksPreview(key:string,hero:{wood:number;combatLoot?:string},at=Date.now()){

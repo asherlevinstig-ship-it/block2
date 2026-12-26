@@ -1,6 +1,6 @@
 import type {IslandDevelopment} from './island-development';
 import type {VisitorStore} from './capital-visitors';
-import {retailDemandTarget,activeShopHolds,retailAutomatic} from './retail-stock-model';
+import {retailDemandTarget,activeShopHolds,retailAutomatic,marketDayTailorGoal} from './retail-stock-model';
 import {kingdomPopulation} from './kingdom-population';
 import {hasIslandBuilding} from './island-planning';
 import {mealCapacity} from './island-food';
@@ -15,7 +15,7 @@ export function shopReplenishment(d:IslandDevelopment,store:VisitorStore,at:numb
  const reserved=activeShopHolds(d,at).filter(h=>h.store===store&&!h.good).length;
  const available=Math.max(0,shelf.stock-reserved),reserve=tailor?tailorCloakReserve(d,standardTarget,at):0;
  const shiftExtra=reserve&&hasIslandBuilding(d,'tailor')?tailorShiftReserve(d,at,reserve,available):undefined;
- const target=shiftExtra?Math.min(20,Math.max(standardTarget,reserved+reserve+1)):standardTarget;
+ const target=shiftExtra?Math.min(20,Math.max(standardTarget,reserved+reserve+1)):store==='tailor'&&marketDayTailorGoal(d,at)?Math.min(20,Math.max(standardTarget,reserved+reserve)):standardTarget;
  const missing=Math.max(0,target-shelf.stock);
  const threshold=Math.min(standardTarget,Math.max(1,Math.ceil(standardTarget*.6)));
  const priority=missing?Math.min(99,70+Math.min(20,missing*3)+(shelf.stock<=reserved?9:0)):0;

@@ -1,3 +1,4 @@
+import {marketDayOpen} from './market-day';
 import {recordHospitality,recordTailorCash} from './hospitality-finance';
 import {toolStockBatch,consumeToolStock} from './tool-stock-model';
 import {tavernOpen,tavernCrowded} from './tavern-service';
@@ -36,7 +37,7 @@ export function buyKingdomGoods(buyer:{x:number;z:number;gold:number;health:numb
  if(Math.hypot(buyer.x-q.x,buyer.z-q.z)>5||buyer.health<=0||buyer.rideMode!=='off'||buyer.castAt||buyer.woodcutTree)return fail('Approach the host shop on foot to buy.');
  if(g.id==='tavern'&&!tavernOpen(d,now))return fail('The Tavern is closed. Visit when a Shopkeeper is on duty.');
  if(g.id==='tavern'&&tavernCrowded(d,now))return fail('The Tavern terrace is full. Try again after guests leave.');
- const shelf=d.visitors.shelves[g.id];if(!availableShelfStock(d,g.id,now))return fail('This shop is sold out or its remaining goods are reserved for arriving customers.');if(buyer.gold<shelf.price)return fail('You need '+shelf.price+' gold.');
+ const shelf=d.visitors.shelves[g.id];if(!availableShelfStock(d,g.id,now,undefined,marketDayOpen(d,now)?.id))return fail('This shop is sold out or its remaining goods are reserved for arriving customers.');if(buyer.gold<shelf.price)return fail('You need '+shelf.price+' gold.');
  if(d.economy.treasury+shelf.price>4294967295||!businessCanSell(d,g.id,shelf.price))return fail('The host treasury is full.');
  const own=readCombatLoot(buyer.combatLoot),inventory=islandDevelopment(buyer);
  if(g.id==='bakery'&&inventory.bread>=4294967295||g.id==='potions'&&inventory.potions>=999||g.id==='blacksmith'&&inventory.travelTools>=999||g.id==='tailor'&&inventory.travelCloaks>=999)return fail('Your purchased supplies are full.');
