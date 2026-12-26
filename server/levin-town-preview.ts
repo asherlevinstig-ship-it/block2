@@ -1,3 +1,4 @@
+import {prepareHallGrowthTrial,hallGrowthTrialId} from './hall-growth-trial';
 import {prepareTestRaidReport} from './test-raid-report';
 import {retryTestMarketDay,prepareTestTailorMarket} from './test-market-day-preview';
 import {applyHuntingLodgeDemo,applyHuntingLodgeBatchDemo} from './hunting-lodge-demo';
@@ -16,6 +17,7 @@ const publicId=(key:string)=>createHash('sha256').update('kingdom:'+key).digest(
 async function applyPreview(migration:string,prepare:(profile:SavedProfile,at:number)=>{profile:SavedProfile;added:string[]},kingdomId=target){const done=resolve(dataDirectory,migration+'.done.json');try{await readFile(done);return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}const match=kingdomProfiles().find(([key])=>publicId(key)===kingdomId);if(!match)return;const [key,profile]=match,at=Date.now(),result=prepare(profile,at);await mkdir(dataDirectory,{recursive:true});try{await writeFile(resolve(dataDirectory,migration+'.backup.json'),JSON.stringify({key,profile}),{flag:'wx'});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}await saveProfile(key,result.profile);await writeFile(done,JSON.stringify({id:kingdomId,at,added:result.added}));console.log('KINGDOM_TOWN_PREVIEW',JSON.stringify({id:kingdomId,added:result.added}));}
 
 export async function applyLevinTownPreview(){
+ await applyPreview('hall-growth-live-trial-20261226',prepareHallGrowthTrial,hallGrowthTrialId);
  await applyPreview('levin-town-preview-20261211',prebuildTown);
  await applyPreview('levin-foodworks-preview-20261217',prepareFoodworksPreview);
  await applyPreview('levin-foodworks-start-20261217',startWaitingFoodworks);
