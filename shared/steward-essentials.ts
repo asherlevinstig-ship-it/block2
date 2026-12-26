@@ -1,3 +1,5 @@
+import {policyGuardOreTarget} from './defence-readiness';
+import {localSpecialistJob} from './kingdom-specialities';
 import {hallPreparationCost} from './hall-preparation';
 import {upgradeQuarryOrder} from './town-upgrades';
 import {hallBuilt,type IslandDevelopment} from './island-development';
@@ -12,7 +14,7 @@ import {fundInitiativeBuilding} from './resident-initiatives-model';
 
 export const essentialBuildings=['vegetable-patch','airship-dock','kitchen'] as const;
 export function essentialInfrastructurePending(d:IslandDevelopment){return essentialBuildings.some(id=>!hasIslandBuilding(d,id)&&!(id==='vegetable-patch'&&farmhouseReady(d)));}
-export function essentialStoneSurveyNeeded(d:IslandDevelopment){return !!d.resources&&!d.survey.found.includes('quarry')&&((hallPreparationCost(d)?.stone??0)>d.stone||!!upgradeQuarryOrder(d)||builderSites(d).some(site=>site.key!=='hall-upgrade'&&site.stone<site.needStone&&d.stone<site.needStone-site.stone));}
+export function essentialStoneSurveyNeeded(d:IslandDevelopment){return !!d.resources&&!d.survey.found.includes('quarry')&&(policyGuardOreTarget(d)>d.survey.iron&&localSpecialistJob(d.resources,'ironOre')==='stone'||(hallPreparationCost(d)?.stone??0)>d.stone||!!upgradeQuarryOrder(d)||builderSites(d).some(site=>site.key!=='hall-upgrade'&&site.stone<site.needStone&&d.stone<site.needStone-site.stone));}
 /** A paid stone worker spends one normal effort inspecting the actual outcrop.
  * Discovery yields no materials. Placed construction can request it. */
 export function inspectEssentialQuarry(d:IslandDevelopment,i:number,at:number){const w=d.residents[i];if(!d.steward.enabled||d.steward.locks.includes(w.id)||w.job!=='stone'||!essentialStoneSurveyNeeded(d))return false;const site=islandDeposits(d.resources).find(p=>p.id==='quarry');if(!site)return false;d.survey.found.push('quarry');recordExtraction(d,'quarry',w.id,at,'Stone outcrop inspected for essential construction');return true;}

@@ -1,3 +1,4 @@
+import {policyGuardOreTarget} from './defence-readiness';
 import {hallPreparationCost} from './hall-preparation';
 import {stewardSpecialityPlan} from './steward-speciality';
 import {kingdomCashPosition} from './kingdom-finance';
@@ -156,7 +157,7 @@ export function contractNeeds(h:ContractHero,d:IslandDevelopment,at=Date.now()){
  if(bakery?.stage==='import'&&bakery.grainTarget)add('grain',bakery.grainTarget,'Restart the Bakery');
  if(d.steward.contracts?.tools&&hasIslandBuilding(d,'airship-dock')){const need=gatheringToolRecipients(d,at).length;if(need)add(d.steward.contracts.toolTier==='tempered'?'temperedKits':'travelTools',Math.min(8,need),d.steward.contracts.toolTier==='tempered'?'Upgrade gathering residents (+15% work)':'Equip gathering residents (+5% work)');}
  if(forgeUpgradeNeed(d,'ironOre')>0&&!localSpecialistJob(d.resources,'ironOre'))add('ironOre',forgeUpgradeNeed(d,'ironOre'),'Upgrade the Master Forge');
- if(squareBenchNeeded(d))for(const [good,target]of [['heartwood',4],['ironOre',2]] as const)if(!localSpecialistJob(d.resources,good))add(good,target,'Furnish the residents square');
+ if(policyGuardOreTarget(d)>d.survey.iron&&!localSpecialistJob(d.resources,'ironOre'))add('ironOre',policyGuardOreTarget(d),'Equip the first policy guard');if(squareBenchNeeded(d))for(const [good,target]of [['heartwood',4],['ironOre',2]] as const)if(!localSpecialistJob(d.resources,good))add(good,target,'Furnish the residents square');
  const r=enterpriseRecipe(d);
  if(!food.shortage&&enterpriseActive(d)&&r&&d.hall.tier>=2&&hasIslandBuilding(d,r.building)&&marketStock(h,d,r.id)+d.market.listings.filter(l=>l.good===r.id&&!l.business).reduce((n,l)=>n+l.quantity,0)<enterpriseStockTarget(d,at))for(const g of Object.keys(r.cost) as ContractGood[])if(!localSpecialistJob(d.resources,g)&&!(g==='grain'&&farmhouseReady(d)))add(g,enterpriseReserve(d,g),'Craft '+r.name);
  const preparation=hallPreparationCost(d);if(preparation){add('wood',preparation.wood,'Prepare Town Hall Tier '+preparation.tier);add('stone',preparation.stone,'Prepare Town Hall Tier '+preparation.tier);}const sites=builderSites(d).filter(s=>s.key!=='hall-upgrade');

@@ -32,3 +32,6 @@ export function defenceSupplyTasks(d:IslandDevelopment){
  const reserve=guardMedicineReserve(d);if(!reserve||d.potions>=reserve||d.potionTarget===0||!hasIslandBuilding(d,'potions'))return [];
  return d.herbs>=2?[{job:'alchemist' as const,priority:94,reason:'Replace medicine used by the kingdom guards.'}]:hasIslandBuilding(d,'herb-garden')||discoveredDeposit(d,'gardener')?[{job:'gardener' as const,priority:93,reason:'Gather herbs for the guard medicine reserve.'}]:[];
 }
+
+/** First paid guard kit for a commissioned policy project; no speculative equipment. */
+export function policyGuardOreTarget(d:IslandDevelopment){return d.steward.enabled&&hasIslandBuilding(d,'guard-post')&&hasIslandBuilding(d,'blacksmith')&&d.steward.philosophyDevelopment?.plans.some(p=>p.id==='guard-post'&&!p.outcomeAt)&&!d.residents.some((w,i)=>residentPresent(d,i)&&w.job==='guard'&&w.guard&&(w.guard.health??0)>0)?guardKitIron:0;}

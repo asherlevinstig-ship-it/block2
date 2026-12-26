@@ -25,7 +25,7 @@ test('military project waits for player placement and records actual automatical
  const d=town(),h={wood:80},before=d.economy.treasury;
  advanceDirectionProject(h,d,at);assert.equal(d.steward.directionProject!.target,'guard-post');
  assert(directionProjectView(h,d,at)!.place);assert.equal(d.economy.treasury,before);
- assert(!philosophyDevelopmentChoices(d,at).some(p=>p.id==='guard-post'));
+ assert(philosophyDevelopmentChoices(d,at).some(p=>p.id==='guard-post'),'The unified policy suggestion may represent the same unplaced military goal.');
  d.projects.push({id:'guard-post',x:-25,z:685,rotation:0,wood:35,stone:25,builtAt:1,placedAt:1});
  advanceDirectionProject(h,d,at+1);assert(!d.steward.directionProject!.completedAt);
  assert.match(directionProjectView(h,d,at+1)!.detail,/Blacksmith/);
