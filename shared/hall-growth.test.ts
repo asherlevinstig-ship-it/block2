@@ -1,3 +1,5 @@
+import {generateIslandResources} from './island-resources';
+import {essentialStoneSurveyNeeded,inspectEssentialQuarry} from './steward-essentials';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment,type IslandDevelopment} from './island-development';
@@ -60,3 +62,5 @@ test('automatic preparation waits for affordable growth and then keeps the plan 
  const h=hero(),d=islandDevelopment(h);d.steward.enterprise={enabled:true,kind:'natural',startedAt:1,nextAt:at,work:0,status:'',crafted:0,listed:0};d.economy.treasury=100;assert.equal(hallPreparationCost(d),undefined);
  d.economy.treasury=2000;advanceSteward(h,d,at);assert.equal(d.hall.preparation?.tier,2);d.economy.treasury=100;assert.equal(hallPreparationCost(d)?.tier,2);assert.equal(d.hall.construction,undefined);assert.equal(d.hall.tier,1);
 });
+
+test('an unsurveyed Hall preparation queues a paid quarry inspection; escrowed materials need no second survey',()=>{const h=hero(),d=islandDevelopment(h);d.resources=generateIslandResources('fresh-hall-survey');d.hall.preparation={tier:2,startedAt:at};d.stone=0;d.survey.found=[];assert(essentialStoneSurveyNeeded(d));assert(stewardTasks(h,d,at).some(t=>t.job==='stone'));d.residents[0].job='stone';assert(inspectEssentialQuarry(d,0,at));assert.deepEqual(d.survey.found,['quarry']);assert.equal(d.stone,0);assert(!inspectEssentialQuarry(d,0,at+1));delete d.hall.preparation;d.hall.construction={tier:2,startedAt:at,wood:0,stone:0,work:0,completedAt:0};d.survey.found=[];assert(!essentialStoneSurveyNeeded(d));});
