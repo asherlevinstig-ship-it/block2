@@ -94,7 +94,7 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
  if(d.steward.capitalProject?.placedAt&&capitalAvailable(d,d.steward.capitalProject.target))add('build',88,'Build the capital project with colony supplies.');
  const hospitality=hospitalityResponse(d,at),service=hospitalityStaffing(d,at),bakerySupply=bakerySupplyPlan(d,at);
  if(bakerySupply?.stage==='grow')add('farmer',99,'Grow grain for the Mill and Bakery.');
- if(huntingLodgeNeedsWorker(d,at)){const funded=huntingLodgePlan(d,at).orders>0,shift=funded&&!hungry&&!cashLow&&d.schedulesStartedAt?(routinePhase('day',at).phase==='work'?'day' as const:'night' as const):dayShift;add('hunter',funded?100:s.focus==='prosperity'?94:82,funded?'Hunt and cure leather for funded kingdom orders.':'Hunt and cure leather at the Hunting Lodge.',undefined,shift,shift==='night'?35:undefined);}
+ if(huntingLodgeNeedsWorker(d,at)){const funded=huntingLodgePlan(d,at).orders>0,shift=funded&&!hungry&&!cashLow&&d.schedulesStartedAt?(routinePhase('day',at).phase==='work'?'day' as const:'night' as const):dayShift;add('hunter',funded?100:s.focus==='prosperity'?94:82,funded?'Hunt and cure leather for funded kingdom orders.':'Hunt and cure leather at the Hunting Lodge.',undefined,shift,funded&&shift?35:undefined);}
  const exportNeed=exportProductionNeed(h,d);if(exportNeed?.job)add(exportNeed.job,70,'Prepare '+exportNeed.name+' for the selected kingdom order.',undefined,dayShift);if(exportNeed?.good==='potions'&&d.herbs<2&&(hasIslandBuilding(d,'herb-garden')||discoveredDeposit(d,'gardener')))add('gardener',71,'Grow herbs for the selected kingdom order.',undefined,dayShift);if(exportNeed?.good==='meals'&&!kitchenIngredient(d)&&farm)add('farmer',71,'Grow food for the selected kingdom order after residents are fed.',undefined,dayShift);
  if(schoolPoint(d)){add('teacher',66,'Teach practical skills during citizen free time.',undefined,dayShift);if(d.schedulesStartedAt)add('teacher',65,'Offer evening classes after the day shift.',undefined,'night');}
  if(innPoint(d)&&service.inn){const boost=!hungry&&(hospitality.preparing||hospitality.cover);add('innkeeper',boost?94:70,boost?'Prepare rooms after guests missed out.':'Prepare guest rooms and host paying travellers.',undefined,dayShift);if(d.schedulesStartedAt)add('innkeeper',!hungry&&hospitality.cover?93:69,!hungry&&hospitality.cover?'Keep reception open for guests who found it closed.':'Keep Inn reception covered for evening guests.',undefined,'night');}
@@ -116,7 +116,7 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
  if(hasIslandBuilding(d,'tavern')&&d.visitors.shelves.tavern.target>0){add('shopkeeper',78,'Keep the Tavern staffed for after-work service.','tavern',d.schedulesStartedAt?'night':undefined);if(d.herbs<retail.herbs&&(hasIslandBuilding(d,'herb-garden')||discoveredDeposit(d,'gardener')))add('gardener',77,'Grow herbs for Tavern tea above the medicine reserve.');}
  for(const store of ['bakery','blacksmith','tailor','potions','kitchen'] as const){
   const plan=shopReplenishment(d,store,at);
-  if(store==='tailor'&&marketDayServing(d.visitors.marketDay,at)&&marketDayTailorGoal(d,at)&&hasIslandBuilding(d,store)&&!businessForStore(d,store)&&!hungry&&!cashLow){const shift=d.schedulesStartedAt?(routinePhase('day',at).phase==='work'?'day' as const:'night' as const):undefined;add('shopkeeper',tailorDeliveryPriority,'Serve and replenish cloaks during Market Day.','tailor',shift,shift==='night'?35:undefined);continue;}
+  if(store==='tailor'&&marketDayServing(d.visitors.marketDay,at)&&marketDayTailorGoal(d,at)&&hasIslandBuilding(d,store)&&!businessForStore(d,store)&&!hungry&&!cashLow){const shift=d.schedulesStartedAt?(routinePhase('day',at).phase==='work'?'day' as const:'night' as const):undefined;add('shopkeeper',tailorDeliveryPriority,'Serve and replenish cloaks during Market Day.','tailor',shift,shift?35:undefined);continue;}
   if(store==='bakery'&&!service.busyBakery&&bakeryWorkNeeded(d,at)&&breadWorkPossible(d,'baker',at)||
    businessForStore(d,store)||!hasIslandBuilding(d,store)||!plan.reorder||shopkeeperShortage(h,d,store))continue;
   if(store==='tailor'&&plan.shiftExtra&&plan.available>=plan.reserve&&!hungry&&!cashLow){
@@ -125,7 +125,7 @@ export function stewardTasks(h:{wood:number;combatLoot?:string},d:IslandDevelopm
   }
   if(store==='tailor'&&plan.available<plan.reserve&&!hungry&&!cashLow){
    const delivered=tailorDeliveryNeedsRestock(d,at),fair=marketDayTailorGoal(d,at)>0,shift=fair&&d.schedulesStartedAt?(routinePhase('day',at).phase==='work'?'day' as const:'night' as const):undefined;
-   add('shopkeeper',delivered||fair?tailorDeliveryPriority:95,fair?'Prepare the cloak reserve for Market Day.':delivered?'Refill the cloak reserve with delivered leather.':'Refill the Tailor’s cloak reserve before it sells out.','tailor',shift,shift==='night'?35:undefined);
+   add('shopkeeper',delivered||fair?tailorDeliveryPriority:95,fair?'Prepare the cloak reserve for Market Day.':delivered?'Refill the cloak reserve with delivered leather.':'Refill the Tailor’s cloak reserve before it sells out.','tailor',shift,shift?35:undefined);
    continue;
   }
   const restockBakery=store==='bakery'&&hospitality.baking;

@@ -78,3 +78,10 @@ test('existing cloak reservations are honoured while the fair buffer and surplus
  assert(planMarketDay(d,at+marketDayPreparationLead));const open=at+marketDayPreparationLead+90000;advanceMarketDay(d,open);assert.equal(availableShelfStock(d,'tailor',open),1);assert(availableShelfStock(d,'tailor',open,old.id)>0);
  d.visitors.shelves.tailor.stock--;releaseShopStock(d,old.id);assert.equal(availableShelfStock(d,'tailor',open),1);assert.equal(availableShelfStock(d,'tailor',open,undefined,d.visitors.marketDay!.current!.id),5);
 });
+test('automatic daytime preparation can hand off an expired night Kitchen role but respects locked shifts and readiness',()=>{
+ const day=worldDayEpoch+Math.ceil((at-worldDayEpoch)/worldDayDurationMs)*worldDayDurationMs+worldDayDurationMs*.3;
+ for(const scenario of ['ready','locked','tired']){const d=town();d.schedulesStartedAt=at;d.steward.nextAt=day;d.visitors.marketDay!.nextAt=day;d.visitors.shelves.kitchen.stock=0;
+ for(const w of d.residents){w.job='shopkeeper';w.shopStore='kitchen';w.shift='night';w.managedShift=true;w.shiftLocked=scenario==='locked'?true:undefined;w.rest=scenario==='tired'?34:100;w.assignedAt=day-600000;w.lastAt=day;w.foodAt=w.mealAt=day-180000;w.fedUntil=day+worldDayDurationMs;}
+ const h=hero(d),book=readCombatLoot(h.combatLoot);book.bag.leather=8;h.combatLoot=JSON.stringify(book);advanceSteward(h,d,day);assert.equal(d.residents.some(w=>w.job==='shopkeeper'&&w.shopStore==='tailor'&&w.shift==='day'),scenario==='ready',scenario);
+ }
+});
