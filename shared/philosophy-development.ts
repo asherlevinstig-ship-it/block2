@@ -1,3 +1,4 @@
+import {hallBuildingLock} from './hall-growth-model';
 import {sustainedLeisureDemand} from './leisure-demand';
 import {hallBuilt,type IslandDevelopment} from './island-development';
 import {residentPresent,migrationDuration} from './kingdom';
@@ -17,7 +18,7 @@ export const philosophyDevelopmentInterval=15*60000;
  * the strongest actual contributor explains the chosen building. */
 export function philosophyDevelopmentChoices(d:IslandDevelopment,at=Date.now()){
  const cards=[...new Set(d.steward.cards?.filter(c=>c!=null)??[])];
- return philosophyBuildingIds.flatMap(id=>{if(d.steward.directionProject?.target===id&&!d.steward.directionProject.completedAt||d.projects.some(p=>p.id===id)||requiredHallTier(id)>townHallTier(d)||d.steward.philosophyDevelopment?.declined.includes(id)||d.steward.philosophyDevelopment?.plans.some(p=>p.id===id))return [];const support=cards.map(card=>({card,score:philosophyBuildingWeights[card]?.[id]??0})).filter(c=>c.score>0).sort((a,b)=>b.score-a.score||a.card.localeCompare(b.card));return support.length?[{id,card:support[0].card,score:support.reduce((n,c)=>n+c.score,0)+(id==='tavern'&&sustainedLeisureDemand(d,at).company?40:0)}]:[];}).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+ return philosophyBuildingIds.flatMap(id=>{if(hallBuildingLock(d,id)||d.steward.directionProject?.target===id&&!d.steward.directionProject.completedAt||d.projects.some(p=>p.id===id)||requiredHallTier(id)>townHallTier(d)||d.steward.philosophyDevelopment?.declined.includes(id)||d.steward.philosophyDevelopment?.plans.some(p=>p.id===id))return [];const support=cards.map(card=>({card,score:philosophyBuildingWeights[card]?.[id]??0})).filter(c=>c.score>0).sort((a,b)=>b.score-a.score||a.card.localeCompare(b.card));return support.length?[{id,card:support[0].card,score:support.reduce((n,c)=>n+c.score,0)+(id==='tavern'&&sustainedLeisureDemand(d,at).company?40:0)}]:[];}).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
 }
 export function activePhilosophyProject(d:IslandDevelopment){return d.steward.philosophyDevelopment?.plans.slice().reverse().find(p=>d.projects.some(b=>b.id===p.id&&!projectComplete(b)));}
 export function philosophyDevelopmentLine(d:IslandDevelopment){const p=activePhilosophyProject(d);return p?'Next: '+philosophyProjectLabel(p):'';}

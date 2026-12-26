@@ -1,3 +1,4 @@
+import {hallBuildingLock} from './hall-growth-model';
 import {capitalPlacementReason,commissionCapitalProject,capitalBuilderWork} from './capital-project';
 import {citizenHouseId,citizenHouseLimit,citizenHouseWood,citizenHouseStone} from './citizen-housing-model';
 import {citizenHomeSites,citizenHouseWork} from './citizen-housing';
@@ -20,7 +21,7 @@ import {canPlanStartingCottage,startingCottageSupplies} from './starting-cottage
 
 export function placementReason(d:IslandDevelopment,id:string,x:number,z:number,rotation:number,relocating=false){
  if(!hallBuilt(d))return 'Complete the Town Hall first.';
- const capitalBlock=capitalPlacementReason(d,id);if(capitalBlock&&!relocating)return capitalBlock;
+ const policyBlock=hallBuildingLock(d,id);if(policyBlock&&!relocating)return policyBlock;const capitalBlock=capitalPlacementReason(d,id);if(capitalBlock&&!relocating)return capitalBlock;
  const repeat=id==='home:new'||citizenHouseId(id),cottage=islandCottageSites(d).find(c=>'cottage:'+c.id===id),type=repeat?{id,name:'Neighbourhood Cottage',wood:citizenHouseWood,stone:citizenHouseStone}:islandBuildingTypes.find(t=>t.id===id);if(id==='home:new'&&(d.population.housing?.sequence??0)>=999999)return 'No further cottage identifiers are available.';if(repeat&&id!=='home:new'&&!d.population.housing?.homes.some(h=>h.id===id))return 'Choose a saved cottage or place a new cottage blueprint.';if(repeat&&(d.hall.tier<2&&!(id==='home:new'?canPlanStartingCottage(d):d.population.startingCottage?.home===id)||(id==='home:new'&&(d.population.housing?.homes.length??0)>=citizenHouseLimit)))return d.hall.tier<2?'Upgrade the Town Hall to Tier 2 for more housing.':'This island has reached its neighbourhood housing limit.';if(!cottage&&!type)return 'Choose a building.';if(cottage&&!cottageUnlocked(d,islandCottages.findIndex(c=>c.id===cottage.id)))return 'Upgrade the Town Hall to unlock this cottage.';if(type&&townHallTier(d)<requiredHallTier(id))return 'Upgrade your Town Hall to Tier '+requiredHallTier(id)+' to unlock '+type.name+'.';
  if(!Number.isInteger(x)||!Number.isInteger(z)||![0,1,2,3].includes(rotation))return 'Choose a valid position and rotation.';
  const old=cottage?d.cottages.find(c=>c.id===cottage.id):repeat?d.population.housing?.homes.find(p=>p.id===id):d.projects.find(p=>p.id===id);if(!relocating&&old&&(old.wood>0||('stone' in old&&old.stone>0)||old.builtAt>0))return 'Construction has started. This building cannot be moved.';

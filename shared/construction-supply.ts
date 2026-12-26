@@ -8,7 +8,7 @@ import {builderSites,builderSite} from './resident-building';
 /** Reservation on the existing stock, not a second inventory or a material grant. */
 export function constructionSupplyReserve(d:IslandDevelopment){
  if(!d.steward.enabled)return {wood:0,stone:0};
- const sites=builderSites(d),preparation=hallPreparationCost(d);
+ const sites=builderSites(d).filter(s=>s.key!=='hall-upgrade'),preparation=hallPreparationCost(d);
  const queued=d.steward.foodworksDemoAt?(['mill','bakery'] as const).filter(id=>!d.townUpgrades?.some(u=>u.target===id)).map(id=>townUpgradeRecipe(id==='mill'?'grain-house':'bakehouse')!):[];
  return {
   wood:Math.max(preparation?.wood??0,Math.min(80,sites.reduce((n,s)=>n+Math.max(0,s.needWood-s.wood),0)))+queued.reduce((n,r)=>n+r.wood,0),

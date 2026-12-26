@@ -1,3 +1,4 @@
+import {hallPreparationCost} from './hall-preparation';
 import {stewardSpecialityPlan} from './steward-speciality';
 import {kingdomCashPosition} from './kingdom-finance';
 import {automaticTradeEligible,automaticSupplySpare,preferLocalProduction,tradeBuildStamp,recordKingdomShipment} from './steward-repeat-trade';
@@ -158,7 +159,7 @@ export function contractNeeds(h:ContractHero,d:IslandDevelopment,at=Date.now()){
  if(squareBenchNeeded(d))for(const [good,target]of [['heartwood',4],['ironOre',2]] as const)if(!localSpecialistJob(d.resources,good))add(good,target,'Furnish the residents square');
  const r=enterpriseRecipe(d);
  if(!food.shortage&&enterpriseActive(d)&&r&&d.hall.tier>=2&&hasIslandBuilding(d,r.building)&&marketStock(h,d,r.id)+d.market.listings.filter(l=>l.good===r.id&&!l.business).reduce((n,l)=>n+l.quantity,0)<enterpriseStockTarget(d,at))for(const g of Object.keys(r.cost) as ContractGood[])if(!localSpecialistJob(d.resources,g)&&!(g==='grain'&&farmhouseReady(d)))add(g,enterpriseReserve(d,g),'Craft '+r.name);
- const sites=builderSites(d);
+ const preparation=hallPreparationCost(d);if(preparation){add('wood',preparation.wood,'Prepare Town Hall Tier '+preparation.tier);add('stone',preparation.stone,'Prepare Town Hall Tier '+preparation.tier);}const sites=builderSites(d).filter(s=>s.key!=='hall-upgrade');
  for(const [good,field,limit]of [['wood','needWood',60],['stone','needStone',30]] as const){const stockField=good==='wood'?'wood':'stone',needed=sites.filter(s=>s[field]>s[stockField]);add(good,Math.min(limit,needed.reduce((n,s)=>n+s[field]-s[stockField],0)),needed.length?'Build '+needed.slice(0,2).map(s=>s.name).join(' / '):'No unfinished blueprint',undefined,needed.length===1?needed[0].key:undefined);}
  const retail=retailProductionTargets(d,at);if(hasIslandBuilding(d,'potions')&&d.potions<retail.potions&&retail.herbs>d.herbs&&!localSpecialistJob(d.resources,'medicinal'))add('herbs',retail.herbs,'Replenish Potion Shop ingredients','potions');
  const speciality=stewardSpecialityPlan(h,d,at);if(speciality.active&&d.steward.contracts?.workshops!==false)for(const need of speciality.imports)add(need.good,need.target,'Support '+speciality.name,need.workshop);
