@@ -25,7 +25,7 @@ test('merchant walks both routes and never offers a trade in flight',()=>{const 
 test('shop routing pays once, transfers finite cargo and persists after reconnect',()=>{
  const d=started(),v=d.inn!.merchant!,h=hero(d),payload={shop:'inn-merchant',action:'buy',visit:v.startedAt,quantity:999,price:0};
  const r=islandShopAction(h,payload,v.offerAt);assert(r.ok,r.message);const saved=islandDevelopment(h);assert.equal(saved.survey.iron,6);assert.equal(saved.economy.treasury,482);assert.equal(h.gold,47);assert.equal(saved.inn!.merchant!.stock,0);assert.equal(saved.inn!.merchant!.earned,18);assert.equal(saved.economy.ledger.at(-1)!.amount,18);assert.equal(saved.market.receipts.at(-1)!.good,'ironOre');
- const text=h.combatLoot;assert(!islandShopAction(h,payload,v.offerAt+1).ok);assert.equal(h.combatLoot,text);assert(!advanceInnMerchant(saved,v.endAt+1000));assert.equal(saved.inn!.merchant!.outcome,'bought');
+ const text=h.combatLoot;assert(!islandShopAction(h,payload,v.offerAt+1).ok);assert.equal(h.combatLoot,text);advanceInnMerchant(saved,v.endAt+1000);assert.equal(saved.inn!.visitors?.history.length,1);assert(!advanceInnMerchant(saved,v.endAt+1001));assert.equal(saved.inn!.merchant!.outcome,'bought');
 });
 test('distance, activity, stale IDs, timing, storage and wage reserves prevent purchases',()=>{
  for(const condition of ['far','mounted','dead','busy','stale','early','late','full','poor','moved','arrears']){const d=started(),v=d.inn!.merchant!,h=hero(d);let time=v.offerAt,id=v.startedAt;
@@ -34,8 +34,8 @@ test('distance, activity, stale IDs, timing, storage and wage reserves prevent p
  }
 });
 test('decline and expiry keep stock and gold unchanged and never spawn a duplicate',()=>{
- const d=started(),v=d.inn!.merchant!,h=hero(d);assert(innMerchantAction(h,{action:'decline',visit:v.startedAt},v.offerAt).ok);const saved=islandDevelopment(h);assert.equal(saved.economy.treasury,500);assert.equal(saved.survey.iron,0);assert.equal(saved.inn!.merchant!.stock,6);assert(!advanceInnMerchant(saved,v.endAt+999999));
- const expired=started(),e=expired.inn!.merchant!;assert(advanceInnMerchant(expired,e.leaveAt));assert.equal(e.outcome,'expired');assert(!advanceInnMerchant(expired,e.endAt));assert.equal(expired.economy.treasury,500);
+ const d=started(),v=d.inn!.merchant!,h=hero(d);assert(innMerchantAction(h,{action:'decline',visit:v.startedAt},v.offerAt).ok);const saved=islandDevelopment(h);assert.equal(saved.economy.treasury,500);assert.equal(saved.survey.iron,0);assert.equal(saved.inn!.merchant!.stock,6);advanceInnMerchant(saved,v.endAt+999999);assert.equal(saved.inn!.visitors?.history.length,1);assert(!advanceInnMerchant(saved,v.endAt+1000000));
+ const expired=started(),e=expired.inn!.merchant!;assert(advanceInnMerchant(expired,e.leaveAt));assert.equal(e.outcome,'expired');advanceInnMerchant(expired,e.endAt);assert.equal(expired.inn!.visitors?.history.length,1);assert(!advanceInnMerchant(expired,e.endAt+1));assert.equal(expired.economy.treasury,500);
 });
 test('moving the Inn cancels a visit without moving goods; malformed routes cannot be restored',()=>{
  const d=started(),v=d.inn!.merchant!;assert(readInnMerchant(v));d.projects[0].x+=10;assert(advanceInnMerchant(d,v.landAt));assert.equal(v.outcome,'cancelled');assert.equal(d.survey.iron,0);

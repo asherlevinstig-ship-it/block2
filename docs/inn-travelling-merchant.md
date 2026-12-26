@@ -1,5 +1,7 @@
 # Inn travelling merchant
 
+The visitor catalogue is now extended by [card-led Inn visitors](card-led-inn-visitors.md). The finite Sable trade described here remains unchanged.
+
 The first optional Inn encounter is Sable, carrying one finite lot of six iron ore for 18 kingdom gold. No free ore enters kingdom stock when the ship arrives. An owner purchase transfers the six ore, records the cost, empties the cargo and retains the merchant’s 18 gold in saved state. Declining or missing the offer transfers nothing. The first visit does not repeat after reconnect or expiry.
 
 A completed Inn and Airship Dock, a prepared room, an available innkeeper and reachable streets are required. The shared-world server permits a new visit only while the owner is connected near their island. Historical resident catch-up cannot start an unseen first visit. Existing visits expire normally. This is a forecourt trading visit, not an overnight booking; no room income or Inn stay is invented.
