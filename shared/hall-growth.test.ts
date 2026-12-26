@@ -1,3 +1,4 @@
+import {worldDayEpoch,worldDayDurationMs} from './day-night';
 import {generateIslandResources} from './island-resources';
 import {essentialStoneSurveyNeeded,inspectEssentialQuarry} from './steward-essentials';
 import {test} from 'node:test';
@@ -64,3 +65,5 @@ test('automatic preparation waits for affordable growth and then keeps the plan 
 });
 
 test('an unsurveyed Hall preparation queues a paid quarry inspection; escrowed materials need no second survey',()=>{const h=hero(),d=islandDevelopment(h);d.resources=generateIslandResources(218843730);d.hall.preparation={tier:2,startedAt:at};d.stone=0;d.survey.found=[];assert(essentialStoneSurveyNeeded(d));assert(stewardTasks(h,d,at).some(t=>t.job==='stone'));d.residents[0].job='stone';assert(inspectEssentialQuarry(d,0,at));assert.deepEqual(d.survey.found,['quarry']);assert.equal(d.stone,0);assert(!inspectEssentialQuarry(d,0,at+1));delete d.hall.preparation;d.hall.construction={tier:2,startedAt:at,wood:0,stone:0,work:0,completedAt:0};d.survey.found=[];assert(!essentialStoneSurveyNeeded(d));});
+
+test('a small Hall crew works during the day rather than reserving most residents for a future night shift',()=>{const h=hero(),d=islandDevelopment(h),day=worldDayEpoch+worldDayDurationMs*40+worldDayDurationMs*.3;d.schedulesStartedAt=day-600000;d.hall.preparation={tier:2,startedAt:day-600000};d.projects=[{id:'kitchen',x:-9,z:675,rotation:0,wood:25,stone:12,builtAt:1,placedAt:1},{id:'vegetable-patch',x:15,z:675,rotation:0,wood:12,stone:4,builtAt:1,placedAt:1}];d.stone=0;d.meals=12;d.vegetables=30;h.wood=0;d.steward.nextAt=day;for(let i=0;i<3;i++){d.cottages[i].wood=20;d.cottages[i].builtAt=1;delete d.cottages[i].cancelled;Object.assign(d.residents[i],{job:i===0?'rest':i===1?'farmer':'cook',present:true,shift:i===0?'day':'night',managedShift:true,assignedAt:day-600000,rest:90,hunger:100});}const tasks=stewardTasks(h,d,day);assert(!tasks.some(t=>t.shift==='night'&&(t.job==='cook'||t.job==='farmer')));advanceSteward(h,d,day);advanceSteward(h,d,day+60000);assert(d.residents.some(w=>w.job==='wood'&&w.shift==='day'));assert(d.residents.some(w=>w.job==='stone'&&w.shift==='day'));});
