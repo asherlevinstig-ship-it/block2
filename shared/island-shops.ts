@@ -1,3 +1,4 @@
+import {innMerchantAction} from './inn-merchant';
 import {buyMarketDayGood} from './market-day';
 import {innAction} from './kingdom-inn';
 import {upgradeCottageComfort} from './cottage-comfort';
@@ -21,6 +22,7 @@ export function healingPotionBlock(h:{health:number;rideMode:string;castAt:numbe
 export function islandShopAction(h:IslandCustomer,payload:unknown,now=Date.now()){
  const p=payload as {shop?:unknown;action?:unknown;id?:unknown},fail=(message:string)=>({ok:false as const,message});if(!p||typeof p!=='object')return fail('Choose a shop item.');
  if(p.shop==='market-day')return buyMarketDayGood(h,h,payload,now);
+ if(p.shop==='inn-merchant')return innMerchantAction(h,payload,now);
  if(p.shop==='inn')return innAction(h,payload,now);
  if(p.shop==='potions'&&p.action==='serve-meals')return serveResidentMeals(h,now);
  if(p.shop==='cottage-comfort')return upgradeCottageComfort(h,payload);

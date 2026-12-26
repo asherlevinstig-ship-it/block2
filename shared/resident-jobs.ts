@@ -1,3 +1,4 @@
+import {advanceInnMerchant} from './inn-merchant';
 import {recordRaidReplacement} from './raid-recovery-model';
 import {advanceKingdomBelonging} from './resident-belonging';
 import {observeTradeBuildings} from './steward-repeat-trade';
@@ -104,7 +105,7 @@ import {advanceStartingCottageArrival} from './kingdom-population';
 import {advanceStarterTrade,noteStarterDelivery} from './starting-island-trade';
 import {advanceSatelliteFreight} from './kingdom-satellite';
 
-export function advanceResidents(h:Owner,now=Date.now(),lodgeDemand?:number){
+export function advanceResidents(h:Owner,now=Date.now(),lodgeDemand?:number,merchantArrivalAllowed=false){
  const d=islandDevelopment(h);if(!hallBuilt(d))return false;const builderAccess=new Map<string,boolean>();let changed=advanceFounding(d);if(advanceKitImpact(h,d,now))changed=true;if(lodgeDemand!==undefined&&synchronizeLodgeDemand(d,lodgeDemand,now))changed=true;if(capCitizenWorkforce(d,now))changed=true;if(capKingdomCommerce(d,now))changed=true;if(recoverCourierOrders(d))changed=true;if(capHouseholdCatchup(d,now))changed=true;if(capFriendships(d,now))changed=true;
  const active:{w:IslandDevelopment['residents'][number];i:number}[]=[],registered=new Set<string>();
  function includeCompletedHomes(){for(const [i,w]of d.residents.entries()){if(registered.has(w.id)||!cottageBuilt(d.cottages[i])||!(d.steward.enabled||w.job!=='rest'||!!kitchenSite(d)||d.kingdom.startedAt>0||d.schedulesStartedAt>0))continue;registered.add(w.id);active.push({w,i});if(w.job==='rest'&&!w.lastAt){w.assignedAt=w.lastAt=Math.max(kitchenSite(d)?.builtAt??(d.kingdom.startedAt||d.schedulesStartedAt),d.cottages[i].builtAt);changed=true;}if(!w.lastAt||!w.assignedAt||w.assignedAt>now||w.lastAt>now){w.assignedAt=w.lastAt=now;changed=true;}const limit=hasIslandBuilding(d,'warehouse')?residentOfflineLimit*3:residentOfflineLimit;if(w.lastAt<now-limit){w.lastAt=now-limit;changed=true;}}}
@@ -132,6 +133,7 @@ export function advanceResidents(h:Owner,now=Date.now(),lodgeDemand?:number){
  if(currentFirstMeal(d)&&!currentFirstMeal(d)!.served&&advanceFirstMeal(d,now,mealCapacity(d)))changed=true;
  if(advanceKingdom(d,now))changed=true;
  if(advanceKingdomCommerce(h,d,now))changed=true;
+ if((merchantArrivalAllowed||d.inn?.merchant)&&advanceInnMerchant(d,now))changed=true;
  if(advanceMerchant(h,d,now))changed=true;
  if(advanceResidentRequests(d,now))changed=true;
  if(advanceFounding(d))changed=true;
