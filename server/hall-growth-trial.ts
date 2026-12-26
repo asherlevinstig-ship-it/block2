@@ -4,6 +4,7 @@ import {readCombatLoot} from '../shared/combat-loot';
 import {islandBuildingTypes,placementReason} from '../shared/island-planning';
 import {readFocusCards} from '../shared/kingdom-focus-model';
 import {readSupplyContracts} from '../shared/kingdom-contracts-model';
+import {marketOwnerAction} from '../shared/kingdom-market';
 
 export const hallGrowthTrialId='07d908ab7a0505f06a6b5d0b';
 /** Disposable live trial only. Prerequisites are seeded; upgrade supplies and jobs are not. */
@@ -29,4 +30,23 @@ export function prepareHallGrowthTrial(profile:SavedProfile,at:number){
  }
  const b=readCombatLoot(h.combatLoot);b.island=d;
  return {profile:{...profile,wood:0,woodcutting:200,health:100,combatLoot:JSON.stringify(b)},added:['Hall Growth Trial prerequisites only; all residents resting; zero timber/stone; no quarry discovery']};
+}
+
+export const hallGrowthSupplierId='850e012b3164b906d9b458c8';
+/** Finite seller fixture. Normal listing escrow, prices and contracts handle all transfers. */
+export function prepareHallGrowthSupplier(profile:SavedProfile,at:number){
+ const h={...profile,x:3,z:706,gold:Number(profile.gold)||0,wood:0,health:100,rideMode:'off',castAt:0,woodcutTree:'',combatLoot:typeof profile.combatLoot==='string'?profile.combatLoot:''},d=islandDevelopment(h);
+ if(d.hall.builtAt||d.projects.length)return {profile,added:[]};
+ Object.assign(d.hall,{wood:30,builtAt:at,tier:1,upgradedAt:0});
+ Object.assign(d.kingdom,{startedAt:at,lastAt:at,homeArrivalAt:at,publicName:'Hall Trial Quarry',namedAt:at});d.visitorAccess.name='Hall Trial Quarry';
+ d.stone=110;d.trade.reserves.stone=30;d.steward.enabled=false;d.steward.initializedAt=at;
+ if(d.steward.enterprise)d.steward.enterprise.enabled=false;
+ Object.assign(d.economy,{startedAt:at,nextPayAt:at+300000,treasury:0});
+ const type=islandBuildingTypes.find(t=>t.id==='airship-dock')!;
+ const points=[{x:-28,z:701},...Array.from({length:10},(_,i)=>-36+i*8).flatMap(x=>Array.from({length:10},(_,i)=>({x,z:662+i*8})))];
+ const point=points.flatMap(p=>[0,1].map(rotation=>({...p,rotation}))).find(p=>!placementReason(d,type.id,p.x,p.z,p.rotation));if(!point)throw Error('No safe supplier Dock location');
+ d.projects.push({id:type.id,...point,wood:type.wood,stone:type.stone,placedAt:at,builtAt:at});
+ const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);
+ const listed=marketOwnerAction(h,{action:'post',good:'stone',quantity:64,price:2},at);if(!listed.ok)throw Error(listed.message);
+ return {profile:{...profile,wood:0,health:100,combatLoot:h.combatLoot},added:['Finite 110-stone seller fixture: 64 listed through normal escrow at 2 gold; 46 retained; no assigned jobs']};
 }

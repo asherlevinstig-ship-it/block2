@@ -1,4 +1,4 @@
-import {prepareHallGrowthTrial,hallGrowthTrialId} from './hall-growth-trial';
+import {prepareHallGrowthTrial,hallGrowthTrialId,prepareHallGrowthSupplier,hallGrowthSupplierId} from './hall-growth-trial';
 import {prepareTestRaidReport} from './test-raid-report';
 import {retryTestMarketDay,prepareTestTailorMarket} from './test-market-day-preview';
 import {applyHuntingLodgeDemo,applyHuntingLodgeBatchDemo} from './hunting-lodge-demo';
@@ -18,6 +18,7 @@ async function applyPreview(migration:string,prepare:(profile:SavedProfile,at:nu
 
 export async function applyLevinTownPreview(){
  await applyPreview('hall-growth-live-trial-20261226',prepareHallGrowthTrial,hallGrowthTrialId);
+ await applyPreview('hall-growth-live-supplier-20261226',prepareHallGrowthSupplier,hallGrowthSupplierId);
  await applyPreview('levin-town-preview-20261211',prebuildTown);
  await applyPreview('levin-foodworks-preview-20261217',prepareFoodworksPreview);
  await applyPreview('levin-foodworks-start-20261217',startWaitingFoodworks);
