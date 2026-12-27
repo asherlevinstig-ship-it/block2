@@ -85,3 +85,9 @@ test('recorded defence outcomes survive later raids; malformed outcome numbers a
  const d=islandDevelopment(x.donor.hero),j=defenceJourney(d,x.m.arriveAt+2)!;assert.match(j.stock,/Lost 2 timber/);assert.equal(j.paid,0);raid(x.host);assert.equal(defenceJourney(islandDevelopment(x.donor.hero),x.m.arriveAt+3)!.stock,j.stock);
  const c=d.inn!.defence!.contract!,r=readInnDefence({sequence:1,contract:{...c,raidResult:{lostWood:-1},guards:[{resident:'willow',name:'Guard',health:Infinity}]}})!;assert(!r.contract!.raidResult);assert(!r.contract!.guards);assert(!defenceReturnNotice(d,x.m.arriveAt+3,''));
 });
+
+
+test('a contract accepted during an active raid waits for the next warning instead of dispatching too late',async()=>{
+ const x=await accepted();raid(x.host,'raiding');await advanceDefenceContracts(x.parties,new Set(),save,at+1001);assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.state,'accepted');assert(!islandDevelopment(x.donor.hero).alliances.reinforcements?.missions.length);
+ edit(x.host,d=>{d.raid!.phase='approach';d.raid!.id='next-raid';});await advanceDefenceContracts(x.parties,new Set(),save,at+1002);assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.state,'deployed');assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.raid,'next-raid');
+});

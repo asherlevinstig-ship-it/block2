@@ -1,4 +1,4 @@
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,appendFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {dataDirectory} from './data-directory';
 import {snapshotProfile} from '../shared/profile';
@@ -8,7 +8,7 @@ import {mutuallyAllied} from '../shared/kingdom-alliance-model';
 import {defenceContractAction} from '../shared/inn-defence';
 import type {ReinforcementParty} from '../shared/kingdom-reinforcements';
 export const defenceTestId='218c61e66f18a5b0788f24f6',defenceHostId='07d908ab7a0505f06a6b5d0b';
-const marker='test-defence-rehearsal-20261227',deadline=Date.UTC(2026,11,27,17),local={x:islandHall.board.x,z:islandHall.board.z};
+const marker='test-defence-ready-rehearsal-20261227',deadline=Date.UTC(2026,11,27,17),local={x:islandHall.board.x,z:islandHall.board.z};
 let finished=false,lastMessage='';
 function note(message:string){if(message===lastMessage)return;lastMessage=message;console.log('TEST_DEFENCE_REHEARSAL',JSON.stringify({at:Date.now(),message}));}
 /** User-requested, exact two-kingdom setup. No resources, jobs, damage or rewards are granted. */
@@ -38,7 +38,7 @@ export async function advanceTestDefenceRehearsal(parties:ReinforcementParty[],l
   }
   const contract=h.inn?.defence?.contract;
   if(!contract||['cancelled','complete'].includes(contract.state)){
-   if(contract){note('Existing finished contract preserved; rehearsal will not overwrite it.');finished=true;return;}
+   if(contract){const old=d.alliances.reinforcements?.missions.find(m=>m.id===contract.mission);if(old&&old.state!=='returned'){note('Waiting for the first guard to return before the ready-before-raid test.');return;}}
    const actor={...host,hero:{...snapshotProfile(host.hero),combatLoot:host.hero.combatLoot,health:host.hero.health,rideMode:'off',castAt:0,woodcutTree:''}};
    const result=await defenceContractAction(actor,undefined,{action:'post'},local,locks,save,at);if(result.ok)host.hero.combatLoot=actor.hero.combatLoot;note(result.message);return;
   }
@@ -47,6 +47,24 @@ export async function advanceTestDefenceRehearsal(parties:ReinforcementParty[],l
    const result=await defenceContractAction(actor,host,{action:'accept',id:contract.id},local,locks,save,at);if(result.ok)donor.hero.combatLoot=actor.hero.combatLoot;note(result.message);if(!result.ok)return;
   }
   const c=islandDevelopment(donor.hero).inn?.defence?.contract;
-  if(c?.host===host.id&&['accepted','deployed'].includes(c.state)){await writeFile(resolve(dataDirectory,marker+'.done.json'),JSON.stringify({id:donor.id,host:host.id,at,contract:c.id}));finished=true;note('Funded contract accepted. Normal raid, guard, payroll and transport clocks own the rest.');}
+  if(c?.host===host.id&&['accepted','deployed'].includes(c.state)){const current=islandDevelopment(host.hero);if(c.state==='accepted'&&current.raid?.phase==='finished'&&current.raid.nextAt>at){locks.add(host.key);try{const saved=snapshotProfile(host.hero),b=JSON.parse(String(saved.combatLoot));current.raid.nextAt=at;b.island=current;saved.combatLoot=JSON.stringify(b);await save([[host.key,saved]]);host.hero.combatLoot=saved.combatLoot;}finally{locks.delete(host.key);}}await writeFile(resolve(dataDirectory,marker+'.done.json'),JSON.stringify({id:donor.id,host:host.id,at,contract:c.id}));finished=true;note('Funded contract accepted. Normal raid, guard, payroll and transport clocks own the rest.');}
  }catch(e){note('Setup retry: '+(e as Error).message);}
+}
+
+let nextObservation=0,lastObservation='';
+/** Read-only, bounded server evidence for this requested live journey. */
+export function observeTestDefenceJourney(parties:ReinforcementParty[],actors:Map<string,any>,at:number){
+ if(at>=deadline||at<nextObservation)return;nextObservation=at+2000;
+ const donor=parties.find(p=>p.id===defenceTestId),host=parties.find(p=>p.id===defenceHostId);if(!donor||!host)return;
+ const d=islandDevelopment(donor.hero),h=islandDevelopment(host.hero),c=d.inn?.defence?.contract;if(c?.host!==host.id)return;
+ const m=d.alliances.reinforcements?.missions.find(m=>m.id===c.mission);
+ const guards=[...actors.values()].filter(a=>a.kingdom===donor.id&&m?.guards.some(g=>g.resident===a.resident)).map(a=>({name:a.name,resident:a.resident,x:a.x,z:a.z,state:a.state,moving:a.moving,defending:a.defending,health:a.health}));
+ const row={at,contract:c,mission:m,guards,raid:h.raid&&{id:h.raid.id,phase:h.raid.phase,report:h.raid.report,lostWood:h.raid.lostWood,lostStone:h.raid.lostStone}};
+ const text=JSON.stringify(row);if(text===lastObservation)return;lastObservation=text;
+ void appendFile(resolve(dataDirectory,marker+'.events.jsonl'),text+'\n').catch(()=>{});
+ console.log('TEST_DEFENCE_JOURNEY',text);
+}
+
+export function testDefenceObservationNeeded(p:ReinforcementParty,at:number){
+ if(p.id!==defenceTestId||at>=deadline)return false;const d=islandDevelopment(p.hero),c=d.inn?.defence?.contract;if(c?.host!==defenceHostId)return false;const m=d.alliances.reinforcements?.missions.find(m=>m.id===c.mission);return !!m&&(['sent','returning'].includes(m.state)||m.state==='returned'&&at-m.arriveAt<60000);
 }

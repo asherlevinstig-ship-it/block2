@@ -60,7 +60,7 @@ export async function advanceDefenceContracts(parties:ReinforcementParty[],locks
    const valid=!!donor&&!!d&&ally(host,h,donor,d)&&!!innPoint(h)&&!!reinforcementDock(host)&&!!reinforcementDock(donor);
    if(c.state==='posted'&&at>=c.expiresAt||c.state==='accepted'&&(!valid||at>=c.expiresAt)){
     if(h.economy.treasury<=4294967295-c.escrow){refund(h,c,at,'No defence deployment completed · Reward refunded.');changed=true;}
-   }else if(c.state==='accepted'&&valid&&d&&donor&&h.raid&&h.raid.phase!=='finished'){
+   }else if(c.state==='accepted'&&valid&&d&&donor&&h.raid&&['approach','landing','rallying'].includes(h.raid.phase)){
     const guard=contractGuards(d,at)[0],r=d.alliances.reinforcements??={owner:donor.id,sequence:0,missions:[]};
     if(guard&&d.steward.enabled&&!protectedHome(d)&&!r.missions.some(m=>['requested','sent','returning'].includes(m.state))&&r.missions.filter(m=>['requested','sent','returning'].includes(m.state)).length<8){
      const hr=h.alliances.reinforcements??={owner:host.id,sequence:0,missions:[]};if(hr.sequence<1e9&&hr.missions.filter(m=>['requested','sent','returning'].includes(m.state)).length<8){
