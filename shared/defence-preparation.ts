@@ -42,9 +42,9 @@ export function assessDefencePreparation(donor:ReinforcementParty,host:Reinforce
  p.localGuards=locals.length;const localHits=locals.reduce((n,w)=>n+capacity(recoveredGuardHealth(w.guard!,at)),0);p.availableHits=capacity(recoveredGuardHealth(guard.guard!,at))+localHits;
  if(raid&&['scouting','raiding','retreat'].includes(raid.phase)){p.reason='Wait for the next raid warning; fighting is already under way.';return p;}
  if(raid){
-  if(arrival-at>opening&&localHits<requiredHits){p.reason='The guard would reach supplies after the raiders. Need local support or a shorter journey.';return p;}
+  if(arrival-at>opening&&localHits<requiredHits){p.supportRequired=true;p.reason='The guard would reach supplies after the raiders. Need local support or a shorter journey.';return p;}
   if(arrival-at>opening+150000){p.reason='The journey is too long for this raid. Wait for a fresh warning.';return p;}
  }
- if(p.availableHits<p.requiredHits){p.verdict='risky';p.reason=p.localGuards?'The ready team may not stop every raider. Need another ready guard.':'One guard may not stop every raider. Need a ready local guard near supplies.';return p;}
+ if(p.availableHits<p.requiredHits){p.supportRequired=true;p.verdict='risky';p.reason=p.localGuards?'The ready team may not stop every raider. Need another ready guard.':'One guard may not stop every raider. Need a ready local guard near supplies.';return p;}
  p.verdict='ready';p.reason=p.localGuards?'Ready guards can support the arriving ally at the supplies.':'The ready guard can cover the remaining raiders.';return p;
 }

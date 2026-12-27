@@ -4,7 +4,7 @@ import {recordCitizenMilestone,useCitizenAbility,noteCitizenAwakening} from './c
 import {ensureResidentLife} from './citizen-lives';
 import {reinforcementForGuard,type ReinforcementParty} from './kingdom-reinforcements';
 import {deployedGuard,reinforcementPhase,type ReinforcementMission} from './kingdom-reinforcements-model';
-import {islandDevelopment,islandCottages} from './island-development';
+import {islandDevelopment,islandCottages,islandHall} from './island-development';
 import {hasIslandBuilding,islandProjectEntrance} from './island-planning';
 import {residentPresent} from './kingdom';
 import {residentOnDuty} from './resident-schedules';
@@ -34,9 +34,10 @@ export class KingdomGuardPatrols{
    const arrival=!mission&&!boarding?d.alliances.reinforcements?.missions.find(m=>m.donor===owner.id&&m.state==='returned'&&now>=m.arriveAt&&now-m.arriveAt<60000&&m.guards.some(g=>g.resident===w.id&&g.assignedAt===w.assignedAt)):undefined,spawn=boarding?islandProjectEntrance(post):arrival?{x:arrival.to.x-o.x,z:arrival.to.z-o.z+700}:home;
    if(!a){a={id,kingdom:owner.id,defending:host.id,...(mission?{mission:mission.id}:{}),resident:w.id,name:w.citizen?.name??islandCottages[i].resident,x:o.x+spawn.x,z:o.z+spawn.z-700,heading:0,health:w.guard.health,state:'patrol',swingAt:0,hitAt:0,moving:false,route:[],goal:{x:NaN,z:NaN},last:now,routeAt:0,ready:false};this.actors.set(id,a);}
    const dt=Math.max(0,Math.min(.75,(now-a.last)/1000));a.last=now;
-   a.mission=mission?.id;a.protecting=mission?.contract?mission.hostName:boarding&&away?.contract?away.hostName:undefined;
+   const contract=terrain.inn?.defence?.contract,supporting=!mission&&contract?.host===host.id&&contract.localSupport?.state==='ready'&&contract.localSupport.resident===w.id&&['accepted','deployed'].includes(contract.state);
+   a.mission=mission?.id;a.protecting=supporting?contract!.hostName:mission?.contract?mission.hostName:boarding&&away?.contract?away.hostName:undefined;
    a.appearance=residentAppearanceCode(d,i);a.name=w.citizen?.name??islandCottages[i].resident;a.health=recoveredGuardHealth(w.guard,now);a.awakened=w.citizen?.life?.awakening?.class==='warrior'||undefined;a.abilityAt=a.awakened?w.citizen?.life?.awakening?.lastUsedAt:undefined;a.awakenedAt=a.awakened?w.citizen?.life?.awakening?.awakenedAt:undefined;
-   const s=terrain.sieges.incoming,conflict=s&&siegeConflict(s,now),parcel=frontierParcels.find(p=>p.id===(s&&siegeBusy(s,now)?s.parcel:terrain.territory.claims[0]?.id)),flag=mission?.raid&&terrain.raid?.id===mission.raid?terrain.raid.target:parcel&&s&&siegeBusy(s,now)?frontierLookout(parcel):home;
+   const s=terrain.sieges.incoming,conflict=s&&siegeConflict(s,now),parcel=frontierParcels.find(p=>p.id===(s&&siegeBusy(s,now)?s.parcel:terrain.territory.claims[0]?.id)),flag=supporting?(terrain.raid&&terrain.raid.phase!=='finished'?terrain.raid.target:islandHall.board):mission?.raid&&terrain.raid?.id===mission.raid?terrain.raid.target:parcel&&s&&siegeBusy(s,now)?frontierLookout(parcel):home;
    const recovering=w.guard.recoverAt>now||a.health<guardHealth*.6&&(a.state==='retreat'||a.state==='recover'),duty=guardDuty(d,i,now,!!mission)&&!boarding&&mission?.state!=='returning'&&!recovering&&a.health>guardHealth*.3;
    a.ready=duty;let target:SiegeParty|undefined;
    if(duty&&conflict)target=players.find(p=>p.id===s.attacker&&p.hero.health>0&&p.hero.rideMode==='off'&&!(p.hero.pvpShieldUntil>now)&&siegeOpponents(host,p,now)&&inSiegeParcel(s,host.slot,p.hero)&&Math.hypot(p.hero.x-o.x-flag.x,p.hero.z-o.z-flag.z+700)<36+(owner.id===host.id&&completedImprovement(terrain,'warrior')?4:0));

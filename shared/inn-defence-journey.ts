@@ -30,3 +30,11 @@ export function defenceReturnNotice(d:IslandDevelopment,now:number,seen:string){
  const key=j.id+':'+j.postedAt;if(key===seen)return;
  return {key,message:'🛡 '+j.names+' home · '+(j.paid?'+'+j.paid+' gold':j.rewardPending?'Reward held safely':'No reward')};
 }
+
+/** One short update only after the supported departure is committed. */
+export function defenceSupportDepartureNotice(d:IslandDevelopment,at:number,seen:string){
+ const j=defenceJourney(d,at),c=d.inn?.defence?.contract,m=d.alliances.reinforcements?.missions.find(m=>m.id===c?.mission);
+ if(!j?.mine||c?.localSupport?.state!=='ready'||!m||m.state!=='sent'||at<m.requestedAt||at-m.requestedAt>300000)return;
+ const key=c.id+':'+c.postedAt+':local-support';if(seen===key)return;
+ return {key,message:'Local guard ready — '+j.names+' is on the way.'};
+}
