@@ -1,10 +1,12 @@
+import {advanceResidentRest} from './resident-schedules';
+import {advanceResidentCare} from './resident-care';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
 import {readCombatLoot} from './combat-loot';
 import {islandBuildingTypes} from './island-building-types';
 import {readFocusCards} from './kingdom-focus-model';
-import {defenceContractAction,advanceDefenceContracts} from './inn-defence';
+import {defenceContractAction,defenceContractOffers,advanceDefenceContracts} from './inn-defence';
 import {advanceSteward} from './kingdom-steward';
 import {prepareDefenceContractSupport} from './defence-contract-support';
 import {defenceSupportDepartureNotice} from './inn-defence-journey';
@@ -18,7 +20,8 @@ function party(n:number){const d=readIslandDevelopment();d.kingdom.publicId=Stri
  d.residents.forEach((w,i)=>{d.cottages[i].wood=i<4?20:0;d.cottages[i].builtAt=i<4?1:0;Object.assign(w,{present:i<4,job:n===2&&i<2?'guard':i===2?'cook':i===3?'farmer':'rest',assignedAt:at,lastAt:at,foodAt:at,fedUntil:at+1200000,hunger:100,rest:100,migration:'',guard:n===2&&i<2?{health:120,hurtAt:at,recoverAt:at}:undefined});});
  const o=kingdomOrigin(n);return {id:d.kingdom.publicId,key:'support'+n,slot:n,hero:{name:'King'+n,x:o.x+8,z:o.z+4,health:100,rideMode:'off',castAt:0,woodcutTree:'',wood:100,gold:99,combatLoot:JSON.stringify({version:1,island:d})}};}
 function edit(p:ReturnType<typeof party>,fn:(d:ReturnType<typeof islandDevelopment>)=>void){const d=islandDevelopment(p.hero);fn(d);const b=readCombatLoot(p.hero.combatLoot);b.island=d;p.hero.combatLoot=JSON.stringify(b);}
-async function setup(){const host=party(1),donor=party(2),token=host.id+':1';edit(host,d=>d.alliances.allies=[{id:donor.id,name:'Test',since:1,token}]);edit(donor,d=>d.alliances.allies=[{id:host.id,name:'Trial',since:1,token}]);let r=await defenceContractAction(host,undefined,{action:'post'},local,new Set(),save,at);assert(r.ok,r.message);const id=islandDevelopment(host.hero).inn!.defence!.contract!.id;r=await defenceContractAction(donor,host,{action:'accept',id},local,new Set(),save,at+1);assert(r.ok,r.message);assert(islandDevelopment(host.hero).inn!.defence!.contract!.preparation!.supportRequired);return {host,donor,parties:[host,donor]};}
+async function setup(){const host=party(1),donor=party(2),token=host.id+':1';edit(host,d=>d.alliances.allies=[{id:donor.id,name:'Test',since:1,token}]);edit(donor,d=>d.alliances.allies=[{id:host.id,name:'Trial',since:1,token}]);let r=await defenceContractAction(host,undefined,{action:'post'},local,new Set(),save,at);assert(r.ok,r.message);// Legacy accepted contracts must also recover safely after an upgrade.
+ edit(host,d=>delete d.inn!.defence!.contract!.localSupport);const id=islandDevelopment(host.hero).inn!.defence!.contract!.id;r=await defenceContractAction(donor,host,{action:'accept',id},local,new Set(),save,at+1);assert(r.ok,r.message);assert(islandDevelopment(host.hero).inn!.defence!.contract!.preparation!.supportRequired);return {host,donor,parties:[host,donor]};}
 function steward(p:ReturnType<typeof party>,time:number){const d=islandDevelopment(p.hero);advanceSteward(p.hero,d,time);const b=readCombatLoot(p.hero.combatLoot);b.island=d;p.hero.combatLoot=JSON.stringify(b);return d;}
 function warn(p:ReturnType<typeof party>){edit(p,d=>d.raid={id:'support-raid',phase:'approach',startedAt:at+2000,phaseAt:at+2000,nextAt:at+3600000,landing:{x:0,z:740},target:{x:0,z:700},shipHealth:180,members:Array.from({length:3},()=>({dead:false,escaped:false,looted:false,wood:0,stone:0})),lostWood:0,lostStone:0,message:'Raid',scout:{health:32,landedAt:0,spottedAt:0,observedAt:0,returningAt:0,resolvedAt:0,outcome:'pending'}});}
 
@@ -73,4 +76,22 @@ test('accepted support can pause unlocked teaching while preserving food workers
 
 test('routine defence cannot take a teacher without an accepted support request',()=>{
  const p=party(1),d=islandDevelopment(p.hero);d.residents[0].job=d.residents[1].job='teacher';prepareKingdomDefence(d,at,()=>true);assert(!d.residents.some(w=>w.job==='guard'));
+});
+
+
+test('posted request rests a resource worker through real care ticks, then equips before acceptance and dispatch',async()=>{
+ const host=party(1),donor=party(2),token=host.id+':1';edit(host,d=>{d.alliances.allies=[{id:donor.id,name:'Test',since:1,token}];d.schedulesStartedAt=at-1;d.residents[0].job='stone';d.residents[0].rest=30;d.residents[1].job='teacher';d.steward.locks.push(d.residents[1].id);});edit(donor,d=>d.alliances.allies=[{id:host.id,name:'Trial',since:1,token}]);
+ let result=await defenceContractAction(host,undefined,{action:'post'},local,new Set(),save,at);assert(result.ok,result.message);const id=islandDevelopment(host.hero).inn!.defence!.contract!.id;
+ const treasury=islandDevelopment(host.hero).economy.treasury,iron=islandDevelopment(host.hero).survey.iron;
+ assert.match(defenceContractOffers(donor,[host],at)[0].block,/preparing/);
+ result=await defenceContractAction(donor,host,{action:'accept',id},local,new Set(),save,at+1);assert(!result.ok);assert.equal(islandDevelopment(host.hero).inn!.defence!.contract!.state,'posted');
+ let d=steward(host,at+1000);assert.equal(d.inn!.defence!.contract!.localSupport!.block,'rest',JSON.stringify({s:d.inn!.defence!.contract!.localSupport,events:d.steward.events}));assert.equal(d.residents[0].job,'rest');assert.equal(d.residents[0].rest,30,'no instant recovery');assert.equal(d.inn!.defence!.contract!.localSupport!.block,'rest');assert.equal(d.economy.treasury,treasury);assert.equal(d.survey.iron,iron);
+ let readyAt=0;for(let tick=1;tick<=30;tick++){const t=at+1000+tick*30000;edit(host,d=>{advanceResidentRest(d,0,t);advanceResidentCare(d,0,t);});d=steward(host,t);if(d.inn!.defence!.contract!.localSupport!.state==='ready'){readyAt=t;break;}assert.equal(d.residents[0].job,'rest','reserved recruit is not reassigned');}
+ assert(readyAt,'real rest completes before the request expires');assert.equal(d.residents[0].job,'guard');assert.equal(d.residents[1].job,'teacher');assert.equal(d.residents[2].job,'cook');assert.equal(d.residents[3].job,'farmer');assert.equal(d.economy.ledger.filter(e=>e.kind==='guard-kit').length,1);assert.equal(d.survey.iron,iron-3);
+ result=await defenceContractAction(donor,host,{action:'accept',id},local,new Set(),save,readyAt+1);assert(result.ok,result.message);warn(host);await advanceDefenceContracts([host,donor],new Set(),save,readyAt+2);assert.equal(islandDevelopment(donor.hero).inn!.defence!.contract!.state,'deployed');
+});
+
+test('food emergency releases a resting defence recruit to essential work',async()=>{
+ const x=await setup();edit(x.host,d=>{d.residents[0].job='stone';d.residents[0].rest=30;d.steward.locks.push('meadow');});let d=steward(x.host,at+1000);assert.equal(d.inn!.defence!.contract!.localSupport!.block,'rest');
+ edit(x.host,d=>{d.meals=d.bread=0;d.residents[2].job='rest';d.residents[2].rest=0;});d=steward(x.host,at+181000);assert.equal(d.inn!.defence!.contract!.localSupport!.block,'food');assert(!d.inn!.defence!.contract!.localSupport!.resident);assert.equal(d.economy.ledger.filter(e=>e.kind==='guard-kit').length,0);
 });

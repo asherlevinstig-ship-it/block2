@@ -27,8 +27,8 @@ export function defenceContractOffers(a:ReinforcementParty,parties:Reinforcement
  const alliedIds=new Set(d.alliances.allies.map(a=>a.id));
  return parties.filter(b=>alliedIds.has(b.id)).flatMap(b=>{
   const h=islandDevelopment(b.hero),c=h.inn?.defence?.contract;if(b.id===a.id||!c||c.state!=='posted'||at>=c.expiresAt||!ally(a,d,b,h)||!reinforcementDock(a)||!reinforcementDock(b))return [];
-  const preparation=assessDefencePreparation(a,b,at),guard=d.residents.find(w=>w.id===preparation.guard);
-  return [{id:c.id,host:b.id,name:c.hostName,reward:defenceReward,expiresAt:c.expiresAt,preparation,guard:guard?.citizen?.name??islandCottages.find(c=>c.id===guard?.id)?.resident??guard?.id,block:active(d)?'Finish your current defence contract first.':!d.steward.enabled?'Enable the Steward to arrange the journey.':protectedHome(d)?'Protect your own island before sending guards.':!contractGuards(d,at).length?'Need one ready guard to travel and another equipped guard at home.':''}];
+  const preparation=assessDefencePreparation(a,b,at),preparing=c.localSupport?.state==='waiting'&&preparation.verdict!=='ready',guard=d.residents.find(w=>w.id===preparation.guard);
+  return [{id:c.id,host:b.id,name:c.hostName,reward:defenceReward,expiresAt:c.expiresAt,preparation,guard:guard?.citizen?.name??islandCottages.find(c=>c.id===guard?.id)?.resident??guard?.id,block:preparing?'Host Steward is preparing the local guard. '+c.localSupport!.reason:active(d)?'Finish your current defence contract first.':!d.steward.enabled?'Enable the Steward to arrange the journey.':protectedHome(d)?'Protect your own island before sending guards.':!contractGuards(d,at).length?'Need one ready guard to travel and another equipped guard at home.':''}];
  }).slice(0,4);
 }
 /** Host escrow and accepted contracts are paired durable changes. No free reward money. */
@@ -41,7 +41,7 @@ export async function defenceContractAction(a:ReinforcementParty,b:Reinforcement
    if(!d.steward.enabled||!reinforcementDock(a))return fail('Need your Steward and an Airship Dock.');
    const cash=kingdomCashPosition(d);if(cash.available-defenceReward<cash.payroll*2)return fail('Need 24 spare kingdom gold above reserves and two paydays.');if(s.sequence>=1e9)return fail('Defence request limit reached.');
    d.economy.treasury-=defenceReward;d.economy.ledger=[...d.economy.ledger,{at,kind:'development' as const,amount:defenceReward,payer:'Defence contract escrow'}].slice(-96);
-   s.contract={id:a.id+':d'+(++s.sequence),host:a.id,hostName:title(a,d),postedAt:at,expiresAt:at+defenceRequestLife,state:'posted',escrow:defenceReward,strikes:0,paid:0,settledAt:0,result:'Waiting for an ally to accept. Reward is held safely.'};message='Defence request posted · 24 gold held for the next raid. Unused reward is refunded.';
+   s.contract={id:a.id+':d'+(++s.sequence),host:a.id,hostName:title(a,d),postedAt:at,expiresAt:at+defenceRequestLife,state:'posted',escrow:defenceReward,strikes:0,paid:0,settledAt:0,localSupport:{state:'waiting',block:'resident',reason:'The Steward is preparing a local guard.',at},result:'Waiting for an ally to accept. Reward is held safely.'};d.steward.nextAt=Math.min(d.steward.nextAt,at);message='Defence request posted · 24 gold held for the next raid. Unused reward is refunded.';
   }else if(p.action==='accept'){
    if(!b||a.id===b.id||a.key===b.key)return fail('Choose a neighbouring ally’s request.');other=readCombatLoot(b.hero.combatLoot).island!;const c=other.inn?.defence?.contract;
    if(!c||c.id!==p.id||c.host!==b.id||c.state!=='posted'||at>=c.expiresAt||!ally(a,d,b,other))return fail('This allied request has ended or changed.');

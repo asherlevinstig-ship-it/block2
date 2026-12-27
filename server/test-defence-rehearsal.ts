@@ -10,7 +10,7 @@ import {mutuallyAllied} from '../shared/kingdom-alliance-model';
 import {defenceContractAction,contractGuards} from '../shared/inn-defence';
 import type {ReinforcementParty} from '../shared/kingdom-reinforcements';
 export const defenceTestId='218c61e66f18a5b0788f24f6',defenceHostId='07d908ab7a0505f06a6b5d0b';
-const marker='test-local-support-rehearsal-20261227',deadline=Date.UTC(2026,11,27,20),local={x:islandHall.board.x,z:islandHall.board.z};
+const marker='test-rest-first-defence-20261227',deadline=Date.UTC(2026,11,27,18,10),local={x:islandHall.board.x,z:islandHall.board.z};
 let finished=false,lastMessage='';
 function note(message:string){if(message===lastMessage)return;lastMessage=message;console.log('TEST_DEFENCE_REHEARSAL',JSON.stringify({at:Date.now(),message}));}
 /** User-requested, exact two-kingdom setup. No resources, jobs, damage or rewards are granted. */
