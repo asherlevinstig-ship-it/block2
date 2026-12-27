@@ -27,5 +27,5 @@ export function defenceJourney(d:IslandDevelopment,now:number){
 export function defenceReturnNotice(d:IslandDevelopment,now:number,seen:string){
  const j=defenceJourney(d,now);if(!j?.mine||!j.returned||now<j.arriveAt||now-j.arriveAt>300000)return;
  const key=j.id+':'+j.postedAt;if(key===seen)return;
- return {key,message:'🛡 '+j.names+' home · '+(j.paid?'+'+j.paid+' gold':j.rewardPending?'Reward held safely':'No reward')+(j.injuries?' · '+j.injuries.replaceAll(' at raid end',''):'')};
+ return {key,message:'🛡 '+j.names+' home · '+(j.paid?'+'+j.paid+' gold':j.rewardPending?'Reward held safely':'No reward')};
 }

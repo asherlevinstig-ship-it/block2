@@ -1,3 +1,5 @@
+import {SharedKingdomWorld} from '../server/shared-kingdom-world';
+import {createHash} from 'node:crypto';
 import {defenceJourney,defenceReturnNotice} from './inn-defence-journey';
 import {snapshotProfile,restoreProfile} from './profile';
 import test from 'node:test';import assert from 'node:assert/strict';
@@ -90,4 +92,12 @@ test('recorded defence outcomes survive later raids; malformed outcome numbers a
 test('a contract accepted during an active raid waits for the next warning instead of dispatching too late',async()=>{
  const x=await accepted();raid(x.host,'raiding');await advanceDefenceContracts(x.parties,new Set(),save,at+1001);assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.state,'accepted');assert(!islandDevelopment(x.donor.hero).alliances.reinforcements?.missions.length);
  edit(x.host,d=>{d.raid!.phase='approach';d.raid!.id='next-raid';});await advanceDefenceContracts(x.parties,new Set(),save,at+1002);assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.state,'deployed');assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.raid,'next-raid');
+});
+
+
+test('saving either kingdom never deletes or resets a deployed guard actor at the ally dock',async()=>{
+ const x=await deployed(),now=x.m.arriveAt+1000,guards=new KingdomGuardPatrols();guards.update(x.host,[],now,{owner:x.donor,mission:x.m});const actor=guards.actors.get(x.donor.id+':willow')!;assert(actor);actor.x+=12;const start=actor.x;
+ const hostEntry={key:x.host.key,slot:x.host.slot,hero:x.host.hero},donorEntry={key:x.donor.key,slot:x.donor.slot,hero:x.donor.hero},alias=createHash('sha256').update('kingdom:'+x.host.key).digest('hex').slice(0,24);
+ const runtime:any=Object.create(SharedKingdomWorld.prototype);Object.assign(runtime,{nextGuards:0,records:new Map([[x.host.id,hostEntry],[x.donor.id,donorEntry],[alias,hostEntry]]),keys:new Map([['observer',x.host.key]]),locks:new Set([x.host.key,x.donor.key]),guards,airshipRaids:{threats:()=>[]},guardTexts:new Map(),room:{state:{players:new Map([['observer',x.host.hero]])},clients:[]}});
+ runtime.advanceGuards(now+501);assert.equal(guards.actors.get(actor.id),actor);assert(Math.abs(actor.x-start)<2,'save must not recreate actor at the Dock');assert.equal(actor.mission,x.m.id);
 });
