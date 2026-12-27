@@ -39,11 +39,11 @@ export async function advanceTestDefenceRehearsal(parties:ReinforcementParty[],l
   const contract=h.inn?.defence?.contract;
   if(!contract||['cancelled','complete'].includes(contract.state)){
    if(contract){note('Existing finished contract preserved; rehearsal will not overwrite it.');finished=true;return;}
-   const actor={...host,hero:{...host.hero,health:100,rideMode:'off',castAt:0,woodcutTree:''}};
+   const actor={...host,hero:{...snapshotProfile(host.hero),combatLoot:host.hero.combatLoot,health:host.hero.health,rideMode:'off',castAt:0,woodcutTree:''}};
    const result=await defenceContractAction(actor,undefined,{action:'post'},local,locks,save,at);if(result.ok)host.hero.combatLoot=actor.hero.combatLoot;note(result.message);return;
   }
   if(contract.state==='posted'){
-   const actor={...donor,hero:{...donor.hero,health:100,rideMode:'off',castAt:0,woodcutTree:''}};
+   const actor={...donor,hero:{...snapshotProfile(donor.hero),combatLoot:donor.hero.combatLoot,health:donor.hero.health,rideMode:'off',castAt:0,woodcutTree:''}};
    const result=await defenceContractAction(actor,host,{action:'accept',id:contract.id},local,locks,save,at);if(result.ok)donor.hero.combatLoot=actor.hero.combatLoot;note(result.message);if(!result.ok)return;
   }
   const c=islandDevelopment(donor.hero).inn?.defence?.contract;
