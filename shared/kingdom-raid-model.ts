@@ -1,4 +1,5 @@
 import {readRaidRecovery,type RaidRecovery} from './raid-recovery-model';
+export const raidRaiderHealth=48,raidChiefHealth=90;
 export type RaidPoint={x:number;z:number};
 export type RaidMember={dead:boolean;escaped:boolean;looted:boolean;wood:number;stone:number};
 export type RaidReport={landedAt:number;sheltered:number;guardStrikes:number;stolenWood:number;stolenStone:number;recoveredWood:number;recoveredStone:number;releasedAt:number;cancelled:boolean};
@@ -18,7 +19,7 @@ export const raidScoutMission=(r:KingdomRaid)=>!!r.scout&&r.scout.outcome!=='rep
 export function raidShelter(r:KingdomRaid|undefined,at:number){return !!r&&!raidScoutMission(r)&&at>=r.phaseAt&&at<r.phaseAt+300000&&['landing','raiding','retreat'].includes(r.phase);}
 export function raidShipPose(r:KingdomRaid,origin:RaidPoint,now:number){const end={x:origin.x+r.landing.x,z:origin.z+r.landing.z-700},out={x:end.x+64,z:end.z+36};const leaving=r.phase==='retreat'||r.phase==='rallying',phase=r.phase==='approach'?Math.min(1,Math.max(0,(now-r.phaseAt)/45000)):leaving?1-Math.min(1,Math.max(0,(now-r.phaseAt-(r.phase==='retreat'?18000:0))/12000)):1;return {x:out.x+(end.x-out.x)*phase,z:out.z+(end.z-out.z)*phase,y:12+(1-phase)*17,heading:Math.atan2(end.x-out.x,end.z-out.z)*180/Math.PI+(leaving?180:0)};}
 export const raidPhaseDuration=(r:KingdomRaid)=>r.phase==='approach'?45000:r.phase==='landing'?12000:r.phase==='scouting'?90000:r.phase==='raiding'?150000:30000;
-export function raidEnemyHealth(r:KingdomRaid,i:number){if(i===3)return ['approach','rallying','finished'].includes(r.phase)?0:r.shipHealth;const m=r.members[i];if(!m||m.dead||m.escaped)return 0;if(raidScoutMission(r))return i===0&&r.phase==='scouting'?r.scout!.health:0;return ['raiding','retreat'].includes(r.phase)?i===2?90:48:0;}
+export function raidEnemyHealth(r:KingdomRaid,i:number){if(i===3)return ['approach','rallying','finished'].includes(r.phase)?0:r.shipHealth;const m=r.members[i];if(!m||m.dead||m.escaped)return 0;if(raidScoutMission(r))return i===0&&r.phase==='scouting'?r.scout!.health:0;return ['raiding','retreat'].includes(r.phase)?i===2?raidChiefHealth:raidRaiderHealth:0;}
 function readRaidScout(raw:any):RaidScout|undefined{if(!raw||!integer(raw.health,32)||!['landedAt','spottedAt','observedAt','returningAt','resolvedAt'].every(k=>integer(raw[k]))||!['pending','reported','defeated','withdrawn'].includes(raw.outcome)||raw.position!==undefined&&!point(raw.position))return;return {health:raw.health,landedAt:raw.landedAt,spottedAt:raw.spottedAt,observedAt:raw.observedAt,returningAt:raw.returningAt,resolvedAt:raw.resolvedAt,outcome:raw.outcome,...(raw.position?{position:{x:raw.position.x,z:raw.position.z}}:{})};}
 
 function readRaidReport(raw:any):RaidReport|undefined{

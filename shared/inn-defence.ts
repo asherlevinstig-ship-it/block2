@@ -1,3 +1,5 @@
+import {assessDefencePreparation,defenceCandidates} from './defence-preparation';
+import {preparationKey,defencePreparationLabels} from './defence-preparation-model';
 import {guardBoardingMilliseconds} from './inn-defence-journey';
 import {islandDevelopment,islandCottages,islandHall,type IslandDevelopment} from './island-development';
 import {innPoint} from './kingdom-inn';
@@ -17,10 +19,18 @@ const book=(d:IslandDevelopment)=>(d.inn??=newKingdomInn()).defence??={sequence:
 function store(h:any,d:IslandDevelopment){const b=readCombatLoot(h.combatLoot);b.island=d;return {...snapshotProfile(h),combatLoot:JSON.stringify(b)};}
 const ally=(a:ReinforcementParty,da:IslandDevelopment,b:ReinforcementParty,db:IslandDevelopment)=>mutuallyAllied({id:a.id,alliances:da.alliances},{id:b.id,alliances:db.alliances});
 function active(d:IslandDevelopment){const c=d.inn?.defence?.contract;return !!c&&(!['complete','cancelled'].includes(c.state)||d.alliances.reinforcements?.missions.some(m=>m.id===c.mission&&['requested','sent','returning'].includes(m.state)));}
-export function contractGuards(d:IslandDevelopment,at:number){const home=d.residents.filter((w,i)=>residentPresent(d,i)&&w.job==='guard'&&w.guard&&!deployedGuard(d,w.id,at));return home.length>=2?readyReinforcementGuards(d,at).filter(w=>w.rest>=60&&w.hunger>=60):[];}
+export const contractGuards=defenceCandidates;
 function protectedHome(d:IslandDevelopment){return d.raid&&d.raid.phase!=='finished'||d.sieges.incoming&&d.sieges.incoming.outcome==='open';}
 function access(a:ReinforcementParty,local:{x:number;z:number}){const d=islandDevelopment(a.hero),p=innPoint(d);return !!p&&Math.min(Math.hypot(local.x-p.x,local.z-p.z),Math.hypot(local.x-islandHall.board.x,local.z-islandHall.board.z))<=4&&a.hero.health>0&&a.hero.rideMode==='off'&&!a.hero.castAt&&!a.hero.woodcutTree;}
-export function defenceContractOffers(a:ReinforcementParty,parties:ReinforcementParty[],at:number){const d=islandDevelopment(a.hero);if(!d.steward.cards?.includes('strength-protects')||!innPoint(d))return [];const alliedIds=new Set(d.alliances.allies.map(a=>a.id));return parties.filter(b=>alliedIds.has(b.id)).flatMap(b=>{const h=islandDevelopment(b.hero),c=h.inn?.defence?.contract;if(b.id===a.id||!c||c.state!=='posted'||at>=c.expiresAt||!ally(a,d,b,h)||!reinforcementDock(a)||!reinforcementDock(b))return [];return [{id:c.id,host:b.id,name:c.hostName,reward:defenceReward,expiresAt:c.expiresAt,guard:contractGuards(d,at)[0]?.citizen?.name??contractGuards(d,at)[0]?.id,block:active(d)?'Finish your current defence contract first.':!d.steward.enabled?'Enable the Steward to arrange the journey.':protectedHome(d)?'Protect your own island before sending guards.':!contractGuards(d,at).length?'Need one ready guard to travel and another equipped guard at home.':''}];}).slice(0,4);}
+export function defenceContractOffers(a:ReinforcementParty,parties:ReinforcementParty[],at:number){
+ const d=islandDevelopment(a.hero);if(!d.steward.cards?.includes('strength-protects')||!innPoint(d))return [];
+ const alliedIds=new Set(d.alliances.allies.map(a=>a.id));
+ return parties.filter(b=>alliedIds.has(b.id)).flatMap(b=>{
+  const h=islandDevelopment(b.hero),c=h.inn?.defence?.contract;if(b.id===a.id||!c||c.state!=='posted'||at>=c.expiresAt||!ally(a,d,b,h)||!reinforcementDock(a)||!reinforcementDock(b))return [];
+  const preparation=assessDefencePreparation(a,b,at),guard=d.residents.find(w=>w.id===preparation.guard);
+  return [{id:c.id,host:b.id,name:c.hostName,reward:defenceReward,expiresAt:c.expiresAt,preparation,guard:guard?.citizen?.name??islandCottages.find(c=>c.id===guard?.id)?.resident??guard?.id,block:active(d)?'Finish your current defence contract first.':!d.steward.enabled?'Enable the Steward to arrange the journey.':protectedHome(d)?'Protect your own island before sending guards.':!contractGuards(d,at).length?'Need one ready guard to travel and another equipped guard at home.':''}];
+ }).slice(0,4);
+}
 /** Host escrow and accepted contracts are paired durable changes. No free reward money. */
 export async function defenceContractAction(a:ReinforcementParty,b:ReinforcementParty|undefined,p:any,local:{x:number;z:number},locks:Set<string>,save:(rows:[string,any][])=>Promise<unknown>,at=Date.now()){
  if(!access(a,local))return fail('Speak to Dara’s board at your Inn or Town Hall, on foot.');
@@ -36,7 +46,7 @@ export async function defenceContractAction(a:ReinforcementParty,b:Reinforcement
    if(!b||a.id===b.id||a.key===b.key)return fail('Choose a neighbouring ally’s request.');other=readCombatLoot(b.hero.combatLoot).island!;const c=other.inn?.defence?.contract;
    if(!c||c.id!==p.id||c.host!==b.id||c.state!=='posted'||at>=c.expiresAt||!ally(a,d,b,other))return fail('This allied request has ended or changed.');
    const offer=defenceContractOffers(a,[b],at)[0];if(!offer||offer.block)return fail(offer?.block??'Need current allied docks and Strength Protects Us.');
-   c.donor=a.id;c.donorName=title(a,d);c.acceptedAt=at;c.state='accepted';c.result='Accepted · The Steward will send one guard when the next raid approaches.';s.contract=JSON.parse(JSON.stringify(c));message='Accepted · One ready guard will travel for the next raid. Normal wages continue; another guard stays home.';
+   c.preparation=assessDefencePreparation(a,b,at);c.donor=a.id;c.donorName=title(a,d);c.acceptedAt=at;c.state='accepted';c.result=c.preparation.verdict==='ready'?'Ready · The Steward will check again at the next raid warning.':defencePreparationLabels[c.preparation.verdict]+' · '+c.preparation.reason+' The Steward will wait.';s.contract=JSON.parse(JSON.stringify(c));message=c.result+' Normal wages continue; another guard stays home.';
   }else if(p.action==='decline'){return {ok:true as const,message:'Not now · No guards or gold committed.'};}
   else if(p.action==='cancel'){
    const c=s.contract;if(!c||c.host!==a.id||c.state!=='posted'||c.id!==p.id)return fail('Only an unaccepted request can be cancelled.');if(d.economy.treasury>4294967295-c.escrow)return fail('Make treasury room for the refund first.');refund(d,c,at,'Request cancelled · Reward refunded.');message=c.result;
@@ -58,14 +68,15 @@ export async function advanceDefenceContracts(parties:ReinforcementParty[],locks
  for(const host of parties){if(processed>=limit)break;if(!host.hero.combatLoot?.includes('\"defence\"'))continue;const initial=islandDevelopment(host.hero).inn?.defence?.contract;if(!initial||initial.host!==host.id||['complete','cancelled'].includes(initial.state))continue;const donor=initial.donor?parties.find(p=>p.id===initial.donor):undefined;if(locks.has(host.key)||donor&&locks.has(donor.key))continue;locks.add(host.key);if(donor)locks.add(donor.key);processed++;
   try{const h=readCombatLoot(host.hero.combatLoot).island!,c=h.inn!.defence!.contract!,d=donor?readCombatLoot(donor.hero.combatLoot).island!:undefined;let changed=false;
    const valid=!!donor&&!!d&&ally(host,h,donor,d)&&!!innPoint(h)&&!!reinforcementDock(host)&&!!reinforcementDock(donor);
+   if(c.state==='accepted'&&valid&&d&&donor){const preparation=assessDefencePreparation(donor,host,at);if(preparationKey(preparation)!==preparationKey(c.preparation)){c.preparation=preparation;c.result=preparation.verdict==='ready'?'Ready · Waiting for a raid warning.':defencePreparationLabels[preparation.verdict]+' · '+preparation.reason+' The Steward will wait.';changed=true;}}
    if(c.state==='posted'&&at>=c.expiresAt||c.state==='accepted'&&(!valid||at>=c.expiresAt)){
     if(h.economy.treasury<=4294967295-c.escrow){refund(h,c,at,'No defence deployment completed · Reward refunded.');changed=true;}
    }else if(c.state==='accepted'&&valid&&d&&donor&&h.raid&&['approach','landing','rallying'].includes(h.raid.phase)){
-    const guard=contractGuards(d,at)[0],r=d.alliances.reinforcements??={owner:donor.id,sequence:0,missions:[]};
-    if(guard&&d.steward.enabled&&!protectedHome(d)&&!r.missions.some(m=>['requested','sent','returning'].includes(m.state))&&r.missions.filter(m=>['requested','sent','returning'].includes(m.state)).length<8){
+    const guard=d.residents.find(w=>w.id===c.preparation?.guard),r=d.alliances.reinforcements??={owner:donor.id,sequence:0,missions:[]};
+    if(c.preparation?.verdict==='ready'&&guard&&d.steward.enabled&&!protectedHome(d)&&!r.missions.some(m=>['requested','sent','returning'].includes(m.state))&&r.missions.filter(m=>['requested','sent','returning'].includes(m.state)).length<8){
      const hr=h.alliances.reinforcements??={owner:host.id,sequence:0,missions:[]};if(hr.sequence<1e9&&hr.missions.filter(m=>['requested','sent','returning'].includes(m.state)).length<8){
       const from=reinforcementDock(donor)!,to=reinforcementDock(host)!,departAt=at+guardBoardingMilliseconds(d,from,donor.slot),duration=Math.max(30000,Math.min(180000,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/4*1000)));
-      const m:ReinforcementMission={id:host.id+':r'+(++hr.sequence),token:h.alliances.allies.find(a=>a.id===donor.id)!.token,siege:host.id+':'+Math.max(1,hr.sequence),raid:h.raid.id,contract:c.id,host:host.id,donor:donor.id,hostName:c.hostName,donorName:c.donorName!,requestedAt:at,expiresAt:at+15*60000,state:'sent',guards:[{resident:guard.id,assignedAt:guard.assignedAt}],from,to,departAt,arriveAt:departAt+duration};r.owner=donor.id;mirror(d,m);mirror(h,m);c.mission=m.id;c.raid=h.raid.id;c.state='deployed';c.result=(guard.citizen?.name??guard.id)+' is travelling to '+c.hostName+'.';changed=true;
+      c.preparation=assessDefencePreparation(donor,host,at);const m:ReinforcementMission={id:host.id+':r'+(++hr.sequence),token:h.alliances.allies.find(a=>a.id===donor.id)!.token,siege:host.id+':'+Math.max(1,hr.sequence),raid:h.raid.id,contract:c.id,host:host.id,donor:donor.id,hostName:c.hostName,donorName:c.donorName!,requestedAt:at,expiresAt:at+15*60000,state:'sent',guards:[{resident:guard.id,assignedAt:guard.assignedAt}],from,to,departAt,arriveAt:departAt+duration};r.owner=donor.id;mirror(d,m);mirror(h,m);c.mission=m.id;c.raid=h.raid.id;c.state='deployed';c.result=(guard.citizen?.name??guard.id)+' is travelling to '+c.hostName+'.';changed=true;
      }
     }
    }else if(c.state==='deployed'&&!donor){if(h.economy.treasury<=4294967295-c.escrow){refund(h,c,at,'Defending kingdom unavailable · Reward refunded.');changed=true;}}else if((c.state==='deployed'||c.state==='payment-pending')&&d&&donor){

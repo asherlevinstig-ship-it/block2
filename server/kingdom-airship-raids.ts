@@ -13,7 +13,7 @@ import {canRaid,startKingdomRaid,takeRaidCargo,recoverRaidCargo,finishKingdomRai
 import {raidScoutMission,raidEnemyHealth,type RaidView,type RaidPoint} from '../shared/kingdom-raid-model';
 import {defencePost} from '../shared/kingdom-defence';
 import {discoverRaiderStronghold} from '../shared/raider-stronghold';
-import {inGuardPatrol,guardAwarenessRadius,guardPatrolRange} from '../shared/kingdom-guards-model';
+import {guardRaidDamage,guardRaidRetaliation,inGuardPatrol,guardAwarenessRadius,guardPatrolRange} from '../shared/kingdom-guards-model';
 type Party={id:string;key:string;slot:number;hero:any};
 type Slot={party:Party;d:ReturnType<typeof islandDevelopment>;id:string;indices:number[];ship:number;paths:Map<number,{goal:RaidPoint;route:RaidPoint[];at:number}>;lootAt:Map<number,number>};
 /** Four bounded encounters. Durable cargo changes use the same profile lock as trades. */
@@ -85,9 +85,9 @@ export class KingdomAirshipRaids{
      if(a.kingdom!==p.id){const party=parties.find(v=>v.id===a.kingdom);if(!party)continue;mission=reinforcementForGuard(p,party,a.resident,now);if(!mission?.raid||mission.raid!==r.id)continue;let draft=awayOwners.get(party.key);if(!draft){if(this.locks.has(party.key))continue;this.locks.add(party.key);const hero:any={...snapshotProfile(party.hero)};draft={party,hero,d:islandDevelopment(hero)};awayOwners.set(party.key,draft);}owner=draft.d;}
      const i=owner.residents.findIndex(w=>w.id===a.resident);if(!guardDuty(owner,i,now,!!mission))continue;
      const enemy=s.indices.map(index=>({index,g:this.room.combat.goblins[index]})).find(({g})=>g.health>0&&Math.hypot(g.x-a.x,g.z-a.z)<3.5);if(!enemy)continue;
-     this.guardHits.set(a.id,now);a.swingAt=now;a.hitAt=now;const before=enemy.g.health;this.room.combat.hitRaidEnemy(enemy.index,14,a,now);if(enemy.g.health>=before)continue;
+     this.guardHits.set(a.id,now);a.swingAt=now;a.hitAt=now;const before=enemy.g.health;this.room.combat.hitRaidEnemy(enemy.index,guardRaidDamage,a,now);if(enemy.g.health>=before)continue;
      if(r.report)r.report.guardStrikes++;if(mission)recordContractStrike(next,owner,mission,now);
-     const kit=owner.residents[i].guard!;kit.health=Math.max(0,a.health-(r.phase==='scouting'?4:6));kit.hurtAt=now;kit.recoverAt=kit.health===0?now+60000:now;if(r.phase==='scouting'){r.scout!.health=enemy.g.health;r.scout!.position=this.local(s,enemy.g);}changed=true;
+     const kit=owner.residents[i].guard!;kit.health=Math.max(0,a.health-(r.phase==='scouting'?4:guardRaidRetaliation));kit.hurtAt=now;kit.recoverAt=kit.health===0?now+60000:now;if(r.phase==='scouting'){r.scout!.health=enemy.g.health;r.scout!.position=this.local(s,enemy.g);}changed=true;
     }
     if(changed){const book=readCombatLoot(draft.combatLoot);book.island=next;draft.combatLoot=JSON.stringify(book);const rows:[string,any][]=[[p.key,draft]];for(const [key,owner]of awayOwners){const b=readCombatLoot(owner.hero.combatLoot);b.island=owner.d;owner.hero.combatLoot=JSON.stringify(b);rows.push([key,owner.hero]);}await this.save(rows);for(const owner of awayOwners.values())owner.party.hero.combatLoot=owner.hero.combatLoot;const concurrent=p.hero.combatLoot!==beforeBook||p.hero.wood!==beforeWood,latest=readCombatLoot(p.hero.combatLoot);latest.island=next;p.hero.combatLoot=JSON.stringify(latest);p.hero.wood=Math.max(0,draft.wood+p.hero.wood-beforeWood);if(concurrent)await this.save([[p.key,{...snapshotProfile(p.hero)}]]);}s.d=changed?next:d;
    }catch{const s=this.slots.find(s=>s.party.id===p.id);if(s){s.d=islandDevelopment(p.hero);s.paths.clear();if(s.d.raid)this.deploy(s,now);}}finally{this.locks.delete(p.key);for(const key of awayOwners.keys())this.locks.delete(key);}

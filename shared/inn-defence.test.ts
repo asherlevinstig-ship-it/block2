@@ -1,3 +1,5 @@
+import {assessDefencePreparation} from './defence-preparation';
+import {readDefencePreparation} from './defence-preparation-model';
 import {SharedKingdomWorld} from '../server/shared-kingdom-world';
 import {createHash} from 'node:crypto';
 import {defenceJourney,defenceReturnNotice} from './inn-defence-journey';
@@ -100,4 +102,44 @@ test('saving either kingdom never deletes or resets a deployed guard actor at th
  const hostEntry={key:x.host.key,slot:x.host.slot,hero:x.host.hero},donorEntry={key:x.donor.key,slot:x.donor.slot,hero:x.donor.hero},alias=createHash('sha256').update('kingdom:'+x.host.key).digest('hex').slice(0,24);
  const runtime:any=Object.create(SharedKingdomWorld.prototype);Object.assign(runtime,{nextGuards:0,records:new Map([[x.host.id,hostEntry],[x.donor.id,donorEntry],[alias,hostEntry]]),keys:new Map([['observer',x.host.key]]),locks:new Set([x.host.key,x.donor.key]),guards,airshipRaids:{threats:()=>[]},guardTexts:new Map(),room:{state:{players:new Map([['observer',x.host.hero]])},clients:[]}});
  runtime.advanceGuards(now+501);assert.equal(guards.actors.get(actor.id),actor);assert(Math.abs(actor.x-start)<2,'save must not recreate actor at the Dock');assert.equal(actor.mission,x.m.id);
+});
+
+
+test('Mara-type solo defence is Risky and the Steward holds it until local support is ready',async()=>{
+ const x=await accepted();edit(x.host,d=>{d.residents.forEach(w=>w.job='rest');});let p=assessDefencePreparation(x.donor,x.host,at+10);assert.equal(p.verdict,'risky');assert.equal(p.requiredHits,15);assert.equal(p.availableHits,14);assert.equal(p.localGuards,0);assert.equal(p.enemyCount,3);
+ raid(x.host);edit(x.host,d=>d.raid!.scout={health:32,landedAt:0,spottedAt:0,observedAt:0,returningAt:0,resolvedAt:0,outcome:'pending'});await advanceDefenceContracts(x.parties,new Set(),save,at+1001);let d=islandDevelopment(x.donor.hero);assert.equal(d.inn!.defence!.contract!.state,'accepted');assert.equal(d.inn!.defence!.contract!.preparation!.verdict,'risky');assert(!d.alliances.reinforcements?.missions.length);
+ const before=JSON.stringify(x.parties);let writes=0;await advanceDefenceContracts(x.parties,new Set(),async()=>{writes++;},at+1002);assert.equal(JSON.stringify(x.parties),before);assert.equal(writes,0,'unchanged waiting checks must not save both profiles repeatedly');
+ edit(x.host,d=>{d.residents[0].job='guard';});p=assessDefencePreparation(x.donor,x.host,at+1003);assert.equal(p.verdict,'ready');assert.equal(p.localGuards,1);await advanceDefenceContracts(x.parties,new Set(),save,at+1003);d=islandDevelopment(x.donor.hero);assert.equal(d.inn!.defence!.contract!.state,'deployed');assert.equal(d.inn!.defence!.contract!.preparation!.verdict,'ready');assert(deployedGuard(d,'willow',at+1003));assert(!deployedGuard(d,'meadow',at+1003));
+});
+
+test('readiness notices equipment, healing, blocked travel and shifts rather than granting strength',async()=>{
+ for(const condition of ['no-kit','no-dock','shift-ends']){const x=await accepted();const when=condition==='shift-ends'?Date.UTC(2026,11,27,16,24):at+1;
+  edit(x.donor,d=>{if(condition==='no-kit')d.residents[0].guard=undefined;if(condition==='no-dock')d.projects=d.projects.filter(p=>p.id!=='airship-dock');if(condition==='shift-ends'){d.schedulesStartedAt=1;d.residents[0].shift='day';d.residents[1].shift='night';}});
+  const before=JSON.stringify(x.parties),p=assessDefencePreparation(x.donor,x.host,when);assert.equal(p.verdict,'need-support',condition);assert.equal(JSON.stringify(x.parties),before);if(condition==='shift-ends')assert.match(p.reason,/shift/);
+ }
+ const x=await accepted();edit(x.host,d=>{d.residents[1].job='rest';d.residents[0].guard={health:72,hurtAt:at,recoverAt:at};});edit(x.donor,d=>{d.residents[0].guard={health:72,hurtAt:at,recoverAt:at};d.residents[1].job='rest';});assert.equal(assessDefencePreparation(x.donor,x.host,at).verdict,'need-support');
+});
+
+test('Mara historical strength is Risky; a full local guard makes the same three-raider team Ready',async()=>{
+ const x=await accepted();edit(x.host,d=>{d.residents[1].job='rest';d.residents[0].job='rest';});edit(x.donor,d=>{d.residents[0].guard={health:120,hurtAt:at,recoverAt:at};});
+ assert.equal(assessDefencePreparation(x.donor,x.host,at).verdict,'risky');edit(x.host,d=>d.residents[0].job='guard');const p=assessDefencePreparation(x.donor,x.host,at);assert.equal(p.verdict,'ready');assert.equal(p.availableHits,28);assert.equal(p.requiredHits,15);
+ edit(x.host,d=>{d.residents[0].guard={health:72,hurtAt:at,recoverAt:at};});edit(x.donor,d=>d.residents[0].guard={health:72,hurtAt:at,recoverAt:at});assert.equal(assessDefencePreparation(x.donor,x.host,at).guard,'meadow');edit(x.donor,d=>d.residents[1].guard={health:72,hurtAt:at,recoverAt:at});assert.equal(assessDefencePreparation(x.donor,x.host,at).verdict,'risky');
+});
+
+test('readiness flags late arrivals and counts only local guards whose patrol covers supplies',async()=>{
+ const x=await accepted();raid(x.host);edit(x.host,d=>{d.residents[1].job='rest';d.residents[0].guard={health:72,hurtAt:at,recoverAt:at};d.raid!.phaseAt=at-44000;});let p=assessDefencePreparation(x.donor,x.host,at);assert.equal(p.verdict,'need-support');assert.match(p.reason,/after the raiders/);
+ edit(x.host,d=>{d.raid=undefined;d.projects.find(p=>p.id==='guard-post')!.x=60;});p=assessDefencePreparation(x.donor,x.host,at);assert.equal(p.localGuards,0);assert.equal(p.verdict,'risky');
+});
+
+test('readiness updates are paired durable changes and malformed saved estimates cannot enable dispatch',async()=>{
+ const x=await accepted();edit(x.host,d=>d.residents.forEach(w=>w.job='rest'));raid(x.host);const before=JSON.stringify(x.parties);assert.equal((await advanceDefenceContracts(x.parties,new Set(),async()=>{throw Error('disk');},at+1001)).failed,1);assert.equal(JSON.stringify(x.parties),before);
+ const p=assessDefencePreparation(x.donor,x.host,at);assert(readDefencePreparation(p));assert.equal(readDefencePreparation({...p,verdict:'always-win'}),undefined);assert.equal(readDefencePreparation({...p,requiredHits:Infinity}),undefined);assert.equal(readDefencePreparation({...p,localGuards:999}),undefined);
+ const c=islandDevelopment(x.host.hero).inn!.defence!.contract!;assert(!readInnDefence({sequence:1,contract:{...c,preparation:{verdict:'ready'}}})!.contract!.preparation);
+});
+
+
+test('a stale Ready estimate is recalculated before dispatch and a held request still refunds on expiry',async()=>{
+ const x=await accepted();edit(x.host,d=>{d.residents.forEach(w=>w.job='rest');d.inn!.defence!.contract!.preparation={verdict:'ready',reason:'Old estimate',checkedAt:at,travelSeconds:1,localGuards:8,enemyCount:0,availableHits:999,requiredHits:0,guard:'willow'};});raid(x.host);edit(x.host,d=>d.raid!.scout={health:32,landedAt:0,spottedAt:0,observedAt:0,returningAt:0,resolvedAt:0,outcome:'pending'});
+ await advanceDefenceContracts(x.parties,new Set(),save,at+1001);assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.state,'accepted');assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.preparation!.verdict,'risky');
+ await advanceDefenceContracts(x.parties,new Set(),save,at+defenceRequestLife);assert.equal(islandDevelopment(x.host.hero).economy.treasury,1000);assert.equal(islandDevelopment(x.donor.hero).economy.treasury,1000);assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.state,'cancelled');
 });

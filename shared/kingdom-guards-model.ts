@@ -1,5 +1,6 @@
 import {townUpgradeComplete} from './town-upgrades-model';
 /** Durable guard equipment and recovery. Runtime movement is streamed separately. */
+export const guardRaidDamage=14,guardRaidRetaliation=6;
 export const guardHealth=120,guardKitGold=25,guardKitIron=3,guardLimit=2;
 export const guardPatrolRadius=30,guardAwarenessRadius=8;
 export const guardPatrolRange=(d:Pick<import('./island-development').IslandDevelopment,'townUpgrades'>)=>townUpgradeComplete(d,'guard-post')?42:guardPatrolRadius;
