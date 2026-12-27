@@ -1,3 +1,5 @@
+import {defenceJourney,defenceReturnNotice} from './inn-defence-journey';
+import {snapshotProfile,restoreProfile} from './profile';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
 import {islandBuildingTypes} from './island-building-types';
@@ -55,4 +57,31 @@ test('failed reward save preserves escrow and retries exactly once; guard return
  await advanceDefenceContracts(x.parties,locks,save,now+1);assert.equal(islandDevelopment(x.donor.hero).economy.treasury,1024);
  assert(!(await defenceContractAction(x.donor,undefined,{action:'post'},local,locks,save,now+2)).ok);
  const saved=JSON.stringify(x.parties);await advanceDefenceContracts(x.parties,locks,save,now+3);assert.equal(JSON.stringify(x.parties),saved);
+});
+
+
+test('guard visibly walks from the Post to the boarding ship, boards once, and is present aboard in flight',async()=>{
+ const x=await accepted(),patrols=new KingdomGuardPatrols();patrols.update(x.donor,[],at+500);const home=patrols.views().find(v=>v.resident==='willow')!;assert(home);
+ raid(x.host);await advanceDefenceContracts(x.parties,new Set(),save,at+1001);const m=islandDevelopment(x.donor.hero).alliances.reinforcements!.missions[0];
+ const boarding=reinforcementFlights(x.parties,at+1002).find(f=>f.key===m.id+':sent')!;assert(boarding);assert.equal(boarding.guardPassengers![0].name,home.name);assert.equal(boarding.destination,m.hostName);
+ const samples:any[]=[];for(let t=at+1002;t<m.departAt-3000;t+=250){patrols.update(x.donor,[],t);const a=patrols.views().find(v=>v.resident==='willow')!;if(a)samples.push({x:a.x,z:a.z});}
+ assert(samples.length>2);assert(Math.hypot(samples[0].x-home.x,samples[0].z-home.z)<1);const last=samples.at(-1)!;assert(Math.hypot(last.x-m.from.x,last.z-m.from.z)<1.5,'reached dock before boarding');assert(samples.some(p=>Math.hypot(p.x-home.x,p.z-home.z)>3));
+ for(const t of [m.departAt-2999,m.departAt-1000,m.departAt+1]){patrols.update(x.donor,[],t);assert(!patrols.views().some(v=>v.resident==='willow'),'no shore copy after boarding');}
+ assert.equal(reinforcementFlights(x.parties,m.departAt+1)[0].guardPassengers!.length,1);
+});
+
+test('home arrival waits for saved return, walks from the dock and produces one short return notice across reloads',async()=>{
+ const x=await deployed();strike(x);edit(x.host,d=>{d.raid!.phase='finished';d.raid!.report!.recoveredWood=2;});edit(x.donor,d=>{d.residents[0].guard!.health=83;});const ended=x.m.arriveAt+1000;
+ await advanceDefenceContracts(x.parties,new Set(),save,ended);let d=islandDevelopment(x.donor.hero),m=d.alliances.reinforcements!.missions[0];assert(!defenceReturnNotice(d,ended,''));assert.equal(defenceJourney(d,ended)!.paid,24);assert.match(defenceJourney(d,ended)!.stock,/No timber or stone lost/);assert.match(defenceJourney(d,ended)!.recovered,/2 timber/);assert.match(defenceJourney(d,ended)!.injuries,/83\/120/);
+ assert(deployedGuard(d,'willow',m.arriveAt+1),'return remains away until its save commits');assert(!defenceReturnNotice(d,m.arriveAt+1,''));
+ const before=x.donor.hero.combatLoot;assert.equal((await advanceReinforcements(x.parties,new Set(),async()=>{throw Error('disk');},m.arriveAt+1)).failed,1);assert.equal(x.donor.hero.combatLoot,before);assert(!defenceReturnNotice(islandDevelopment(x.donor.hero),m.arriveAt+1,''));
+ await advanceReinforcements(x.parties,new Set(),save,m.arriveAt+2);d=islandDevelopment(x.donor.hero);const notice=defenceReturnNotice(d,m.arriveAt+2,'')!;assert(notice);assert.match(notice.message,/24 gold/);assert(!defenceReturnNotice(d,m.arriveAt+3,notice.key));assert(!defenceReturnNotice(d,m.arriveAt+300001,''));
+ const restored=party(2);restoreProfile(restored.hero,snapshotProfile(x.donor.hero));assert(!defenceReturnNotice(islandDevelopment(restored.hero),m.arriveAt+4,notice.key));assert.equal(defenceJourney(islandDevelopment(restored.hero),m.arriveAt+4)!.injuries,defenceJourney(d,m.arriveAt+4)!.injuries);
+ const patrols=new KingdomGuardPatrols();patrols.update(x.donor,[],m.arriveAt+2);const a=patrols.views().find(v=>v.resident==='willow')!;assert(a);assert(Math.hypot(a.x-m.to.x,a.z-m.to.z)<.01);assert(!a.mission);assert(!a.protecting);const start={x:a.x,z:a.z};for(let t=m.arriveAt+252;t<m.arriveAt+10002;t+=250)patrols.update(x.donor,[],t);const walked=patrols.views().find(v=>v.resident==='willow')!;assert(Math.hypot(walked.x-start.x,walked.z-start.z)>3);
+});
+
+test('recorded defence outcomes survive later raids; malformed outcome numbers and old arrivals stay quiet',async()=>{
+ const x=await deployed();strike(x);edit(x.host,d=>{d.raid!.phase='finished';d.raid!.lostWood=2;d.raid!.report!.recoveredStone=1;});await advanceDefenceContracts(x.parties,new Set(),save,x.m.arriveAt+1);
+ const d=islandDevelopment(x.donor.hero),j=defenceJourney(d,x.m.arriveAt+2)!;assert.match(j.stock,/Lost 2 timber/);assert.equal(j.paid,0);raid(x.host);assert.equal(defenceJourney(islandDevelopment(x.donor.hero),x.m.arriveAt+3)!.stock,j.stock);
+ const c=d.inn!.defence!.contract!,r=readInnDefence({sequence:1,contract:{...c,raidResult:{lostWood:-1},guards:[{resident:'willow',name:'Guard',health:Infinity}]}})!;assert(!r.contract!.raidResult);assert(!r.contract!.guards);assert(!defenceReturnNotice(d,x.m.arriveAt+3,''));
 });

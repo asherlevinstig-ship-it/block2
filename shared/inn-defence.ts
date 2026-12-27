@@ -1,4 +1,5 @@
-import {islandDevelopment,islandHall,type IslandDevelopment} from './island-development';
+import {guardBoardingMilliseconds} from './inn-defence-journey';
+import {islandDevelopment,islandCottages,islandHall,type IslandDevelopment} from './island-development';
 import {innPoint} from './kingdom-inn';
 import {newKingdomInn} from './kingdom-inn-model';
 import {kingdomCashPosition} from './kingdom-finance';
@@ -63,13 +64,13 @@ export async function advanceDefenceContracts(parties:ReinforcementParty[],locks
     const guard=contractGuards(d,at)[0],r=d.alliances.reinforcements??={owner:donor.id,sequence:0,missions:[]};
     if(guard&&d.steward.enabled&&!protectedHome(d)&&!r.missions.some(m=>['requested','sent','returning'].includes(m.state))&&r.missions.filter(m=>['requested','sent','returning'].includes(m.state)).length<8){
      const hr=h.alliances.reinforcements??={owner:host.id,sequence:0,missions:[]};if(hr.sequence<1e9&&hr.missions.filter(m=>['requested','sent','returning'].includes(m.state)).length<8){
-      const from=reinforcementDock(donor)!,to=reinforcementDock(host)!,departAt=at+15000,duration=Math.max(30000,Math.min(180000,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/4*1000)));
+      const from=reinforcementDock(donor)!,to=reinforcementDock(host)!,departAt=at+guardBoardingMilliseconds(d,from,donor.slot),duration=Math.max(30000,Math.min(180000,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/4*1000)));
       const m:ReinforcementMission={id:host.id+':r'+(++hr.sequence),token:h.alliances.allies.find(a=>a.id===donor.id)!.token,siege:host.id+':'+Math.max(1,hr.sequence),raid:h.raid.id,contract:c.id,host:host.id,donor:donor.id,hostName:c.hostName,donorName:c.donorName!,requestedAt:at,expiresAt:at+15*60000,state:'sent',guards:[{resident:guard.id,assignedAt:guard.assignedAt}],from,to,departAt,arriveAt:departAt+duration};r.owner=donor.id;mirror(d,m);mirror(h,m);c.mission=m.id;c.raid=h.raid.id;c.state='deployed';c.result=(guard.citizen?.name??guard.id)+' is travelling to '+c.hostName+'.';changed=true;
      }
     }
    }else if(c.state==='deployed'&&!donor){if(h.economy.treasury<=4294967295-c.escrow){refund(h,c,at,'Defending kingdom unavailable · Reward refunded.');changed=true;}}else if((c.state==='deployed'||c.state==='payment-pending')&&d&&donor){
     const raid=h.raid,m=d.alliances.reinforcements?.missions.find(m=>m.id===c.mission),ended=!valid||!raid||raid.id!==c.raid||raid.phase==='finished'||!m||at>=m.expiresAt||m.state==='returning'||m.state==='returned';
-    if(ended){const won=c.state==='payment-pending'||!!valid&&!!raid&&raid.id===c.raid&&raid.phase==='finished'&&!raid.report?.cancelled&&!raid.lostWood&&!raid.lostStone&&c.strikes>0;
+    if(ended){if(!c.guards)c.guards=m?.guards.flatMap(g=>{const w=d.residents.find(w=>w.id===g.resident&&w.assignedAt===g.assignedAt);return w?.guard?[{resident:w.id,name:w.citizen?.name??islandCottages.find(c=>c.id===w.id)?.resident??w.id,health:w.guard.health}]:[];});if(!c.raidResult&&raid&&raid.id===c.raid&&raid.phase==='finished')c.raidResult={lostWood:raid.lostWood,lostStone:raid.lostStone,recoveredWood:raid.report?.recoveredWood??0,recoveredStone:raid.report?.recoveredStone??0,sheltered:raid.report?.sheltered??0};const won=c.state==='payment-pending'||!!valid&&!!raid&&raid.id===c.raid&&raid.phase==='finished'&&!raid.report?.cancelled&&!raid.lostWood&&!raid.lostStone&&c.strikes>0;
      returnGuard(donor,d,h,c,at);changed=true;
      if(won){if(d.economy.treasury<=4294967295-c.escrow){const paid=c.escrow;d.economy.treasury+=paid;c.paid=paid;c.escrow=0;c.state='complete';c.settledAt=at;c.result='Raid defended · '+c.strikes+' allied hits · '+paid+' gold earned · Guard returning home.';d.economy.ledger=[...d.economy.ledger,{at,kind:'allied-service' as const,amount:paid,payer:c.hostName}].slice(-96);recordAidTrust(h,donor.id,title(donor,d),'defended',at);recordAidTrust(d,host.id,title(host,h),'defended',at);}else {c.state='payment-pending';c.result='Raid defended · Reward held until your treasury has room.';}}
      else if(h.economy.treasury<=4294967295-c.escrow)refund(h,c,at,'Contract ended without a qualifying defence · Reward refunded · Guard returning.');
