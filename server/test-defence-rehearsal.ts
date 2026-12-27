@@ -21,7 +21,7 @@ export async function advanceTestDefenceRehearsal(parties:ReinforcementParty[],l
   await mkdir(dataDirectory,{recursive:true});
   try{await writeFile(resolve(dataDirectory,marker+'.backup.json'),JSON.stringify({at,profiles:[[donor.key,snapshotProfile(donor.hero)],[host.key,snapshotProfile(host.hero)]]}),{flag:'wx'});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}
   const d=islandDevelopment(donor.hero),h=islandDevelopment(host.hero);
-  if(!hasIslandBuilding(h,'guard-post')||!hasIslandBuilding(h,'blacksmith')||!h.cottages[3].builtAt){locks.add(host.key);try{const setup=prepareLocalSupportSites(snapshotProfile(host.hero),at);await save([[host.key,setup.profile]]);host.hero.combatLoot=setup.profile.combatLoot;host.hero.wood=setup.profile.wood;note(setup.added.join(' '));}finally{locks.delete(host.key);}return;}
+  if(!hasIslandBuilding(h,'guard-post')||!hasIslandBuilding(h,'blacksmith')||!h.cottages[3].builtAt||!h.cottages[4].builtAt){locks.add(host.key);try{const setup=prepareLocalSupportSites(snapshotProfile(host.hero),at);await save([[host.key,setup.profile]]);host.hero.combatLoot=setup.profile.combatLoot;host.hero.wood=setup.profile.wood;note(setup.added.join(' '));}finally{locks.delete(host.key);}return;}
   if(!mutuallyAllied({id:donor.id,alliances:d.alliances},{id:host.id,alliances:h.alliances})){
    const da=d.alliances.allies.find(a=>a.id===host.id),ha=h.alliances.allies.find(a=>a.id===donor.id);
    if((da||ha)&&d.alliances.allies.every(a=>a.id===host.id)&&h.alliances.allies.every(a=>a.id===donor.id)&&(!da||!ha||da.token===ha.token)){
