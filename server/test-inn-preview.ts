@@ -1,4 +1,4 @@
-import type {SavedProfile} from '../shared/profile';
+import {snapshotProfile,type SavedProfile} from '../shared/profile';
 import {islandDevelopment} from '../shared/island-development';
 import {placementReason,planIslandBuilding} from '../shared/island-planning';
 import {innMerchantAction,innMerchantPose} from '../shared/inn-merchant';
@@ -9,6 +9,7 @@ import {dataDirectory} from './data-directory';
 
 export const testInnId='218c61e66f18a5b0788f24f6',testInnMigration='test-inn-blueprint-20261226';
 let expiresAt=0;
+let blueprintChecked=false;
 const phases=new Set<string>();
 /** Exact, backed-up Test setup. Supplies, jobs and philosophy are never granted or overwritten. */
 export function prepareTestInn(profile:SavedProfile,at:number){
@@ -27,6 +28,14 @@ export async function configureTestInnRehearsal(){
  try{const r=JSON.parse(await readFile(resolve(dataDirectory,testInnMigration+'.done.json'),'utf8'));if(r.id===testInnId&&Number.isSafeInteger(r.at))expiresAt=r.at+2*60*60000;}catch{}
 }
 export function testInnRehearsalAllowed(id:string,at:number,online:boolean){return id===testInnId&&!online&&at<expiresAt;}
+/** Rolling deployment can let the retiring process save an older profile after startup.
+ * Reconcile once against the active room, under the same expiring Test-only authority. */
+export function ensureTestInnBlueprint(h:{wood:number;combatLoot?:string},id:string,at:number,online:boolean){
+ if(blueprintChecked||!testInnRehearsalAllowed(id,at,online))return false;
+ blueprintChecked=true;if(islandDevelopment(h).projects.some(p=>p.id==='inn'))return false;
+ try{const r=prepareTestInn(snapshotProfile(h),at);h.combatLoot=r.profile.combatLoot as string;h.wood=Number(r.profile.wood);console.log('TEST_INN_BLUEPRINT_RECONCILED',JSON.stringify({at,added:r.added}));return true;}
+ catch(e){console.log('TEST_INN_BLUEPRINT_BLOCKED',JSON.stringify({at,message:(e as Error).message}));return false;}
+}
 /** A headless owner test at the actual visitor position, through the same offer validation.
  * Only the combat book returns to the owner; player position/activity/gold never change. */
 export function advanceTestInnRehearsal(h:{combatLoot?:string},id:string,at:number,online:boolean){
