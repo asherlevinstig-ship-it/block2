@@ -1,3 +1,5 @@
+import {recordContractStrike} from '../shared/inn-defence';
+import {reinforcementForGuard} from '../shared/kingdom-reinforcements';
 import {residentLifePlan} from '../shared/resident-life';
 import {householdCitizenPlan} from '../shared/household-citizens';
 import {newGoblin,type Goblin,type CombatHero} from '../shared/combat';
@@ -41,7 +43,7 @@ export class KingdomAirshipRaids{
   for(const p of parties){const origin=kingdomOrigin(p.slot),near=[...this.room.state.players.values()].some((h:any)=>h.health>0&&Math.hypot(h.x-origin.x,h.z-origin.z)<105);if(!near&&!this.slots.some(s=>s.party.id===p.id&&s.d.raid&&s.d.raid.phase!=='finished')){this.presence.delete(p.id);this.retryAt.delete(p.id);continue;}const d=islandDevelopment(p.hero),active=d.raid&&d.raid.phase!=='finished';
    if(!near){this.presence.delete(p.id);if(!active)continue;}else if(!this.presence.has(p.id))this.presence.set(p.id,now);
    if(!active&&((this.retryAt.get(p.id)??0)>now||!near||now-(this.presence.get(p.id)??now)<120000||!canRaid(d,p.hero,now)||d.raid&&d.raid.nextAt>now||this.slots.filter(s=>s.d.raid&&s.d.raid.phase!=='finished').length>=4))continue;
-   if(this.locks.has(p.key))continue;this.locks.add(p.key);
+   if(this.locks.has(p.key))continue;this.locks.add(p.key);const awayOwners=new Map<string,{party:Party;hero:any;d:ReturnType<typeof islandDevelopment>}>();
    try{const beforeWood=p.hero.wood,beforeBook=p.hero.combatLoot,draft:any={...snapshotProfile(p.hero),wood:p.hero.wood},next=islandDevelopment(draft);let changed=false;
     if(!active){changed=startKingdomRaid(next,draft,now);if(!changed){this.retryAt.set(p.id,now+30000);continue;}this.retryAt.delete(p.id);}
     if(!next.raid)continue;const s=this.slot(p,next,now);if(!s)continue;const r=next.raid;
@@ -77,9 +79,18 @@ export class KingdomAirshipRaids{
      if(sheltered>r.report.sheltered){r.report.sheltered=sheltered;changed=true;}
     }
     // Equipped, paid, on-duty guards intercept threats using their normal patrol actors.
-    if(r.phase==='raiding'||r.phase==='scouting')for(const a of guards.values()){if((a.defending??a.kingdom)!==p.id||a.kingdom!==p.id||!a.ready)continue;const i=next.residents.findIndex(w=>w.id===a.resident);if(!guardDuty(next,i,now)||now-(this.guardHits.get(a.id)??0)<2000)continue;const enemy=s.indices.map(index=>({index,g:this.room.combat.goblins[index]})).find(({g})=>g.health>0&&Math.hypot(g.x-a.x,g.z-a.z)<3.5);if(!enemy)continue;this.guardHits.set(a.id,now);a.swingAt=now;a.hitAt=now;this.room.combat.hitRaidEnemy(enemy.index,14,a,now);if(r.report)r.report.guardStrikes++;const kit=next.residents[i].guard!;kit.health=Math.max(0,a.health-(r.phase==='scouting'?4:6));kit.hurtAt=now;kit.recoverAt=kit.health===0?now+60000:now;if(r.phase==='scouting'){r.scout!.health=enemy.g.health;r.scout!.position=this.local(s,enemy.g);}changed=true;}
-    if(changed){const book=readCombatLoot(draft.combatLoot);book.island=next;draft.combatLoot=JSON.stringify(book);await this.save([[p.key,draft]]);const concurrent=p.hero.combatLoot!==beforeBook||p.hero.wood!==beforeWood,latest=readCombatLoot(p.hero.combatLoot);latest.island=next;p.hero.combatLoot=JSON.stringify(latest);p.hero.wood=Math.max(0,draft.wood+p.hero.wood-beforeWood);if(concurrent)await this.save([[p.key,{...snapshotProfile(p.hero)}]]);}s.d=changed?next:d;
-   }catch{const s=this.slots.find(s=>s.party.id===p.id);if(s){s.d=islandDevelopment(p.hero);s.paths.clear();if(s.d.raid)this.deploy(s,now);}}finally{this.locks.delete(p.key);}
+    if(r.phase==='raiding'||r.phase==='scouting')for(const a of guards.values()){
+     if((a.defending??a.kingdom)!==p.id||!a.ready||now-(this.guardHits.get(a.id)??0)<2000)continue;
+     let owner=next,mission:ReturnType<typeof reinforcementForGuard>;
+     if(a.kingdom!==p.id){const party=parties.find(v=>v.id===a.kingdom);if(!party)continue;mission=reinforcementForGuard(p,party,a.resident,now);if(!mission?.raid||mission.raid!==r.id)continue;let draft=awayOwners.get(party.key);if(!draft){if(this.locks.has(party.key))continue;this.locks.add(party.key);const hero:any={...snapshotProfile(party.hero)};draft={party,hero,d:islandDevelopment(hero)};awayOwners.set(party.key,draft);}owner=draft.d;}
+     const i=owner.residents.findIndex(w=>w.id===a.resident);if(!guardDuty(owner,i,now,!!mission))continue;
+     const enemy=s.indices.map(index=>({index,g:this.room.combat.goblins[index]})).find(({g})=>g.health>0&&Math.hypot(g.x-a.x,g.z-a.z)<3.5);if(!enemy)continue;
+     this.guardHits.set(a.id,now);a.swingAt=now;a.hitAt=now;const before=enemy.g.health;this.room.combat.hitRaidEnemy(enemy.index,14,a,now);if(enemy.g.health>=before)continue;
+     if(r.report)r.report.guardStrikes++;if(mission)recordContractStrike(next,owner,mission,now);
+     const kit=owner.residents[i].guard!;kit.health=Math.max(0,a.health-(r.phase==='scouting'?4:6));kit.hurtAt=now;kit.recoverAt=kit.health===0?now+60000:now;if(r.phase==='scouting'){r.scout!.health=enemy.g.health;r.scout!.position=this.local(s,enemy.g);}changed=true;
+    }
+    if(changed){const book=readCombatLoot(draft.combatLoot);book.island=next;draft.combatLoot=JSON.stringify(book);const rows:[string,any][]=[[p.key,draft]];for(const [key,owner]of awayOwners){const b=readCombatLoot(owner.hero.combatLoot);b.island=owner.d;owner.hero.combatLoot=JSON.stringify(b);rows.push([key,owner.hero]);}await this.save(rows);for(const owner of awayOwners.values())owner.party.hero.combatLoot=owner.hero.combatLoot;const concurrent=p.hero.combatLoot!==beforeBook||p.hero.wood!==beforeWood,latest=readCombatLoot(p.hero.combatLoot);latest.island=next;p.hero.combatLoot=JSON.stringify(latest);p.hero.wood=Math.max(0,draft.wood+p.hero.wood-beforeWood);if(concurrent)await this.save([[p.key,{...snapshotProfile(p.hero)}]]);}s.d=changed?next:d;
+   }catch{const s=this.slots.find(s=>s.party.id===p.id);if(s){s.d=islandDevelopment(p.hero);s.paths.clear();if(s.d.raid)this.deploy(s,now);}}finally{this.locks.delete(p.key);for(const key of awayOwners.keys())this.locks.delete(key);}
   }
   for(const id of this.guardHits.keys())if(!guards.has(id))this.guardHits.delete(id);
   const views=this.views(now);for(const c of this.room.clients){const h=this.room.state.players.get(c.sessionId);if(!h)continue;const nearby=views.filter(v=>Math.hypot(h.x-v.origin.x,h.z-v.origin.z)<160),text=JSON.stringify(nearby);if(this.sent.get(c.sessionId)!==text){this.sent.set(c.sessionId,text);c.send('kingdom-raids',nearby);}}for(const key of this.sent.keys())if(!this.room.state.players.has(key))this.sent.delete(key);
