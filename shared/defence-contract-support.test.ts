@@ -64,3 +64,13 @@ test('a food emergency releases the pending recruit reservation and does not buy
  const x=await setup();edit(x.host,d=>d.survey.iron=0);let d=steward(x.host,at+1000);assert.equal(d.inn!.defence!.contract!.localSupport!.block,'iron');assert(d.inn!.defence!.contract!.localSupport!.resident);
  edit(x.host,d=>{d.meals=d.bread=0;d.vegetables=100;d.residents[2].job='rest';d.residents[2].rest=0;});d=steward(x.host,at+61001);assert.equal(d.inn!.defence!.contract!.localSupport!.block,'food');assert(!d.inn!.defence!.contract!.localSupport!.resident);assert(d.residents.some(w=>w.job==='cook'));assert.equal(d.economy.ledger.filter(e=>e.kind==='guard-kit').length,0);
 });
+
+
+test('accepted support can pause unlocked teaching while preserving food workers and manual assignments',async()=>{
+ const x=await setup(),d=islandDevelopment(x.host.hero);d.residents[0].job='teacher';d.residents[1].job='teacher';d.steward.locks.push(d.residents[0].id);const gold=d.economy.treasury,iron=d.survey.iron;
+ assert(prepareDefenceContractSupport(d,at+1,()=>true));assert.equal(d.residents[0].job,'teacher');assert.equal(d.residents[1].job,'guard');assert.equal(d.residents[2].job,'cook');assert.equal(d.residents[3].job,'farmer');assert.equal(d.economy.treasury,gold-25);assert.equal(d.survey.iron,iron-3);assert.equal(d.inn!.defence!.contract!.localSupport!.state,'ready');
+});
+
+test('routine defence cannot take a teacher without an accepted support request',()=>{
+ const p=party(1),d=islandDevelopment(p.hero);d.residents[0].job=d.residents[1].job='teacher';prepareKingdomDefence(d,at,()=>true);assert(!d.residents.some(w=>w.job==='guard'));
+});

@@ -26,7 +26,7 @@ export function prepareDefenceContractSupport(d:IslandDevelopment,at:number,avai
  guard=ready();if(guard){note('ready','Local guard ready at supplies.',undefined,guard.id);return true;}
  if(d.meals+d.bread*2<Math.max(2,kingdomFoodPlan(d).demand))return note('waiting','Restore meals before recruiting another guard.','food')||changed;
  const population=d.residents.filter((_,i)=>residentPresent(d,i)).length;
- const candidate=d.residents.find((w,i)=>residentPresent(d,i)&&w.job==='rest'&&!d.steward.locks.includes(w.id)&&!w.incoming&&!w.settlement&&!w.movePlan&&w.hunger>=60&&w.rest>=60&&(!w.shiftLocked||w.shift===shift)&&available(i));
+ const candidate=d.residents.find((w,i)=>residentPresent(d,i)&&(w.job==='rest'||w.job==='teacher'&&!w.shiftLocked)&&!d.steward.locks.includes(w.id)&&!w.incoming&&!w.settlement&&!w.movePlan&&w.hunger>=60&&w.rest>=60&&(!w.shiftLocked||w.shift===shift)&&available(i));
  if(!candidate||d.residents.filter((w,i)=>residentPresent(d,i)&&w.job==='guard').length>=Math.min(guardLimit,Math.max(0,population-2)))return note('waiting','Waiting for a rested, unlocked resident; essential jobs stay staffed.','resident')||changed;
  if(!candidate.guard&&!hasIslandBuilding(d,'blacksmith'))return note('waiting','Build a Blacksmith to equip the local guard.','smith')||changed;
  if(!candidate.guard&&d.survey.iron<guardKitIron)return note('waiting','Waiting for '+(guardKitIron-d.survey.iron)+' iron for the local guard kit.','iron',candidate.id)||changed;

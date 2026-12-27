@@ -11,7 +11,7 @@ import {kingdomFoodPlan} from './kingdom-food-plan';
 import {accrueResidentWages} from './resident-economy';
 import {discoveredDeposit} from './island-deposits';
 
-/** Recruiting only idle, unlocked adults preserves the existing economy and essential workers. */
+/** Accepted defence requests may pause unlocked teaching; essential workers stay staffed. */
 export function prepareKingdomDefence(d:IslandDevelopment,at:number,available:(i:number)=>boolean,request?:{shift:'day'|'night';limit:number;reason:string}){
  if(!d.steward.enabled||!hasIslandBuilding(d,'guard-post'))return false;
  const guards=()=>d.residents.filter((w,i)=>residentPresent(d,i)&&w.job==='guard'&&w.guard);
@@ -21,7 +21,7 @@ export function prepareKingdomDefence(d:IslandDevelopment,at:number,available:(i
  if(request&&!roster.some(w=>residentOnDuty(d,d.residents.indexOf(w),at)&&w.guard&&recoveredGuardHealth(w.guard,at)>=72&&w.rest>=60&&w.hunger>=60&&!deployedGuard(d,w.id,at))){const w=roster.find(w=>!w.shiftLocked&&!d.steward.locks.includes(w.id)&&!deployedGuard(d,w.id,at)&&w.rest>=60&&w.hunger>=60&&w.guard!.recoverAt<=at&&recoveredGuardHealth(w.guard!,at)>=72&&available(d.residents.indexOf(w)));if(w&&w.shift!==request.shift){w.shift=request.shift;w.managedShift=true;d.steward.events.push({at,resident:w.id,job:'guard',reason:request.reason});changed=true;}}
  const population=d.residents.filter((_,i)=>residentPresent(d,i)).length;
  while(guards().length<Math.min(guardLimit,request?.limit??guardLimit,Math.max(0,population-2))){
-  const i=d.residents.findIndex((w,i)=>residentPresent(d,i)&&w.job==='rest'&&!d.steward.locks.includes(w.id)&&!w.incoming&&!w.settlement&&!w.movePlan&&w.hunger>=60&&w.rest>=60&&(!w.shiftLocked||(request?w.shift===request.shift:!guards().some(g=>g.shift===w.shift)))&&available(i));
+  const i=d.residents.findIndex((w,i)=>residentPresent(d,i)&&(w.job==='rest'||!!request&&w.job==='teacher'&&!w.shiftLocked)&&!d.steward.locks.includes(w.id)&&!w.incoming&&!w.settlement&&!w.movePlan&&w.hunger>=60&&w.rest>=60&&(!w.shiftLocked||(request?w.shift===request.shift:!guards().some(g=>g.shift===w.shift)))&&available(i));
   if(i<0)break;const w=d.residents[i],kit=!w.guard,cost=kit?guardKitGold:0;
   if(kit&&(!hasIslandBuilding(d,'blacksmith')||d.survey.iron<guardKitIron))break;
   const cash=kingdomCashPosition(d),wages=cash.payroll-publicResidentWage(d,w)+residentWage('guard');
