@@ -20,6 +20,13 @@ export async function advanceTestDefenceRehearsal(parties:ReinforcementParty[],l
   try{await writeFile(resolve(dataDirectory,marker+'.backup.json'),JSON.stringify({at,profiles:[[donor.key,snapshotProfile(donor.hero)],[host.key,snapshotProfile(host.hero)]]}),{flag:'wx'});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}
   const d=islandDevelopment(donor.hero),h=islandDevelopment(host.hero);
   if(!mutuallyAllied({id:donor.id,alliances:d.alliances},{id:host.id,alliances:h.alliances})){
+   const da=d.alliances.allies.find(a=>a.id===host.id),ha=h.alliances.allies.find(a=>a.id===donor.id);
+   if((da||ha)&&d.alliances.allies.every(a=>a.id===host.id)&&h.alliances.allies.every(a=>a.id===donor.id)&&(!da||!ha||da.token===ha.token)){
+    locks.add(donor.key);locks.add(host.key);try{const a={...snapshotProfile(donor.hero)},b={...snapshotProfile(host.hero)};const ad=islandDevelopment(a as any),bd=islandDevelopment(b as any),member=da??ha!;
+     if(!da)ad.alliances.allies.push({id:host.id,name:h.visitorAccess.name,since:member.since,token:member.token});if(!ha)bd.alliances.allies.push({id:donor.id,name:d.visitorAccess.name,since:member.since,token:member.token});
+     const ab=JSON.parse(String(a.combatLoot)),bb=JSON.parse(String(b.combatLoot));ab.island=ad;bb.island=bd;a.combatLoot=JSON.stringify(ab);b.combatLoot=JSON.stringify(bb);await save([[donor.key,a],[host.key,b]]);donor.hero.combatLoot=a.combatLoot;host.hero.combatLoot=b.combatLoot;note('Reconciled the authorized alliance after a rolling-process save.');
+    }finally{locks.delete(donor.key);locks.delete(host.key);}return;
+   }
    if(d.alliances.allies.length||h.alliances.allies.length){note('Setup paused: preserve existing alliances.');return;}
    locks.add(donor.key);locks.add(host.key);
    try{const a:ReinforcementParty={...donor,hero:{...snapshotProfile(donor.hero),health:100,rideMode:'off',castAt:0,woodcutTree:''}},b:ReinforcementParty={...host,hero:{...snapshotProfile(host.hero),health:100,rideMode:'off',castAt:0,woodcutTree:''}};
