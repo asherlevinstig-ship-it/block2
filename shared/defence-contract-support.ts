@@ -20,11 +20,12 @@ export function prepareDefenceContractSupport(d:IslandDevelopment,at:number,avai
  const note=(state:DefenceLocalSupport['state'],reason:string,block?:DefenceLocalSupport['block'],resident?:string)=>{const name=resident?d.residents.find(w=>w.id===resident)?.citizen?.name??islandCottages.find(w=>w.id===resident)?.resident:undefined,next={state,reason,...(block?{block}:{}),...(resident?{resident,name}:{} )};const old=c.localSupport&&(({at,...rest})=>rest)(c.localSupport);if(JSON.stringify(next)===JSON.stringify(old))return false;c.localSupport={...next,at};if(state==='waiting')c.result='Need support · '+reason;return true;};
  const post=defencePost(d),target=d.raid&&d.raid.phase!=='finished'?d.raid.target:islandHall.board;
  if(!post)return note('waiting','Build a Guard Post near the supplies.','post');
- const path=residentPath(d,post,target);if(!inGuardPatrol(post,target,guardPatrolRange(d))||!path.length||Math.hypot(path.at(-1)!.x-target.x,path.at(-1)!.z-target.z)>2)return note('waiting','The Guard Post needs a clear route to nearby supplies.','coverage');
+ if(!inGuardPatrol(post,target,guardPatrolRange(d)))return note('waiting','Guard Post does not cover '+(d.raid&&d.raid.phase!=='finished'?d.raid.targetName??'these supplies':'Town Hall supplies')+'. Move or upgrade the post.','coverage');
+ const path=residentPath(d,post,target);if(!path.length||Math.hypot(path.at(-1)!.x-target.x,path.at(-1)!.z-target.z)>2)return note('waiting','Clear a walking route from the Guard Post to the supplies.','coverage');
  const ready=()=>d.residents.find((w,i)=>residentPresent(d,i)&&w.job==='guard'&&w.guard&&w.guard.recoverAt<=at&&recoveredGuardHealth(w.guard,at)>=72&&w.missedPaydays<2&&w.hunger>=20&&w.rest>=20&&residentOnDuty(d,i,at)&&!deployedGuard(d,w.id,at)&&available(i));
  let guard=ready();if(guard)return note('ready','Local guard ready at supplies.',undefined,guard.id);
  const shift=!d.schedulesStartedAt||routinePhase('day',at).phase==='work'?'day' as const:'night' as const;
- const changed=prepareKingdomDefence(d,at,available,{shift,limit:Math.min(guardLimit,d.residents.filter((w,i)=>residentPresent(d,i)&&w.job==='guard'&&w.guard).length+1),reason:'Prepare local support for the accepted allied defence contract.'});
+ const changed=prepareKingdomDefence(d,at,available,{shift,limit:Math.min(guardLimit,d.residents.filter((w,i)=>residentPresent(d,i)&&w.job==='guard'&&w.guard).length+1),reason:'Prepare local support before the allied defence commitment.'});
  guard=ready();if(guard){note('ready','Local guard ready at supplies.',undefined,guard.id);return true;}
  if(d.meals+d.bread*2<Math.max(2,kingdomFoodPlan(d).demand))return note('waiting','Restore meals before recruiting another guard.','food')||changed;
  const population=d.residents.filter((_,i)=>residentPresent(d,i)).length;

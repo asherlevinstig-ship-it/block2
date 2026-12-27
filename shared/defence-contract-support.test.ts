@@ -95,3 +95,10 @@ test('food emergency releases a resting defence recruit to essential work',async
  const x=await setup();edit(x.host,d=>{d.residents[0].job='stone';d.residents[0].rest=30;d.steward.locks.push('meadow');});let d=steward(x.host,at+1000);assert.equal(d.inn!.defence!.contract!.localSupport!.block,'rest');
  edit(x.host,d=>{d.meals=d.bread=0;d.residents[2].job='rest';d.residents[2].rest=0;});d=steward(x.host,at+181000);assert.equal(d.inn!.defence!.contract!.localSupport!.block,'food');assert(!d.inn!.defence!.contract!.localSupport!.resident);assert.equal(d.economy.ledger.filter(e=>e.kind==='guard-kit').length,0);
 });
+
+
+test('a stale ready label cannot accept a new request after the local guard becomes unavailable',async()=>{
+ const x=await setup();steward(x.host,at+1000);edit(x.host,d=>{d.inn!.defence!.contract!.state='posted';delete d.inn!.defence!.contract!.donor;delete d.inn!.defence!.contract!.acceptedAt;const w=d.residents.find(w=>w.job==='guard')!;w.rest=0;});edit(x.donor,d=>delete d.inn!.defence!.contract);
+ const id=islandDevelopment(x.host.hero).inn!.defence!.contract!.id;
+ assert.match(defenceContractOffers(x.donor,[x.host],at+1001)[0].block,/Team not ready/);const r=await defenceContractAction(x.donor,x.host,{action:'accept',id},local,new Set(),save,at+1001);assert(!r.ok);assert.equal(islandDevelopment(x.host.hero).inn!.defence!.contract!.state,'posted');
+});

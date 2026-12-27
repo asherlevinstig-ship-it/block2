@@ -27,8 +27,8 @@ export function defenceContractOffers(a:ReinforcementParty,parties:Reinforcement
  const alliedIds=new Set(d.alliances.allies.map(a=>a.id));
  return parties.filter(b=>alliedIds.has(b.id)).flatMap(b=>{
   const h=islandDevelopment(b.hero),c=h.inn?.defence?.contract;if(b.id===a.id||!c||c.state!=='posted'||at>=c.expiresAt||!ally(a,d,b,h)||!reinforcementDock(a)||!reinforcementDock(b))return [];
-  const preparation=assessDefencePreparation(a,b,at),preparing=c.localSupport?.state==='waiting'&&preparation.verdict!=='ready',guard=d.residents.find(w=>w.id===preparation.guard);
-  return [{id:c.id,host:b.id,name:c.hostName,reward:defenceReward,expiresAt:c.expiresAt,preparation,guard:guard?.citizen?.name??islandCottages.find(c=>c.id===guard?.id)?.resident??guard?.id,block:preparing?'Host Steward is preparing the local guard. '+c.localSupport!.reason:active(d)?'Finish your current defence contract first.':!d.steward.enabled?'Enable the Steward to arrange the journey.':protectedHome(d)?'Protect your own island before sending guards.':!contractGuards(d,at).length?'Need one ready guard to travel and another equipped guard at home.':''}];
+  const preparation=assessDefencePreparation(a,b,at),preparing=!!c.localSupport&&preparation.verdict!=='ready',guard=d.residents.find(w=>w.id===preparation.guard);
+  return [{id:c.id,host:b.id,name:c.hostName,reward:defenceReward,expiresAt:c.expiresAt,preparation,guard:guard?.citizen?.name??islandCottages.find(c=>c.id===guard?.id)?.resident??guard?.id,block:preparing?(c.localSupport!.state==='waiting'?'Host Steward is preparing the local guard. '+c.localSupport!.reason:'Team not ready. '+preparation.reason):active(d)?'Finish your current defence contract first.':!d.steward.enabled?'Enable the Steward to arrange the journey.':protectedHome(d)?'Protect your own island before sending guards.':!contractGuards(d,at).length?'Need one ready guard to travel and another equipped guard at home.':''}];
  }).slice(0,4);
 }
 /** Host escrow and accepted contracts are paired durable changes. No free reward money. */
