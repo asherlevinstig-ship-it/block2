@@ -1,3 +1,4 @@
+import {prepareTestInn,testInnMigration,testInnId,configureTestInnRehearsal} from './test-inn-preview';
 import {prepareHallGrowthTrial,hallGrowthTrialId,prepareHallGrowthSupplier,hallGrowthSupplierId} from './hall-growth-trial';
 import {prepareTestRaidReport} from './test-raid-report';
 import {retryTestMarketDay,prepareTestTailorMarket} from './test-market-day-preview';
@@ -42,6 +43,8 @@ export async function applyLevinTownPreview(){
  await applyPreview('test-market-day-reserve-retry-20261225',retryTestMarketDay,testTownhouseIsland);
  await applyPreview('test-market-day-tailor-rehearsal-20261225',prepareTestTailorMarket,testTownhouseIsland);
  await applyPreview('test-market-day-reserved-cloaks-20261225',prepareTestTailorMarket,testTownhouseIsland);
+ await applyPreview(testInnMigration,prepareTestInn,testInnId);
+ await configureTestInnRehearsal();
 }
 
 export function armLevinFoodworksPreview(key:string,hero:{wood:number;combatLoot?:string},at=Date.now()){
