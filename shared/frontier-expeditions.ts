@@ -20,11 +20,11 @@ export function frontierTerms(g:AdventurersGuild,purpose:unknown,siteId:unknown,
  const chance=Math.min(.95,Math.max(.3,(kind==='hunt'?.76:site.id==='old-watch'?.62:.48)+xp*.002));
  return {reason:'',site,gold:kind==='hunt'?18:site.id==='old-watch'?32:50,scrap:kind==='hunt'?1:site.id==='old-watch'?4:6,leather:kind==='hunt'?1:2,chance,sabre:kind==='loot'?.12:0};
 }
-export function resolveFrontierMission(g:AdventurersGuild,m:GuildMission,xp:number,life?:CitizenLife){
+export function resolveFrontierMission(g:AdventurersGuild,m:GuildMission,xp:number,life?:CitizenLife,bonus=adventurerExpeditionBonus(life)){
  const site=frontierSites.find(s=>s.id===m.site)??frontierSites[0],terms=frontierTerms({...g,frontier:g.frontier?{...g.frontier,trips:[]}:undefined},m.kind,site.id,xp,m.resolveAt);
  if(terms.reason||!terms.site){m.success=false;m.result=terms.reason;return;}
  let h=2166136261;for(const c of m.id)h=Math.imul(h^c.charCodeAt(0),16777619);const roll=(h>>>0)/4294967296;
- m.fieldAttempt=m.kind!=='explore';m.success=roll<Math.min(m.kind==='explore'?1:.95,terms.chance+adventurerExpeditionBonus(life));m.gold=m.success?terms.gold:0;m.scrap=m.success?terms.scrap:0;m.leather=m.success?terms.leather:0;m.sabre=m.success&&terms.sabre>0&&((h>>>8)%1000)/1000<terms.sabre?1:0;
+ m.fieldAttempt=m.kind!=='explore';m.success=roll<Math.min(m.kind==='explore'?1:.95,terms.chance+Math.max(0,Math.min(.17,bonus)));m.gold=m.success?terms.gold:0;m.scrap=m.success?terms.scrap:0;m.leather=m.success?terms.leather:0;m.sabre=m.success&&terms.sabre>0&&((h>>>8)%1000)/1000<terms.sabre?1:0;
  m.result=m.success?m.site==='stonevein'&&m.kind==='hunt'?'Camp raiders defeated. Brightstone mining can resume.':m.site==='stonevein'?'Recovered 18 Brightstone for the kingdom Quarry Yard. Returning by airship.':m.kind==='explore'?'Charted Elderwild Landing and the Fangwood hunting trail.':site.name+' expedition succeeded: '+m.gold+' gold, '+m.scrap+' Iron Scrap, '+m.leather+' Cured Leather'+(m.sabre?' and a Salvaged Sabre.':'.'):'The expedition retreated from '+site.name+' after a dangerous encounter. Recovery is needed.';
 }
 export function recordFrontierReturn(g:AdventurersGuild,m:GuildMission){
