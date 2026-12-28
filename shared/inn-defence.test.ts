@@ -75,7 +75,7 @@ test('guard visibly walks from the Post to the boarding ship, boards once, and i
 });
 
 test('home arrival waits for saved return, walks from the dock and produces one short return notice across reloads',async()=>{
- const x=await deployed();strike(x);edit(x.host,d=>{d.raid!.phase='finished';d.raid!.report!.recoveredWood=2;});edit(x.donor,d=>{d.residents[0].guard!.health=83;});const ended=x.m.arriveAt+1000;
+ const x=await deployed();strike(x);edit(x.host,d=>{d.raid!.phase='finished';d.raid!.report!.recoveredWood=2;});edit(x.donor,d=>{d.residents[0].guard!.health=83;d.residents[0].guard!.hurtAt=x.m.arriveAt+1000;d.residents[0].guard!.recoverAt=x.m.arriveAt+31000;});const ended=x.m.arriveAt+1000;
  await advanceDefenceContracts(x.parties,new Set(),save,ended);let d=islandDevelopment(x.donor.hero),m=d.alliances.reinforcements!.missions[0];assert(!defenceReturnNotice(d,ended,''));assert.equal(defenceJourney(d,ended)!.paid,24);assert.match(defenceJourney(d,ended)!.stock,/No timber or stone lost/);assert.match(defenceJourney(d,ended)!.recovered,/2 timber/);assert.match(defenceJourney(d,ended)!.injuries,/83\/120/);
  assert(deployedGuard(d,'willow',m.arriveAt+1),'return remains away until its save commits');assert(!defenceReturnNotice(d,m.arriveAt+1,''));
  const before=x.donor.hero.combatLoot;assert.equal((await advanceReinforcements(x.parties,new Set(),async()=>{throw Error('disk');},m.arriveAt+1)).failed,1);assert.equal(x.donor.hero.combatLoot,before);assert(!defenceReturnNotice(islandDevelopment(x.donor.hero),m.arriveAt+1,''));
@@ -142,4 +142,9 @@ test('a stale Ready estimate is recalculated before dispatch and a held request 
  const x=await accepted();edit(x.host,d=>{d.residents.forEach(w=>w.job='rest');d.inn!.defence!.contract!.preparation={verdict:'ready',reason:'Old estimate',checkedAt:at,travelSeconds:1,localGuards:8,enemyCount:0,availableHits:999,requiredHits:0,guard:'willow'};});raid(x.host);edit(x.host,d=>d.raid!.scout={health:32,landedAt:0,spottedAt:0,observedAt:0,returningAt:0,resolvedAt:0,outcome:'pending'});
  await advanceDefenceContracts(x.parties,new Set(),save,at+1001);assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.state,'accepted');assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.preparation!.verdict,'risky');
  await advanceDefenceContracts(x.parties,new Set(),save,at+defenceRequestLife);assert.equal(islandDevelopment(x.host.hero).economy.treasury,1000);assert.equal(islandDevelopment(x.donor.hero).economy.treasury,1000);assert.equal(islandDevelopment(x.donor.hero).inn!.defence!.contract!.state,'cancelled');
+});
+
+
+test('raid result reports recovered guard health but preserves an actual fresh injury',async()=>{
+ for(const fresh of [false,true]){const x=await deployed(),now=x.m.arriveAt+1000;raid(x.host,'finished');edit(x.donor,d=>{const w=d.residents.find(w=>w.id===x.m.guards[0].resident)!;w.guard={health:fresh?70:36,hurtAt:fresh?now:1,recoverAt:fresh?now+120000:1};});await advanceDefenceContracts(x.parties,new Set(),save,now+1);const c=islandDevelopment(x.donor.hero).inn!.defence!.contract!;assert.equal(c.guards![0].health,fresh?70:120);assert.equal(c.paid,0,'health reporting does not award a combat reward');}
 });
