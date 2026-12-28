@@ -1,0 +1,11 @@
+# Household project completion and daily life
+
+A successful owner placement now saves the real supporting citizen IDs, names and home addresses before the proposal disappears. The bounded journal keeps at most eight projects and four supporters per project. Old builds without provenance are not retroactively assigned supporters. Repeated or failed placements do not create duplicate history.
+
+Only a fully supplied completed building starts the reaction. Free supporters may walk along a reachable route to a safe point outside the doorway, cheer after arriving, then walk back during a sixty-second saved completion window. It does not replay on later logins or old completions. Work tasks, explicit job assignments, meals, schooling, childcare, shopping, injuries/travel handled by existing life planners, moving home, nighttime and raids retain priority. The celebration does not award materials, wages, happiness or XP.
+
+Supporters also gain a modest optional public-life visit opportunity at their completed project. Existing personality, free-time, social and paid work routines still decide daily activity; this does not force jobs, purchases or resource use. Existing workers use their actual completed workplace when its job is selected.
+
+A short Steward result card links names to the finished project. It reports measured post-placement Lumberyard bonus timber, Blacksmith/Tailor completed products, School lessons or Inn guest stays when available. Until there is real measured output, it simply says the building is open. Visits themselves never count as production. Show building reuses the existing camera action.
+
+Validation: focused tests exercise validated owner placement/provenance, no spending or premature completion, the real Lumberyard harvest recorder producing 24 bonus timber, chronological/idempotent result observation, save reload, old saves, bounded journal, safe visits, walk/cheer/return phases and interrupted routines. Browser checks render the real result card and select the correct building. No live kingdom or resident data was seeded; visual animation phases are verified through the actual household plan rather than claimed as a live multiplayer visual playtest.

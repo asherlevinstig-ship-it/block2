@@ -35,6 +35,7 @@ export function citizenPublicStop(d:IslandDevelopment,c:HouseholdCitizen,slot:nu
   if(['blacksmith','tailor','potions','kitchen'].includes(p.id)){
    const shop=visitorShopPoint(d,p.id as 'blacksmith'|'tailor'|'potions'|'kitchen');if(shop)offer('market:'+p.id,offset(shop,1),'Browsing the '+(p.id==='potions'?'apothecary':p.id)+' street',35,{sociability:15,curiosity:15,ambition:8},false,Math.atan2(p.x-offset(shop,1).x,p.z-offset(shop,1).z)*180/Math.PI);
   }
+  if(d.householdProjects?.some(r=>r.id===p.id&&r.completedAt&&r.supporters.some(s=>s.id===c.id&&s.home===c.home)))offer('our-project:'+p.id,point,'Visiting our suggested '+p.id,48,{curiosity:15,diligence:10,sociability:8});
   if(['lumberyard','blacksmith','stoneworks','tailor'].includes(p.id))offer('workshop:'+p.id,point,'Watching the '+p.id+' craftspeople',34,{curiosity:25,diligence:20,ambition:10});
   if(p.id==='tavern')offer('tavern',point,'Meeting neighbours outside my favourite tavern',traits.sociability>=70?80:41,{sociability:28,generosity:12});
   if(['herb-garden','vegetable-patch'].includes(p.id))offer('garden:'+p.id,point,'Enjoying a quiet garden',36,{caution:20,curiosity:12,sociability:-15});
