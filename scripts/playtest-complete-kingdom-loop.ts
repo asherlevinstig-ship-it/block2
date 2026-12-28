@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {islandDevelopment} from '../shared/island-development';
+import {readCombatLoot} from '../shared/combat-loot';
+import {stewardAction} from '../shared/kingdom-steward';
+import {prepareHallUpgrade} from '../shared/hall-preparation';
+import {playerLevel,hallUpgradeFunds,upgradeIslandHall} from '../shared/island-hall-upgrades';
+import {planIslandBuilding,placementReason,projectComplete,islandProjectEntrance} from '../shared/island-planning';
+import {territoryClaimReason,claimKingdomTerritory} from '../shared/kingdom-territory';
+import {kingdomPopulation} from '../shared/kingdom-population';
+import {guildCitizenReady,guildLocalAction,advanceAdventurersGuild} from '../shared/adventurers-guild';
+import {advanceGuildOrders,planGuildOrder} from '../shared/guild-orders';
+import {buildFerryRoutes} from '../shared/kingdom-ferries';
+import {toolGrowthView} from '../shared/tool-growth';
+import {stewardBuildSuggestion} from '../shared/steward-build-suggestion';
+const out=process.env.SKYREACH_LOOP_OUTPUT??'../../outputs/kingdom-complete-loop';mkdirSync(out,{recursive:true});
+process.env.SKYREACH_PLAYTEST_PAUSE_MINUTES='0';process.env.SKYREACH_LOOP_AUTO_OPENING='1';process.env.SKYREACH_LOOP_OPENING_OUTPUT=out+'/opening';
+const opening=await import('./playtest-first-household-export');const {h}=opening,start=opening.now,events:any[]=[],samples:any[]=[],locks=new Set<string>();let ticks=0,stage='Earned opening complete',last='',recruited=false,orders=false;
+const d=islandDevelopment(h);d.worldSlot=0;d.kingdom.publicId='fresh-growth-loop';const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);
+const party={id:'fresh-growth-loop',key:'fresh-growth-loop',slot:0,hero:h},save=async()=>{};
+const routes=buildFerryRoutes([{id:party.id,slot:0,x:0,z:700,name:'First Voyage',owner:'Fresh Founder',online:true,appeal:60,population:kingdomPopulation(d).total}],true);
+function summary(){const d=islandDevelopment(h),g=d.adventurersGuild;return {minute:+((opening.now-start)/60000).toFixed(2),stage,wood:h.wood,stone:d.stone,iron:d.survey.iron,treasury:d.economy.treasury,meals:d.meals,bread:d.bread,wages:d.economy.wagesPaid,arrears:d.residents.reduce((n,w)=>n+w.arrears,0),population:kingdomPopulation(d).total,hall:d.hall.tier,status:d.steward.status,project:d.toolGrowth?.target,tools:d.adventurersGuild?.ironreach?.tools??0,jobs:d.residents.filter(w=>w.present).map(w=>w.id+':'+w.job),guild:g?.mission?{kind:g.mission.kind,phase:g.mission.phase,target:g.mission.target,returnIn:Math.ceil((g.mission.returnAt-opening.now)/60000)}:g?.training?'training':g?.orders?.reason,placement:stewardBuildSuggestion(h,d,opening.now)?.id};}
+function note(event:string){const row={event,...summary()};events.push(row);console.log(JSON.stringify(row));writeFileSync(out+'/progress.json',JSON.stringify({events,samples,now:opening.now,h},null,2));}
+async function tick(){opening.step();ticks++;let d=islandDevelopment(h);const guild=d.projects.find(p=>p.id==='adventurers-guild'&&projectComplete(p));if(guild&&!recruited){const c=(d.population.citizens??[]).filter(c=>guildCitizenReady(d,c.id,opening.now)).sort((a,b)=>(a.personalityProfile?.caution??50)-(b.personalityProfile?.caution??50))[0];if(c){Object.assign(h,islandProjectEntrance(guild));const r=guildLocalAction(h,{action:'recruit',citizen:c.id},opening.now);if(r.ok){recruited=true;note('Player recruited a real available volunteer: '+c.name);}}}if(recruited&&!orders){d=islandDevelopment(h);Object.assign(h,islandProjectEntrance(d.projects.find(p=>p.id==='adventurers-guild')!));const r=guildLocalAction(h,{action:'orders',enabled:true,mode:'cards',risk:'adventurous',limit:40},opening.now);assert(r.ok,r.message);orders=true;Object.assign(h,{x:8,z:704});note('Player enabled card-led Guild orders');}await advanceAdventurersGuild([party],locks,save,opening.now);await advanceGuildOrders([party],routes,locks,save,opening.now);const row=summary(),key=JSON.stringify([row.hall,row.population,row.tools,row.guild,row.project?.completedAt,row.status]);if(key!==last){last=key;if(events.length<250)note('State changed');}if(ticks%10===0)samples.push(row);}
+async function until(test:()=>boolean,label:string,max=960){stage=label;for(let i=0;i<max&&!test();i++)await tick();if(!test()){note('BLOCKED: '+label);throw Error('Timed out: '+label);}note(label);}
+function place(id:string){const d=islandDevelopment(h),points=[];for(let x=-76;x<=76;x+=3)for(let z=640;z<=760;z+=3)points.push({x,z});points.sort((a,b)=>Math.hypot(a.x-18,a.z-712)-Math.hypot(b.x-18,b.z-712));const point=points.flatMap(p=>[0,1,2,3].map(rotation=>({...p,rotation}))).find(p=>!placementReason(d,id,p.x,p.z,p.rotation));assert(point,'No legal location for '+id);Object.assign(h,{x:8,z:704});const r=planIslandBuilding(h,{id,...point},opening.now);assert(r.ok,r.message);note('Player chose location: '+id);return id==='home:new'?'home:'+islandDevelopment(h).population.housing!.sequence:id;}
+try{
+ note('Fresh character reached repeat exports and its first household without manual jobs');Object.assign(h,{x:8,z:704});assert(stewardAction(h,{action:'focus-cards',cards:['earn-your-place','trade-builds-bridges','fortune-favours-bold']},opening.now).ok);note('Player chose industry, trade and exploration cards (Guild blueprint prerequisite)');
+ assert(prepareHallUpgrade(h,'prepare',opening.now).ok);let turns=0;while(playerLevel(h)<3){assert(turns++<100);opening.gather(0,h.woodcutting+4);}note('Player earned level 3 through actual chopping');
+ await until(()=>{const d=islandDevelopment(h);return h.wood>=60&&d.stone>=30&&hallUpgradeFunds(d)>=250;},'Hall upgrade supplies earned');Object.assign(h,{x:8,z:704});const upgrade=upgradeIslandHall(h,opening.now,'treasury');assert(upgrade.ok,upgrade.message);await until(()=>islandDevelopment(h).hall.tier>=2,'Builders completed Tier 2 Hall');
+ await until(()=>!territoryClaimReason(h,'east'),'Territory cost earned');Object.assign(h,{x:8,z:704});assert(claimKingdomTerritory(h,{action:'claim',id:'east'},opening.now).ok);note('Player claimed earned Eastwatch land');
+ for(const id of ['granary','blacksmith','adventurers-guild','cottage:brook','cottage:cedar'])if(!islandDevelopment(h).projects.some(p=>p.id===id))place(id);
+ place('home:new');place('home:new');
+ await until(()=>kingdomPopulation(islandDevelopment(h)).total>=12,'Kingdom naturally reached D-Rank population',1440);
+ await until(()=>islandDevelopment(h).adventurersGuild?.ironreach?.tools!>=1,'Guild recovered iron and residents forged a worker kit',1440);
+ const before=islandDevelopment(h),householdsBefore=before.population.households,peopleBefore=new Set((before.population.citizens??[]).map(c=>c.id)),salesBefore=before.trade.last?.at??0,toolBefore=before.toolGrowth?.wood??0;
+ await until(()=>(islandDevelopment(h).toolGrowth?.wood??0)+(islandDevelopment(h).toolGrowth?.stone??0)>0,'Equipped workers produced their first actual bonus materials',960);
+ const home=place('home:new');Object.assign(h,{x:8,z:704});assert(stewardAction(h,{action:'focus-cards',cards:['everyone-has-a-home']},opening.now).ok);note('Player chose welcoming growth for the next home');
+ await until(()=>islandDevelopment(h).population.housing?.homes.some(p=>p.id===home&&p.builtAt>0)===true,'New home built without assigning jobs',1440);
+ await until(()=>(islandDevelopment(h).population.citizens??[]).some(c=>c.home===home),'Next household arrived by the normal settlement process',1440);
+ const arrivalTradeAt=islandDevelopment(h).trade.last?.at??salesBefore;await until(()=>{const d=islandDevelopment(h);return (d.population.citizens??[]).filter(c=>c.home===home&&!peopleBefore.has(c.id)).some(c=>(c.work?.completed??0)>0)&&(d.trade.last?.at??0)>arrivalTradeAt;},'New neighbours worked and a later export earned gold',960);
+ const end=islandDevelopment(h);assert(!end.steward.locks.length);assert(!(end.population.citizens??[]).some(c=>c.work?.manual));assert((end.toolGrowth?.wood??0)>toolBefore);assert.equal(end.toolGrowth?.target?.key,home);assert((end.toolGrowth!.target!.wood+end.toolGrowth!.target!.stone)>0,'Actual kit bonus must be committed into the new home');note('PASS: earned expedition, tools, home, household, automatic work and recurring trade');
+ writeFileSync(out+'/result.json',JSON.stringify({scope:'Headless production-rules playtest, not a live browser or live save. Actual fresh-character opening continued; no resource, XP, population or kit grants and no manual job assignments. Normal player choices: founding delivery, earned Hall/territory approval, card/build locations, Guild volunteer recruitment and standing orders.',summary:summary(),toolResult:toolGrowthView(end),events,samples,hero:h},null,2));
+}catch(error){writeFileSync(out+'/blocked.json',JSON.stringify({error:String(error),summary:summary(),events,samples,hero:h},null,2));throw error;}
