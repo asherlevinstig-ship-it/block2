@@ -1,3 +1,6 @@
+import {guildCrews,guildCrewStrength,guildCardDirection,guildCrewSafety} from './guildmaster';
+import type {GuildTeam} from './adventurers-guild-model';
+import {guildHomeMealReserve} from './guild-orders-model';
 import {philosophyDecisionBias} from './kingdom-focus-model';
 import {kingdomOrigin} from './kingdom-atlas';
 import {assessQuestRank,questEligibility} from './quest-ranks';
@@ -14,45 +17,49 @@ import {planCitizenFerryJourney} from './citizen-ferry-journey';
 import type {FerryRoute} from './kingdom-ferries';
 import {dungeonAdvert} from './dungeon-adverts';
 
-type Plan={kind:'train'|'explore'|'dungeon'|'hunt'|'loot';frontier?:string;citizen:string;target?:GuildParty;revision?:number;reason:string};
+type Plan={team?:GuildTeam;kind:'train'|'explore'|'dungeon'|'hunt'|'loot';frontier?:string;citizen:string;target?:GuildParty;revision?:number;reason:string};
 const funds=(d:IslandDevelopment)=>Math.max(0,d.economy.treasury-d.steward.reserve-d.residents.reduce((n,w)=>n+w.arrears+Math.ceil(w.wageAccrued),0));
 const store=(h:any,d:IslandDevelopment)=>({...h,combatLoot:JSON.stringify({...readCombatLoot(h.combatLoot),island:d})});
 /** Decisions use real citizens, public adverts and timetables. Personality never overrides hard limits. */
-export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:FerryRoute[],at:number,books=new Map<string,IslandDevelopment>()):{plan?:Plan;reason:string}{
- const d=islandDevelopment(source.hero),g=d.adventurersGuild,o=g?.orders&&currentGuildBudget(g.orders,at);
+export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:FerryRoute[],at:number,books=new Map<string,IslandDevelopment>(),modeOverride?:'explore'|'earn'|'train'):{plan?:Plan;reason:string}{
+ const d=islandDevelopment(source.hero),g=d.adventurersGuild,raw=g?.orders&&currentGuildBudget(g.orders,at),o=raw&&{...raw,mode:modeOverride??raw.mode};
  if(!o?.enabled)return {reason:'Standing orders are paused.'};
  if(!hasIslandBuilding(d,'adventurers-guild'))return {reason:'Waiting for a completed Adventurers Guild.'};
  if(g!.training||g!.mission||d.alliances.support?.defence)return {reason:'Finishing the current training or expedition.'};
  if(o.limit-o.spent<5)return {reason:'Hourly gold limit reached. Waiting for the next budget window.'};
  if(funds(d)<5)return {reason:'Waiting for treasury gold above reserves and outstanding wages.'};
- if(d.meals<2)return {reason:'Waiting for 2 stocked meals. The Guild will not dispatch without supplies.'};
+ if(d.meals<2+guildHomeMealReserve)return {reason:'Waiting for expedition meals plus 2 meals kept at home.'};
  const members=(d.population.citizens??[]).filter(c=>g!.members.includes(c.id)&&guildCitizenReady(d,c.id,at));
  if(!members.length)return {reason:'Waiting for an available recruit; work, family care and injury recovery take priority.'};
+ if(o.mode==='cards'){const direction=guildCardDirection(d.steward.cards);let reason='';for(const mode of direction.modes){const result=planGuildOrder(source,parties,routes,at,books,mode);if(result.plan){result.plan.reason=(direction.label+': '+result.plan.reason).slice(0,240);return {plan:result.plan,reason:result.plan.reason};}reason=result.reason;}return {reason:'Following '+direction.label+'. '+reason};}
  const targets=parties.filter(p=>p.id!==source.id&&p.slot>=0).slice().sort((a,b)=>a.id.localeCompare(b.id));
  const options:{plan:Plan;score:number;key:string}[]=[],journeys=new Map<string,{at:number}|null>();
- for(const c of members){
-  const xp=c.life!.adventurer!.xp,traits=c.personalityProfile??seededNpcPersonality(c.id),jobs:NpcOpportunity<Plan>[]=[];
+ for(const crew of guildCrews(members)){
+  const c=crew[0],size=crew.length,identity=crew.map(c=>c.name).join(' + '),team:GuildTeam|undefined=size>1?{name:'Guild party',members:crew.map(c=>c.id)}:undefined,strength=guildCrewStrength(crew),xp=strength.xp,profiles=crew.map(c=>c.personalityProfile??seededNpcPersonality(c.id)),traits={...profiles[0]},jobs:NpcOpportunity<Plan>[]=[];for(const key of Object.keys(traits) as (keyof typeof traits)[])traits[key]=profiles.reduce((n,p)=>n+p[key],0)/size;
+  if(5*size>funds(d)||5*size>o.limit-o.spent||2*size+guildHomeMealReserve>d.meals)continue;
+  const qualified=(rank:ReturnType<typeof assessQuestRank>)=>crew.every(c=>!questEligibility(d,rank,c.life!.adventurer));
+
   const training=xp<20||o.mode==='train'&&xp<40;
-  if(training){const reason=c.name+' chose training to '+(xp<20?'reach Novice before travelling.':'build experience before another safe expedition.');jobs.push({key:c.id+':train',value:{kind:'train',citizen:c.id,reason},base:100,reason,weights:{diligence:10,caution:10}});}
+  if(training&&size===1){const reason=c.name+' chose training to '+(xp<20?'reach Novice before travelling.':'build experience before another safe expedition.');jobs.push({key:c.id+':train',value:{kind:'train',citizen:c.id,reason},base:100,reason,weights:{diligence:10,caution:10}});}
   if(xp>=20&&!training&&routes.some(r=>r.a.id===elderwild.id||r.b.id===elderwild.id)){
-   for(const site of frontierSites){const kind=o.mode==='explore'?'explore':site.id==='fangwood'?'hunt':'loot';if(o.mode==='explore'&&(site.id!=='landing'||g!.frontier?.chartedAt))continue;if(o.mode!=='explore'&&site.id==='landing')continue;if(o.mode==='train'&&site.id!=='fangwood')continue;if(traits.caution>=75&&site.risk!=='controlled')continue;const terms=frontierTerms(g!,kind,site.id,xp,at,o.risk);if(terms.reason||!terms.site||questEligibility(d,assessQuestRank({kind,level:terms.site.level,risk:terms.site.risk,distance:kind==='explore'?1000:0}),c.life!.adventurer))continue;const out=planCitizenFerryJourney(routes,source.id,elderwild.id,at+60000),arrival=out?.at(-1)?.arrivalAt,back=arrival&&planCitizenFerryJourney(routes,elderwild.id,source.id,arrival+frontierWorkMs(kind)+frontierReturnWalkMs);if(!back)continue;const expected=terms.gold*terms.chance-5,reason=c.name+' chose Elderwild · '+site.name+': '+(kind==='explore'?'an uncharted frontier landing and new hunting trails.':Math.round(terms.chance*100)+'% estimated success; '+expected.toFixed(1)+' expected gold after dispatch.');jobs.push({key:c.id+':frontier:'+site.id,value:{kind,citizen:c.id,frontier:site.id,reason},base:kind==='explore'?90:40+expected,reason,weights:kind==='explore'?{curiosity:25}:{ambition:14,caution:site.risk==='controlled'?12:-25},distance:(back.at(-1)!.arrivalAt-at)/60000});}
+   for(const site of frontierSites){const kind=o.mode==='explore'?'explore':site.id==='fangwood'?'hunt':'loot';if(o.mode==='explore'&&(size>1||site.id!=='landing'||g!.frontier?.chartedAt))continue;if(o.mode!=='explore'&&site.id==='landing')continue;if(o.mode==='train'&&site.id!=='fangwood')continue;if(profiles.some(p=>p.caution>=75)&&site.risk!=='controlled')continue;const terms=frontierTerms(g!,kind,site.id,xp,at,o.risk);if(terms.reason||!terms.site||!qualified(assessQuestRank({kind,level:terms.site.level,risk:terms.site.risk,distance:kind==='explore'?1000:0})))continue;const out=planCitizenFerryJourney(routes,source.id,elderwild.id,at+60000),arrival=out?.at(-1)?.arrivalAt,back=arrival&&planCitizenFerryJourney(routes,elderwild.id,source.id,arrival+frontierWorkMs(kind)+frontierReturnWalkMs);if(!back)continue;const chance=Math.min(kind==='explore'?1:.95,terms.chance+strength.bonus),solo=Math.max(...crew.map(v=>Math.min(.95,(frontierTerms(g!,kind,site.id,v.life!.adventurer!.xp,at,o.risk).chance??0)+guildCrewStrength([v]).bonus))),safety=guildCrewSafety(crew,site.risk==='adventurous'||site.level>=3,chance,solo);if(!safety.allowed)continue;const expected=terms.gold*chance-5*size;if(o.mode==='earn'&&expected<=0)continue;const reason=identity+' chose Elderwild · '+site.name+': '+(kind==='explore'?'an uncharted frontier landing and new hunting trails.':Math.round(chance*100)+'% estimated success; '+expected.toFixed(1)+' expected gold after dispatch.');jobs.push({key:crew.map(c=>c.id).join('+')+':frontier:'+site.id,value:{kind,team,citizen:c.id,frontier:site.id,reason},base:kind==='explore'?90:40+expected+safety.score,reason,weights:kind==='explore'?{curiosity:25}:{ambition:14,caution:site.risk==='controlled'?12:-25},distance:(back.at(-1)!.arrivalAt-at)/60000});}
   }
   if(xp>=20&&!training){
    for(const t of targets){
     let other=books.get(t.id);if(!other){other=islandDevelopment(t.hero);books.set(t.id,other);}
     const ad=o.mode==='explore'?undefined:dungeonAdvert(t.id,t.hero.name??'Island',t.hero.name??'Owner',other);
     const known=g!.discoveries.some(v=>v.id===t.id);
-    if(o.mode==='explore'&&known)continue;
-    if(o.mode!=='explore'&&(!ad||ad.level>adventurerRank(xp).level||!['controlled','adventurous'].includes(ad.risk)||o.risk==='controlled'&&ad.risk!=='controlled'||o.mode==='train'&&ad.risk!=='controlled'||traits.caution>=75&&ad.risk!=='controlled'))continue;
-    if(questEligibility(d,assessQuestRank({kind:ad?'dungeon':'explore',level:ad?.level,risk:ad?.risk,distance:Math.hypot(kingdomOrigin(source.slot).x-kingdomOrigin(t.slot).x,kingdomOrigin(source.slot).z-kingdomOrigin(t.slot).z)}),c.life!.adventurer))continue;const cost=5+(ad?.fee??0);if(cost>o.limit-o.spent||cost>funds(d))continue;
-    const chance=Math.max(.2,Math.min(.9,.65+xp*.002-(ad?.level??1)*.035-(ad?.risk==='adventurous'?.12:0))),expected=ad?ad.gold*chance-cost:0;
+    if(o.mode==='explore'&&(known||size>1))continue;
+    if(o.mode!=='explore'&&(!ad||ad.level>adventurerRank(xp).level||!['controlled','adventurous'].includes(ad.risk)||o.risk==='controlled'&&ad.risk!=='controlled'||o.mode==='train'&&ad.risk!=='controlled'||profiles.some(p=>p.caution>=75)&&ad.risk!=='controlled'))continue;
+    if(!qualified(assessQuestRank({kind:ad?'dungeon':'explore',level:ad?.level,risk:ad?.risk,distance:Math.hypot(kingdomOrigin(source.slot).x-kingdomOrigin(t.slot).x,kingdomOrigin(source.slot).z-kingdomOrigin(t.slot).z)})))continue;const cost=5*size+(ad?.fee??0);if(cost>o.limit-o.spent||cost>funds(d))continue;
+    const odds=(xp:number,bonus:number)=>Math.max(.2,Math.min(.9,.65+xp*.002-(ad?.level??1)*.035-(ad?.risk==='adventurous'?.12:0)+bonus)),chance=odds(xp,strength.bonus),solo=Math.max(...crew.map(v=>odds(v.life!.adventurer!.xp,guildCrewStrength([v]).bonus))),safety=guildCrewSafety(crew,!!ad&&(ad.risk==='adventurous'||ad.level>=3),chance,solo),expected=ad?ad.gold*chance-cost:0;if(!safety.allowed)continue;
     if(ad&&(chance<.45||o.mode==='earn'&&expected<=0))continue;
     if(!journeys.has(t.id)){const out=planCitizenFerryJourney(routes,source.id,t.id,at+60000),arrival=out?.at(-1)?.arrivalAt,back=arrival&&planCitizenFerryJourney(routes,t.id,source.id,arrival+135000);journeys.set(t.id,back?{at:back.at(-1)!.arrivalAt}:null);}const journey=journeys.get(t.id);if(!journey)continue;
     const destination=other.visitorAccess.name==='Island Kingdom'?(t.hero.name??'Island')+' Kingdom':other.visitorAccess.name;
     const description=o.mode==='explore'?'an unsurveyed island; curiosity favours discovery':ad!.risk==='adventurous'?'a higher-risk opportunity within your ceiling; bravery favours challenge':'a controlled dungeon with a reliable return';
-    const reason=(c.name+' chose '+destination+': '+description+'. '+(ad?'Estimated '+Math.round(chance*100)+'% success; expected '+expected.toFixed(1)+' gold after entry and dispatch.':'A round-trip ferry route is available.')).slice(0,240);
-    const plan:Plan={kind:ad?'dungeon':'explore',citizen:c.id,target:t,revision:ad?.revision,reason};
-    jobs.push({key:c.id+':'+t.id,value:plan,base:ad?(o.mode==='train'?80-ad.level*8:40+expected):70,reason,distance:(journey.at-at)/60000,weights:ad?{caution:ad.risk==='adventurous'?-28:16,ambition:ad.risk==='adventurous'?15:0,curiosity:known?0:5}:{curiosity:25,caution:4}});
+    const reason=(identity+' chose '+destination+': '+description+'. '+(ad?'Estimated '+Math.round(chance*100)+'% success; expected '+expected.toFixed(1)+' gold after entry and dispatch.':'A round-trip ferry route is available.')).slice(0,240);
+    const plan:Plan={team,kind:ad?'dungeon':'explore',citizen:c.id,target:t,revision:ad?.revision,reason};
+    jobs.push({key:crew.map(c=>c.id).join('+')+':'+t.id,value:plan,base:ad?(o.mode==='train'?80-ad.level*8+safety.score:40+expected+safety.score):70,reason,distance:(journey.at-at)/60000,weights:ad?{caution:ad.risk==='adventurous'?-28:16,ambition:ad.risk==='adventurous'?15:0,curiosity:known?0:5}:{curiosity:25,caution:4}});
    }
   }
   const chosen=chooseNpcAction(traits,jobs.map(j=>({...j,base:j.base+philosophyDecisionBias(d.steward.cards,traits,o.mode==='explore'?'explore':'train')})),at);if(chosen)options.push({plan:chosen.opportunity.value,score:chosen.score,key:chosen.opportunity.key});
@@ -81,8 +88,8 @@ export async function advanceGuildOrders(parties:GuildParty[],routes:FerryRoute[
   }
   if(!o?.enabled||o.nextAt>at||g!.training||g!.mission)continue;processed++;
   const result=planGuildOrder(source,parties,routes,at,books),p=result.plan;
-  if(p?.frontier){const r=await guildDispatchFrontier(source,{kind:p.kind,citizen:p.citizen,site:p.frontier},{x:0,z:0},routes,locks,save,at,{reason:p.reason});if(r.ok)continue;result.reason=r.message;}
-  if(p?.target){const r=await guildDispatch(source,p.target,{kind:p.kind,citizen:p.citizen,revision:p.revision},{x:0,z:0},routes,locks,save,at,{reason:p.reason});if(r.ok)continue;result.reason=r.message;}
+  if(p?.frontier){const r=await guildDispatchFrontier(source,{kind:p.kind,citizen:p.citizen,site:p.frontier},{x:0,z:0},routes,locks,save,at,{reason:p.reason,team:p.team});if(r.ok)continue;result.reason=r.message;}
+  if(p?.target){const r=await guildDispatch(source,p.target,{kind:p.kind,citizen:p.citizen,revision:p.revision},{x:0,z:0},routes,locks,save,at,{reason:p.reason,team:p.team});if(r.ok)continue;result.reason=r.message;}
   locks.add(source.key);
   try{
    const fresh=islandDevelopment(source.hero),guild=fresh.adventurersGuild,order=guild?.orders&&currentGuildBudget(guild.orders,at);if(!order?.enabled||guild!.training||guild!.mission)continue;

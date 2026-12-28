@@ -1,0 +1,9 @@
+import {kingdomFocusCards,type FocusLoadout} from './kingdom-focus-model';
+import type {HouseholdCitizen} from './household-citizens-model';
+import {adventurerExpeditionBonus} from './adventurer-profile';
+/** At most 14 crews for the first Guild's four real recruits. */
+export function guildCrews(members:HouseholdCitizen[]){const sorted=members.slice().sort((a,b)=>a.id.localeCompare(b.id)).slice(0,4),crews:HouseholdCitizen[][]=[];for(let mask=1;mask<(1<<sorted.length);mask++){const crew=sorted.filter((_,i)=>mask&(1<<i));if(crew.length<=3)crews.push(crew);}return crews;}
+export function guildCrewStrength(crew:(HouseholdCitizen|undefined)[]){return {xp:Math.min(...crew.map(c=>c?.life?.adventurer?.xp??0)),bonus:crew.reduce((n,c)=>n+adventurerExpeditionBonus(c?.life),0)/crew.length+.04*(crew.length-1)};}
+export function guildCardDirection(cards:FocusLoadout|undefined){const scores={explore:1,earn:0,train:-1},chosen=new Set(cards?.filter(Boolean));const weights:Record<string,Partial<typeof scores>>={'fortune-favours-bold':{explore:14,earn:8},'knowledge-is-wealth':{explore:12,train:6},'strength-protects':{train:14,earn:2},'trade-builds-bridges':{earn:14,explore:2},'earn-your-place':{train:12,earn:4}};for(const id of chosen){for(const [mode,weight] of Object.entries(weights[id!]??{}))scores[mode as keyof typeof scores]+=weight;}const modes=(Object.keys(scores) as (keyof typeof scores)[]).sort((a,b)=>scores[b]-scores[a]||a.localeCompare(b));const names=kingdomFocusCards.filter(c=>chosen.has(c.id)&&weights[c.id]).map(c=>c.name);return {modes,label:names.length?names.join(' + '):'Balanced kingdom'};}
+/** More members are useful only for a harder fight and a real safety gain. */
+export function guildCrewSafety(crew:HouseholdCitizen[],hard:boolean,chance:number,bestSolo:number){return {allowed:crew.length===1||hard&&chance>=bestSolo+.025&&bestSolo<.75,score:hard?Math.min(.75,chance)*200:0};}
