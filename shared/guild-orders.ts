@@ -1,3 +1,6 @@
+import {guildKingdomNeed,guildNeedSupplyBlock} from './guild-kingdom-needs';
+import {frontierTerms as needTerms} from './frontier-expeditions';
+import {questEligibility as needEligibility,kingdomQuestLicence,rankAllows} from './quest-ranks';
 import {ironreach,ironreachDeposit} from './ironreach-layout';
 import {guildFieldActive} from './guild-field-model';
 import {adventurerAmbitionBias} from './adventurer-ambition';
@@ -20,9 +23,35 @@ import {planCitizenFerryJourney} from './citizen-ferry-journey';
 import type {FerryRoute} from './kingdom-ferries';
 import {dungeonAdvert} from './dungeon-adverts';
 
-type Plan={team?:GuildTeam;kind:'train'|'explore'|'dungeon'|'hunt'|'loot';frontier?:string;citizen:string;target?:GuildParty;revision?:number;reason:string};
+type Plan={purpose?:'gathering-tools';team?:GuildTeam;kind:'train'|'explore'|'dungeon'|'hunt'|'loot';frontier?:string;citizen:string;target?:GuildParty;revision?:number;reason:string};
 const funds=(d:IslandDevelopment)=>Math.max(0,d.economy.treasury-d.steward.reserve-d.residents.reduce((n,w)=>n+w.arrears+Math.ceil(w.wageAccrued),0));
 const store=(h:any,d:IslandDevelopment)=>({...h,combatLoot:JSON.stringify({...readCombatLoot(h.combatLoot),island:d})});
+/** A useful resource job competes on crew safety, rather than pretending ore is a gold reward. */
+function planKingdomIron(source:GuildParty,d:IslandDevelopment,routes:FerryRoute[],at:number,members:NonNullable<IslandDevelopment['population']['citizens']>){
+ const n=guildKingdomNeed(d,at),g=d.adventurersGuild!,o=currentGuildBudget(g.orders!,at);
+ const safety=n.block.startsWith('Defend the kingdom');if(safety)return {reason:n.block};
+ if(!n.purpose||n.purpose==='security'||!hasIslandBuilding(d,'blacksmith')||!n.workers.length)return;
+ if(n.block)return {reason:n.label+': '+n.block};
+ const kind=n.stage==='survey'?'explore' as const:'loot' as const,required=kind==='explore'?'E' as const:'D' as const;
+ const licence=kingdomQuestLicence(d);if(!licence.active||!rankAllows(licence.rank,required))return {reason:'Kingdom '+required+'-Rank licence required for Ironreach. '+licence.requirements+'.'};
+ const qualified=members.filter(c=>!needEligibility(d,required,c.life?.adventurer));
+ if(!qualified.length){const trainee=members.filter(c=>(c.life?.adventurer?.xp??0)<(required==='D'?40:20)).sort((a,b)=>(b.life?.adventurer?.xp??0)-(a.life?.adventurer?.xp??0)||a.id.localeCompare(b.id))[0];if(trainee){const blocked=guildNeedSupplyBlock(d,1);if(blocked)return {reason:blocked};const reason=n.label+': '+trainee.name+' will train for '+required+'-Rank Ironreach work.';return {plan:{purpose:'gathering-tools' as const,kind:'train' as const,citizen:trainee.id,reason},reason};}return {reason:'Waiting for a rested '+required+'-Rank adventurer for Ironreach.'};}
+ if(kind==='loot'&&o.risk==='controlled')return {reason:'Ironreach needs an Adventurous risk ceiling. Current standing orders remain Controlled.'};
+ const options:{plan:Plan;score:number;key:string}[]=[];let reason='No suitable Ironreach crew is ready.';
+ for(const crew of guildCrews(qualified)){
+  if(kind==='explore'&&crew.length!==1)continue;
+  if(kind==='loot'&&crew.some(c=>(c.personalityProfile??seededNpcPersonality(c.id)).caution>=75)){reason='The available adventurers prefer safer work. Waiting for a willing Ironreach crew.';continue;}
+  if(crew.length*5>o.limit-o.spent)continue;const supply=guildNeedSupplyBlock(d,crew.length);if(supply){reason=supply;continue;}
+  const strength=guildCrewStrength(crew),terms=needTerms(g,kind,'ironreach',strength.xp,at,o.risk);if(terms.reason||!terms.site){reason=terms.reason;continue;}
+  const chance=Math.min(kind==='explore'?1:.95,terms.chance+strength.bonus),solo=Math.max(...crew.map(c=>Math.min(.95,(needTerms(g,kind,'ironreach',c.life!.adventurer!.xp,at,o.risk).chance??0)+guildCrewStrength([c]).bonus))),safe=guildCrewSafety(crew,kind==='loot',chance,solo);if(!safe.allowed)continue;
+  const out=planCitizenFerryJourney(routes,source.id,ironreach.id,at+60000),arrival=out?.at(-1)?.arrivalAt,back=arrival&&planCitizenFerryJourney(routes,ironreach.id,source.id,arrival+frontierWorkMs(kind)+frontierReturnWalkMs);if(!out||!back){reason='Waiting for outward and return airship connections to Ironreach.';continue;}
+  const who=crew.map(c=>c.name).join(' + '),why=n.label+': '+(kind==='explore'?'Survey Ironreach':'Recover iron')+' for '+n.workers.length+' gathering workers needing tools. '+who+(kind==='loot'?' / '+Math.round(chance*100)+'% estimated success.':'.');
+  const plan:Plan={purpose:'gathering-tools',kind,citizen:crew[0].id,frontier:'ironreach',...(crew.length>1?{team:{name:'Ironreach equipment crew',members:crew.map(c=>c.id)}}:{}),reason:why.slice(0,240)};
+  const personality=crew.reduce((v,c)=>v+(c.personalityProfile??seededNpcPersonality(c.id))[kind==='explore'?'curiosity':'diligence'],0)/crew.length;
+  options.push({plan,score:chance*200-crew.length*8+personality*.05+adventurerAmbitionBias(crew,kind,0),key:crew.map(c=>c.id).join('+')});
+ }
+ const best=options.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key))[0];return best?{plan:best.plan,reason:best.plan.reason}:{reason};
+}
 /** Decisions use real citizens, public adverts and timetables. Personality never overrides hard limits. */
 export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:FerryRoute[],at:number,books=new Map<string,IslandDevelopment>(),modeOverride?:'explore'|'earn'|'train'):{plan?:Plan;reason:string}{
  const d=islandDevelopment(source.hero),g=d.adventurersGuild,raw=g?.orders&&currentGuildBudget(g.orders,at),o=raw&&{...raw,mode:modeOverride??raw.mode};
@@ -34,7 +63,7 @@ export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:Fer
  if(d.meals<2+guildHomeMealReserve)return {reason:'Waiting for expedition meals plus 2 meals kept at home.'};
  const members=(d.population.citizens??[]).filter(c=>g!.members.includes(c.id)&&guildCitizenReady(d,c.id,at));
  if(!members.length)return {reason:'Waiting for an available recruit; work, family care and injury recovery take priority.'};
- if(o.mode==='cards'){const direction=guildCardDirection(d.steward.cards);let reason='';for(const mode of direction.modes){const result=planGuildOrder(source,parties,routes,at,books,mode);if(result.plan){result.plan.reason=(direction.label+': '+result.plan.reason).slice(0,240);return {plan:result.plan,reason:result.plan.reason};}reason=result.reason;}return {reason:'Following '+direction.label+'. '+reason};}
+ if(o.mode==='cards'){const useful=planKingdomIron(source,d,routes,at,members);if(useful)return useful;const direction=guildCardDirection(d.steward.cards);let reason='';for(const mode of direction.modes){const result=planGuildOrder(source,parties,routes,at,books,mode);if(result.plan){result.plan.reason=(direction.label+': '+result.plan.reason).slice(0,240);return {plan:result.plan,reason:result.plan.reason};}reason=result.reason;}return {reason:'Following '+direction.label+'. '+reason};}
  const targets=parties.filter(p=>p.id!==source.id&&p.slot>=0).slice().sort((a,b)=>a.id.localeCompare(b.id));
  const options:{plan:Plan;score:number;key:string}[]=[],journeys=new Map<string,{at:number}|null>();
  for(const crew of guildCrews(members)){
@@ -91,7 +120,7 @@ export async function advanceGuildOrders(parties:GuildParty[],routes:FerryRoute[
   }
   if(!o?.enabled||o.nextAt>at||g!.training||g!.mission||guildFieldActive(g!.field))continue;processed++;
   const result=planGuildOrder(source,parties,routes,at,books),p=result.plan;
-  if(p?.frontier){const r=await guildDispatchFrontier(source,{kind:p.kind,citizen:p.citizen,site:p.frontier},{x:0,z:0},routes,locks,save,at,{reason:p.reason,team:p.team});if(r.ok)continue;result.reason=r.message;}
+  if(p?.frontier){const r=await guildDispatchFrontier(source,{kind:p.kind,citizen:p.citizen,site:p.frontier},{x:0,z:0},routes,locks,save,at,{reason:p.reason,team:p.team,purpose:p.purpose});if(r.ok)continue;result.reason=r.message;}
   if(p?.target){const r=await guildDispatch(source,p.target,{kind:p.kind,citizen:p.citizen,revision:p.revision},{x:0,z:0},routes,locks,save,at,{reason:p.reason,team:p.team});if(r.ok)continue;result.reason=r.message;}
   locks.add(source.key);
   try{
