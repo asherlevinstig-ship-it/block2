@@ -1,3 +1,4 @@
+import {prepareDefenceCoverage} from './test-defence-coverage';
 import {prepareLocalSupportSites} from './test-local-support-setup';
 import {hasIslandBuilding} from '../shared/island-planning';
 import {readFile,writeFile,mkdir,appendFile} from 'node:fs/promises';
@@ -10,7 +11,7 @@ import {mutuallyAllied} from '../shared/kingdom-alliance-model';
 import {defenceContractAction,contractGuards} from '../shared/inn-defence';
 import type {ReinforcementParty} from '../shared/kingdom-reinforcements';
 export const defenceTestId='218c61e66f18a5b0788f24f6',defenceHostId='07d908ab7a0505f06a6b5d0b';
-const marker='test-rest-first-defence-20261227',deadline=Date.UTC(2026,11,27,18,10),local={x:islandHall.board.x,z:islandHall.board.z};
+const marker='test-covered-defence-20261228',deadline=Date.UTC(2026,11,28,4),local={x:islandHall.board.x,z:islandHall.board.z};
 let finished=false,lastMessage='';
 function note(message:string){if(message===lastMessage)return;lastMessage=message;console.log('TEST_DEFENCE_REHEARSAL',JSON.stringify({at:Date.now(),message}));}
 /** User-requested, exact two-kingdom setup. No resources, jobs, damage or rewards are granted. */
@@ -22,6 +23,7 @@ export async function advanceTestDefenceRehearsal(parties:ReinforcementParty[],l
   try{await writeFile(resolve(dataDirectory,marker+'.backup.json'),JSON.stringify({at,profiles:[[donor.key,snapshotProfile(donor.hero)],[host.key,snapshotProfile(host.hero)]]}),{flag:'wx'});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}
   const d=islandDevelopment(donor.hero),h=islandDevelopment(host.hero);
   if(!hasIslandBuilding(h,'guard-post')||!hasIslandBuilding(h,'blacksmith')||!h.cottages[3].builtAt||!h.cottages[4].builtAt){locks.add(host.key);try{const setup=prepareLocalSupportSites(snapshotProfile(host.hero),at);await save([[host.key,setup.profile]]);host.hero.combatLoot=setup.profile.combatLoot;host.hero.wood=setup.profile.wood;note(setup.added.join(' '));}finally{locks.delete(host.key);}return;}
+  if(!h.raid||h.raid.phase==='finished'){const coverage=prepareDefenceCoverage(snapshotProfile(host.hero),at);if(coverage.changed){locks.add(host.key);try{await save([[host.key,coverage.profile]]);host.hero.combatLoot=coverage.profile.combatLoot;note('Guard Post relocated through normal layout rules to cover resource stores: '+JSON.stringify(coverage.site));}finally{locks.delete(host.key);}return;}}
   if(!mutuallyAllied({id:donor.id,alliances:d.alliances},{id:host.id,alliances:h.alliances})){
    const da=d.alliances.allies.find(a=>a.id===host.id),ha=h.alliances.allies.find(a=>a.id===donor.id);
    if((da||ha)&&d.alliances.allies.every(a=>a.id===host.id)&&h.alliances.allies.every(a=>a.id===donor.id)&&(!da||!ha||da.token===ha.token)){
