@@ -1,3 +1,4 @@
+import {quarryGuardPoint} from './quarry-outpost-model';
 import {kingdomCashPosition} from './kingdom-finance';
 import {deployedGuard} from './kingdom-reinforcements-model';
 import {residentOnDuty} from './resident-schedules';
@@ -39,4 +40,4 @@ export function defenceSupplyTasks(d:IslandDevelopment){
 }
 
 /** First paid guard kit for a commissioned policy project; no speculative equipment. */
-export function policyGuardOreTarget(d:IslandDevelopment,at=Date.now()){const c=d.inn?.defence?.contract;return d.steward.enabled&&hasIslandBuilding(d,'guard-post')&&hasIslandBuilding(d,'blacksmith')&&(d.steward.philosophyDevelopment?.plans.some(p=>p.id==='guard-post'&&!p.outcomeAt)||!!c&&c.host===d.kingdom.publicId&&c.state==='accepted'&&at<c.expiresAt&&c.localSupport?.state==='waiting'&&c.localSupport.block==='iron')&&!d.residents.some((w,i)=>residentPresent(d,i)&&w.job==='guard'&&w.guard&&(w.guard.health??0)>0)?guardKitIron:0;}
+export function policyGuardOreTarget(d:IslandDevelopment,at=Date.now()){const c=d.inn?.defence?.contract;return d.steward.enabled&&hasIslandBuilding(d,'guard-post')&&hasIslandBuilding(d,'blacksmith')&&(!!quarryGuardPoint(d,at)||d.steward.philosophyDevelopment?.plans.some(p=>p.id==='guard-post'&&!p.outcomeAt)||!!c&&c.host===d.kingdom.publicId&&c.state==='accepted'&&at<c.expiresAt&&c.localSupport?.state==='waiting'&&c.localSupport.block==='iron')&&!d.residents.some((w,i)=>residentPresent(d,i)&&w.job==='guard'&&w.guard&&(w.guard.health??0)>0)?guardKitIron:0;}
