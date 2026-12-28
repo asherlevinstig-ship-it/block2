@@ -1,0 +1,11 @@
+# Tools visibly supply kingdom growth
+
+Equipped resident tool kits now have an observed output record for timber and stone. Timber compares the same island richness, mastery, work rate, initial fractional credit and storage room without the kit. Stone compares the same quarry and other bonuses without its tool increment. The record does not create materials. Replayed harvest timestamps do not add another contribution.
+
+The Steward binds one existing placed building that matches the current kingdom cards, using the current direction project or the established build suggestion. The owner chooses placement. Existing food, payroll, job locks, builders, paths and construction checks remain authoritative. Industry can supply the Lumberyard/Stoneworks chain, commerce its trade buildings, military its defence buildings and village its homes/shared buildings.
+
+Tracked bonus inventory is reconciled with observed stock. Other observed spending reduces it before crediting construction. Only committed building delivery and the associated actual stock spend are credited; old reserved-kit timber and unobserved household deliveries are not claimed. A card change, relocation or paused Steward cannot credit the old project. The short What tools changed card shows total extra production, or the attributed materials used toward/completing the selected building. Show building reuses the existing camera action.
+
+Carried timber adds bounded extra logs based on actual saved delivery bonuses. Quarry workers carry a bounded visible stone load sized by their real recent delivery. Nearby stone receipts require observing the carry, so joining at an old handoff does not replay a celebration. Mesh counts and scales stay capped.
+
+Validation: 47 focused checks passed across tool growth, timber/quarry presentation, Lumberyard output, card direction projects, Guild needs and Ironreach. The simulation completed a card-directed Lumberyard with equipped workers and no manual job assignments. Paired ordinary/iron-tool harvests across three island richness levels matched the recorded bonus output. A local browser rendered the actual carry meshes (3 vs 6 logs; 2 vs 5 stones), showed an actual 6-timber building contribution, and verified Show building. This is local simulation/browser evidence, not a live multiplayer visual playtest.
