@@ -1,0 +1,13 @@
+# Adventurer earnings and town spending
+
+On a successful ordinary dungeon, hunt or ruin-search return, 25% of the recovered gold (rounded down) is divided between the participants' existing personal savings accounts. The remainder goes to kingdom treasury. A capped or missing recipient's share stays with the kingdom. There is no extra currency created by this split. Stronghold commissions retain their full kingdom reward; surveys and failed trips do not pay a bonus. Personal shares and actual treasury cargo are shown separately in Latest return.
+
+The same recruited citizens visit local shops between assignments. They keep five gold safe, prefer an affordable meal when needed, save for a made-to-order iron blade, buy one travel cloak, and can book a prepared Inn room and supper. Inn spending preserves extra savings toward a missing blade. No personal shopping takes treasury money.
+
+Kitchen and Tailor purchases reserve actual public shelf stock, recheck prices/stock at checkout, decrement goods, use existing municipal/private business accounting and produce demand for restocking. A staffed, rested Blacksmith takes 45 seconds of made-to-order time plus walking and needs two real iron. One Guild blade commission is outstanding at a time. The 15-gold price is paid from the adventurer's wallet and the acquired blade provides its existing combat bonus. Clothing is recorded as owned; it does not invent an armour bonus.
+
+Inn stays consume one of the existing prepared rooms, whose supper was already consumed during preparation. They require reception staff, use real capacity and income records, and reset the room for another paid preparation after checkout. Local guests retain their citizen ID through save/load and housekeeping.
+
+Saved town trips drive existing Guild actors walking to counters and back; Inn guests go inside during their stay. Guild duty remains set so there is no duplicate household actor. Errands block dispatch and ordinary resident jobs, then return the adventurer to Guild availability. Injured adventurers recover before errands. Invalid/expired trips cancel without spending. The existing 30-second bounded Guild clock advances town life before selecting the next expedition; no new timer, population or offline purchase catch-up is added. Draft saves are atomic and retries cannot repeat a purchase or earnings payout.
+
+Tests cover actual dungeon return to Kitchen spending, reward conservation, wallet caps, priced real stock, cancellation, purchases after failed saves, blade materials/staff/odds, Tailor restock demand, prepared Inn capacity, housekeeping and arrival/return animation plans. No live visual playtest is claimed.
