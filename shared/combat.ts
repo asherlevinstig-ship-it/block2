@@ -524,7 +524,7 @@ export class CrownwoodCombat {
     if (goblin.phase === 'down') {
       if(this.fullCamp&&index>=4&&!wreckFoeAt(home)&&!frontierFoeAt(home)&&!ironreachFoeAt(home))return;
       if(campMember&&(this.campEncounter.mask&(1<<index))&&now<this.campEncounter.resetAt)return;
-      if (now-goblin.changedAt>=(goblin.trail?.startsWith('raider-')?120000:guardian?30000:respawnDelay)){Object.assign(goblin,newGoblin(home,goblin.kind));this.attackCount.delete(index);}
+      if (now-goblin.changedAt>=(goblin.trail?.startsWith('raider-')||ironreachFoeAt(home)?120000:guardian?30000:respawnDelay)){Object.assign(goblin,newGoblin(home,goblin.kind));this.attackCount.delete(index);}
       return;
     }
     if (goblin.phase === 'return') {
