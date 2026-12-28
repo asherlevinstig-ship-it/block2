@@ -1,3 +1,4 @@
+import {ferryJourney} from './kingdom-map-model';
 import {kingdomAt} from './kingdom-atlas';
 import {ferryStops,ferryDeparture,findFerry,ferryAt,ferryName,ferryCapacity,type FerryNetwork} from './kingdom-ferries';
 export function kingdomDirectoryJourney(network:FerryNetwork,h:{x:number;z:number;rideMode:string;health:number},target:string,at:number){
@@ -12,3 +13,6 @@ export function kingdomDirectoryJourney(network:FerryNetwork,h:{x:number;z:numbe
  const full=Object.values(network.passengers).filter(p=>p.vesselId===departure.pose.id).length>=ferryCapacity;
  return {stage:departure.canBoard&&!full?'board' as const:'wait' as const,text:full?'This airship is full. Wait for the next one.':departure.canBoard?'Board for '+(next?.name??'the next stop')+' - departs '+Math.max(1,Math.ceil((departure.departureAt-at)/1000))+'s':'Wait for '+ferryName(departure.route,departure.variant)+' - arrives '+Math.max(1,Math.ceil((departure.arrivalAt-at)/1000))+'s',vessel:ferryName(departure.route,departure.variant),vesselId:departure.pose.id,next:next?.name,transfers:departure.transfers,point};
 }
+
+/** Timetable estimate includes ferry waits/transfers, but excludes walking and capacity delays. */
+export function directoryTravelEstimate(network:FerryNetwork,h:{x:number;z:number},target:string,at:number){const stops=ferryStops(network.routes),here=kingdomAt(h.x,h.z),origin=here&&stops.find(s=>s.id===here.id)||[...stops].sort((a,b)=>Math.hypot(a.x-h.x,a.z-h.z)-Math.hypot(b.x-h.x,b.z-h.z))[0];if(!origin)return;const trip=ferryJourney(network,origin.id,target,at);return trip?{minutes:Math.max(0,Math.ceil((trip.arrivalAt-at)/60000)),transfers:trip.transfers}:undefined;}
