@@ -65,8 +65,20 @@ export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:Fer
 export async function advanceGuildOrders(parties:GuildParty[],routes:FerryRoute[],locks:Set<string>,save:(rows:[string,any][])=>Promise<unknown>,at:number,budget=8){
  let processed=0,failed=0;const books=new Map<string,IslandDevelopment>();
  for(const source of parties){
-  if(processed>=budget)break;if(!source.hero.combatLoot?.includes('"orders"')||locks.has(source.key))continue;
+  if(processed>=budget)break;if((!source.hero.combatLoot?.includes('"orders"')&&!source.hero.combatLoot?.includes('"raiderStronghold"'))||locks.has(source.key))continue;
   const d=islandDevelopment(source.hero),g=d.adventurersGuild,o=g?.orders;
+  const fort=d.steward.raiderStronghold;
+  if(d.steward.enabled&&fort?.mode==='guild'&&fort.acceptedAt&&!fort.collectedAt&&!fort.mission&&!fort.dispatchPaused&&(fort.nextDispatchAt??0)<=at){
+   processed++;let reason='';
+   if(!hasIslandBuilding(d,'adventurers-guild'))reason='Build an Adventurers Guild first.';
+   else if(g?.training||g?.mission||d.alliances.support?.defence)reason='Waiting for the current Guild assignment to finish.';
+   else{const candidate=(d.population.citizens??[]).filter(c=>g?.members.includes(c.id)&&guildCitizenReady(d,c.id,at)).sort((a,b)=>(b.life?.adventurer?.xp??0)-(a.life?.adventurer?.xp??0))[0];
+    if(!candidate)reason='Waiting for a free, qualified Guild adventurer.';
+    else{const result=await guildDispatchFrontier(source,{kind:'loot',site:'raider-stronghold',citizen:candidate.id},{x:0,z:0},routes,locks,save,at,{reason:'Carry out your order to clear the raider stronghold.',stronghold:true});if(result.ok)continue;reason=result.message;}
+   }
+   if(!locks.has(source.key)){locks.add(source.key);try{const fresh=islandDevelopment(source.hero),e=fresh.steward.raiderStronghold;if(e&&!e.mission&&!e.collectedAt&&e.mode==='guild'){e.nextDispatchAt=at+60000;e.dispatchStatus=reason.slice(0,180);const draft=store(source.hero,fresh);await save([[source.key,draft]]);source.hero.combatLoot=draft.combatLoot;}}catch{failed++;}finally{locks.delete(source.key);}}
+   continue;
+  }
   if(!o?.enabled||o.nextAt>at||g!.training||g!.mission)continue;processed++;
   const result=planGuildOrder(source,parties,routes,at,books),p=result.plan;
   if(p?.frontier){const r=await guildDispatchFrontier(source,{kind:p.kind,citizen:p.citizen,site:p.frontier},{x:0,z:0},routes,locks,save,at,{reason:p.reason});if(r.ok)continue;result.reason=r.message;}

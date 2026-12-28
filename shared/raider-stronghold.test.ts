@@ -1,3 +1,7 @@
+import {advanceGuildOrders} from './guild-orders';
+import {strongholdRaidAftermath} from './raider-stronghold';
+import {finishKingdomRaid} from './kingdom-raids';
+import {newRaidReport,type KingdomRaid} from './kingdom-raid-model';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {islandDevelopment,readIslandDevelopment} from './island-development';
 import {discoverRaiderStronghold,collectStronghold,deliverStronghold,advanceStrongholdUpgrade} from './raider-stronghold';
@@ -57,4 +61,33 @@ test('captain and sentry identities survive normal respawn without relabelling o
 test('failed dispatch, insufficient training and missing return routes preserve supplies and expedition choice',async()=>{
  const {a,h,routes,request,locks}=guild('b');let before=h.combatLoot;assert(!(await guildDispatchFrontier(a,request,h,routes,locks,async()=>{throw Error('disk');},at+2)).ok);assert.equal(h.combatLoot,before);assert.equal(locks.size,0);
  assert(!(await guildDispatchFrontier(a,request,h,[],locks,async()=>{},at+2)).ok);assert.equal(h.combatLoot,before);const d=islandDevelopment(h);d.population.citizens![0].life!.adventurer!.xp=20;store(h,d);before=h.combatLoot;assert(!(await guildDispatchFrontier(a,request,h,routes,locks,async()=>{},at+2)).ok);assert.equal(h.combatLoot,before);
+});
+
+
+function aftermathRaid(when=at-1000):KingdomRaid{return {id:'escaped-'+when,phase:'finished',startedAt:when,phaseAt:at,nextAt:at+3600000,landing:{x:48,z:700},target:{x:8,z:704},shipHealth:180,members:Array.from({length:3},()=>({dead:false,escaped:true,looted:true,wood:0,stone:0})),message:'Raid ended',lostWood:6,lostStone:2,report:{...newRaidReport(),stolenWood:8,stolenStone:3,recoveredWood:2,recoveredStone:1,releasedAt:at}};}
+test('raid aftermath reveals the trail and records net escaped cargo once across reloads',()=>{
+ const {d,h}=town(),r=aftermathRaid();assert(strongholdRaidAftermath(d,r,at));assert.equal(d.steward.raiderStronghold!.stolenWood,6);assert.equal(d.steward.raiderStronghold!.stolenStone,2);store(h,d);const restored=islandDevelopment(h);assert(!strongholdRaidAftermath(restored,r,at+1));assert.equal(restored.steward.raiderStronghold!.stolenWood,6);assert(strongholdRaidAftermath(restored,{...r,id:'next',startedAt:at+2},at+3));assert.equal(restored.steward.raiderStronghold!.stolenWood,12);
+ const cancelled=town();cancelled.d.raid={...aftermathRaid(),phase:'raiding',report:undefined};finishKingdomRaid(cancelled.d,cancelled.h,at,true);assert(!cancelled.d.steward.raiderStronghold);const withdrawn=town();assert(!strongholdRaidAftermath(withdrawn.d,{...r,scout:{health:32,outcome:'withdrawn',landedAt:0,spottedAt:0,observedAt:0,returningAt:at,resolvedAt:at}},at));
+});
+
+test('player stronghold cargo restores stolen stock only after homecoming and never twice',()=>{
+ const {d,h}=town();strongholdRaidAftermath(d,aftermathRaid(),at);store(h,d);assert(stewardAction(h,{action:'raider-stronghold',choice:'player'},at+1).ok);let next=islandDevelopment(h);assert(collectStronghold(next,at+2));store(h,next);h.wood=4294967295;const before=h.combatLoot;assert(!stewardAction(h,{action:'raider-stronghold',choice:'unload'},at+3).ok);assert.equal(h.combatLoot,before);h.wood=100;assert(stewardAction(h,{action:'raider-stronghold',choice:'unload'},at+4).ok);next=islandDevelopment(h);assert.equal(h.wood,106);assert.equal(next.stone,52);assert.equal(next.economy.treasury,575);assert.equal(next.survey.iron,9);assert(!stewardAction(h,{action:'raider-stronghold',choice:'unload'},at+5).ok);assert.equal(h.wood,106);
+});
+
+test('one Send adventurer order dispatches autonomously and saves stolen cargo atomically on return',async()=>{
+ const {a,h,routes,locks}=guild('b');let d=islandDevelopment(h);d.steward.raiderStronghold!.stolenWood=6;d.steward.raiderStronghold!.stolenStone=2;store(h,d);
+ await advanceGuildOrders([a],routes,locks,async()=>{},at+2);d=islandDevelopment(h);const m=d.adventurersGuild!.mission!;assert(m?.stronghold);assert(m.outward.length&&m.inward.length);assert.equal(d.economy.treasury,495);assert.equal(d.meals,10);assert(!d.adventurersGuild!.orders);
+ await advanceAdventurersGuild([a],locks,async()=>{},m.resolveAt);assert(!stewardAction(h,{action:'raider-stronghold',choice:'unload'},m.resolveAt+1).ok,'Guild cargo cannot be claimed before its return');assert.equal(h.wood,100);assert.equal(islandDevelopment(h).stone,50);const before=h.combatLoot;await advanceAdventurersGuild([a],locks,async()=>{throw Error('disk');},m.returnAt);assert.equal(h.combatLoot,before);assert.equal(h.wood,100);
+ await advanceAdventurersGuild([a],locks,async()=>{},m.returnAt);d=islandDevelopment(h);assert.equal(h.wood,106);assert.equal(d.stone,52);assert.equal(d.economy.treasury,570);assert.equal(d.survey.iron,9);assert(d.steward.raiderStronghold!.returnedAt);assert(!d.adventurersGuild!.mission);assert(!canRaid(d,h,m.returnAt));
+ await advanceGuildOrders([a],routes,locks,async()=>{},m.returnAt+60000);assert.equal(islandDevelopment(h).adventurersGuild!.sequence,1);assert.equal(h.wood,106);assert.equal(locks.size,0);
+});
+
+test('a failed commissioned expedition pauses instead of repeatedly spending gold',async()=>{
+ const {a,h,routes,locks}=guild('a');await advanceGuildOrders([a],routes,locks,async()=>{},at+2);const m=islandDevelopment(h).adventurersGuild!.mission!;assert(m);await advanceAdventurersGuild([a],locks,async()=>{},m.returnAt);let d=islandDevelopment(h);assert(d.steward.raiderStronghold!.dispatchPaused);assert.equal(d.economy.treasury,495);await advanceGuildOrders([a],routes,locks,async()=>{},m.returnAt+1200000);d=islandDevelopment(h);assert.equal(d.adventurersGuild!.sequence,1);assert.equal(d.economy.treasury,495);assert(!d.steward.raiderStronghold!.collectedAt);
+});
+
+
+test('complete raid-to-expedition loop restores the actual escaped stock and temporarily prevents new raids',async()=>{
+ const {a,h,routes,locks}=guild('b');let d=islandDevelopment(h);delete d.steward.raiderStronghold;d.raid={...aftermathRaid(),phase:'retreat'};h.wood=94;d.stone=48;assert(finishKingdomRaid(d,h,at));assert.equal(d.steward.raiderStronghold!.stolenWood,6);assert.equal(d.steward.raiderStronghold!.stolenStone,2);store(h,d);assert(stewardAction(h,{action:'raider-stronghold',choice:'guild'},at+1).ok);
+ await advanceGuildOrders([a],routes,locks,async()=>{},at+2);const m=islandDevelopment(h).adventurersGuild!.mission!;assert(m);await advanceAdventurersGuild([a],locks,async()=>{},m.resolveAt);await advanceAdventurersGuild([a],locks,async()=>{},m.returnAt);d=islandDevelopment(h);assert.equal(h.wood,100);assert.equal(d.stone,50);assert.equal(d.survey.iron,9);assert.equal(d.economy.treasury,570);assert(!canRaid(d,h,m.returnAt));assert(canRaid(d,h,d.steward.raiderStronghold!.suppressedUntil));assert.equal(d.adventurersGuild!.sequence,1);
 });
