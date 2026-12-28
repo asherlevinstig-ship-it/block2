@@ -1,3 +1,4 @@
+import {quarryDefenceNotice} from './quarry-defence-model';
 import {marketDayNotice} from './market-day';
 import {neighbourBuildingNotice} from './neighbour-building';
 import {currentFirstMeal} from './starting-meal';
@@ -14,6 +15,7 @@ import {householdGuestNames} from './household-settlement';
 export const householdNoticeDuration=8000;
 /** Result banners are brief events. Saved inspection/departure animation may continue independently. */
 export function householdNotice(d:IslandDevelopment,now:number,ownIsland=false){
+ const defence=quarryDefenceNotice(d,now);if(defence)return defence;
  const recovery=ownIsland?foodRecoveryNotice(d,now):undefined;
  if(recovery)return recovery;
  const arrival=ownIsland?namedHouseholdArrival(d,now,householdNoticeDuration):undefined;

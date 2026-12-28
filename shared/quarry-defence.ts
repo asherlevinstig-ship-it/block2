@@ -1,0 +1,14 @@
+import {citizenHomeSites} from './citizen-housing';
+import {islandHouse} from './personal-island';
+import {islandHall} from './island-development';
+import {islandProjectBox} from './island-planning';
+import type {IslandDevelopment} from './island-development';
+import {quarryDefenceDelay,quarryWarningMs,quarryBattleMs} from './quarry-defence-model';
+import {residentPath,pointOnResidentPath} from './resident-navigation';
+import {territoryGroundEdge} from './kingdom-territory-model';
+import {waterContains} from './island-resources';
+import {guildFieldActive} from './guild-field-model';
+/** A single first defence event, scheduled only while a player is near the developed island. */
+export function scoutQuarryDefence(d:IslandDevelopment,at:number){const q=d.adventurersGuild?.resourceQuest,o=q?.outpost;if(!d.steward.enabled||!q?.clearedAt||!o?.builtAt||q.attack||at<o.builtAt+quarryDefenceDelay||guildFieldActive(d.adventurersGuild?.field)||d.raid&&d.raid.phase!=='finished')return false;const angle=Math.atan2((q.point.z-700)/43,q.point.x/55),boxes=[islandHouse,islandHall,...d.projects.map(islandProjectBox),...citizenHomeSites(d)],route=[.6,-.6,.9,-.9].map(turn=>({x:Math.cos(angle+turn)*55*.82,z:700+Math.sin(angle+turn)*43*.82})).map(p=>territoryGroundEdge(p.x,p.z)<.85&&!waterContains(d.resources,p.x,p.z,2)&&!boxes.some(b=>Math.abs(b.x-p.x)<b.w/2+2&&Math.abs(b.z-p.z)<b.d/2+2)?residentPath(d,p,q.point):[]).find(path=>path.length>=2&&path.length<=96&&Math.hypot(path.at(-1)!.x-q.point.x,path.at(-1)!.z-q.point.z)<2);if(!route)return false;const enemies=[0,1].map(i=>{const p=pointOnResidentPath(route,i*.05);return {x:p.x,z:p.z,health:70,attackAt:0};});q.attack={id:q.id+':defence',scoutedAt:at,arriveAt:at+quarryWarningMs,deadline:at+quarryWarningMs+quarryBattleMs,occupiedAt:0,clearedAt:0,resumedAt:0,lastAt:at,path:route,enemies,guards:[],guardStrikes:0};d.steward.nextAt=at;return true;}
+/** Called from the existing bounded encounter clock, never resolving a fight by elapsed time. */
+export function observeQuarryDefence(d:IslandDevelopment,enemies:{x:number;z:number;health:number}[],at:number){const a=d.adventurersGuild?.resourceQuest?.attack;if(!a||a.clearedAt||at<a.scoutedAt||enemies.length!==2)return false;let changed=false;for(let i=0;i<2;i++){const e=enemies[i];if(!Number.isFinite(e.health)||e.health<0||!Number.isFinite(e.x)||!Number.isFinite(e.z))continue;const health=Math.min(a.enemies[i].health,Math.floor(e.health));if(health!==a.enemies[i].health||at-a.lastAt>=5000&&Math.hypot(e.x-a.enemies[i].x,e.z-a.enemies[i].z)>.1){a.enemies[i]={...a.enemies[i],x:e.x,z:e.z,health};changed=true;}}if(a.enemies.every(e=>e.health===0)){a.clearedAt=at;d.steward.nextAt=at;changed=true;}else if(at>=a.deadline&&!a.occupiedAt){a.occupiedAt=at;changed=true;}if(changed)a.lastAt=at;return changed;}
