@@ -1,0 +1,11 @@
+# Household-backed building suggestions
+
+The existing single Steward build suggestion now weighs settled household interests after food infrastructure, food storage, founding housing, active construction and protected payroll. Households do not place buildings, vote to spend treasury money or assign jobs. The owner chooses the suggested building's location; the existing Steward/builder production rules perform construction.
+
+Saved earned arrival evidence identifies craft, trade, adventure, safety or community interests. A home contributes one voice, represented by the most enthusiastic eligible adult's existing personality. Larger households do not receive additional voices. Homes must be built; visiting/unpacked households, future arrivals, children, moving residents and colony/outpost settlers cannot contribute. Existing saves without arrival evidence retain the previous suggestion behaviour.
+
+Only buildings supported by those interests AND equipped kingdom cards compete: workshops for craft, trade/hospitality for merchants, Guild/equipment for adventure, defence for safety, and shared services for community. Hall levels, policy unlocks, existing projects, iron/cloth supply prerequisites and ordinary food/payroll rules stay in force. The strongest support wins; personality breaks equal support, then building ID gives a stable tie-break. One compact card names the neighbours, building, reason, material costs and benefit.
+
+On the Steward home screen a valid household suggestion takes the existing policy/direction project display's place, instead of adding a competing construction card. Once placed, the normal active-construction suggestion wins. This uses existing building assets and the Place building action; no new approval step is introduced.
+
+Validation: 26 focused tests passed across household requests, build suggestions, settlement attraction and direction projects. Coverage includes one vote per home, policy/level/resource limits, food/wage/paused priorities, current blueprints, stable selection, save reload and read-only behaviour. A local browser rendered the real Steward build card, checked Ada's Lumberyard suggestion and sent exactly the existing lumberyard placement action. Production client/server builds passed. This is local rules/browser evidence; no live households or resources were seeded for the feature.

@@ -1,3 +1,5 @@
+import {householdBuildingIdeas} from './household-building-ideas';
+import {hallBuildingLock} from './hall-growth-model';
 import {townUpgradeComplete} from './town-upgrades-model';
 import {lumberyardOutcome} from './lumberyard-production';
 import {cottageBuilt,cottagePlaced,cottageUnlocked,hallBuilt,islandCottageSites,type IslandDevelopment} from './island-development';
@@ -35,7 +37,7 @@ const benefits:Record<string,string>={
  potions:'Brew potions from your herb supply.',
  school:'Teachers help residents learn practical skills.'
 };
-export type StewardBuildSuggestion={id:string;name:string;benefit:string;reason:string;wood:number;stone:number;state:'suggested'|'building';delivered?:number;total?:number};
+export type StewardBuildSuggestion={id:string;name:string;benefit:string;reason:string;wood:number;stone:number;state:'suggested'|'building';households?:{support:number;people:string[]};delivered?:number;total?:number};
 
 export function stewardBuildSuggestion(h:{wood?:number},d:IslandDevelopment,at:number):StewardBuildSuggestion|undefined{
  if(!hallBuilt(d)||!kingdomPopulation(d).total||d.kingdom.founding?.opening&&!d.kingdom.founding.opening.ack)return;
@@ -51,7 +53,7 @@ export function stewardBuildSuggestion(h:{wood?:number},d:IslandDevelopment,at:n
  if(sites.length||!d.steward.enabled||cash.arrears||cash.available<Math.max(24,cash.payroll*2+12))return;
  function building(id:string,reason:string):StewardBuildSuggestion|undefined{
   const type=islandBuildingTypes.find(t=>t.id===id);
-  if(!type||d.projects.some(p=>p.id===id)||d.hall.tier<requiredHallTier(id))return;
+  if(!type||d.projects.some(p=>p.id===id)||d.hall.tier<requiredHallTier(id)||hallBuildingLock(d,id))return;
   return {id,name:type.name,benefit:benefits[id]??type.benefit,reason,wood:type.wood,stone:type.stone,state:'suggested'};
  }
  const population=kingdomPopulation(d),food=kingdomFoodPlan(d),portions=d.meals+d.bread*2;
@@ -64,6 +66,7 @@ export function stewardBuildSuggestion(h:{wood?:number},d:IslandDevelopment,at:n
   return building('granary','More neighbours need a larger food store.');
  if(canPlanStartingCottage(d)&&startingCottageSupplies(h,d).ready)
   return {id:'home:new',name:'Neighbourhood Cottage',benefit:'Room for three neighbours.',reason:'Your first trade can help a new household settle here.',wood:30,stone:10,state:'suggested'};
+ if(portions>=food.meals){const idea=householdBuildingIdeas(d,at)[0];if(idea){const suggestion=building(idea.id,idea.reason);if(suggestion)return {...suggestion,households:{support:idea.support,people:idea.people}};}}
  const direction=directionDetails(directionFromCards(d.steward.cards));
  let guided:StewardBuildSuggestion|undefined;
  if(direction&&portions>=food.meals)for(const id of directionBuildings(direction.id,d.resources)){
