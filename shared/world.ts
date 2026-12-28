@@ -1,3 +1,4 @@
+import {ironreachRegion,ironreachHeight,ironreachWalkable} from './ironreach-layout';
 import {frontierRegion,frontierHeight,frontierWalkable} from './frontier-model';
 import {harbourBlocks,harbourMarketRoute} from './hearthgate-harbour';
 import {capitalTerrain,capitalBlocks,capitalApproach,capitalHarbourRoad} from './hearthgate-capital';
@@ -186,6 +187,7 @@ export function skyIslandEdge(x:number,z:number) {
 const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
 const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n));
 export function groundHeight(x: number, z: number) {
+ if(ironreachRegion(x,z))return ironreachHeight(x,z);
  if(frontierRegion(x,z))return frontierHeight(x,z);
  if(personalIslandRegion(x,z))return personalIslandHeight(x,z);
  if(skywreckRegion(x,z))return skywreckHeight(x,z);
@@ -233,6 +235,7 @@ export function standingHeight(x: number, z: number) {
   return dockSurface(x, z) ? Math.max(lake.level + 1.3, groundHeight(x, z)) : groundHeight(x, z);
 }
 export function walkable(x: number, z: number,vaultOpen=true,entranceOpen=true) {
+ if(ironreachRegion(x,z))return ironreachWalkable(x,z);
  if(frontierRegion(x,z))return frontierWalkable(x,z);
  if(personalIslandRegion(x,z))return personalIslandWalkable(x,z);
  if(skywreckRegion(x,z))return skywreckWalkable(x,z);

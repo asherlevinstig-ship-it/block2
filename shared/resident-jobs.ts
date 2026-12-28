@@ -1,3 +1,4 @@
+import {advanceIronreachCraft} from './ironreach';
 import {advanceQuarryBuilder} from './quarry-outpost';
 import {quarryMiningBonus,noteQuarryBonus} from './quarry-outpost-model';
 import {quarryThreatBlocked,noteQuarryReopenedDelivery} from './resource-threat-model';
@@ -125,7 +126,7 @@ export function advanceResidents(h:Owner,now=Date.now(),lodgeDemand?:number,merc
   else if(w.job==='gardener')advanceGarden(d,i,at);
   else if(w.job==='alchemist'){if(d.potions<d.potionTarget&&!(commissionJob(d.steward.enterprise?.kind)==='alchemist'&&d.herbs<2))advanceAlchemy(d,i,at);else advanceEnterpriseCraft(d,i,at);}
   else if(w.job==='tailor'){if(d.tailorOrder)advanceTailorOrder(d,i,at);else advanceEnterpriseCraft(d,i,at);}
-  else if(w.job==='smith'){if(d.smithOrder)advanceSmithOrder(d,i,at);else if(!advanceIronExpeditionCraft(d,i,at))advanceEnterpriseCraft(d,i,at);}
+  else if(w.job==='smith'){if(d.smithOrder)advanceSmithOrder(d,i,at);else if(!advanceIronExpeditionCraft(d,i,at)&&!advanceIronreachCraft(h,d,i,at))advanceEnterpriseCraft(d,i,at);}
   else if(w.job==='teacher'){productive=advanceSchoolWork(d,i,at);}
   else if(w.job==='innkeeper'){productive=advanceInnWork(d,at);}
   else if(w.job==='miller'||w.job==='baker'){advanceBreadWork(d,w.job,at);}

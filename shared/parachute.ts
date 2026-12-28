@@ -1,3 +1,4 @@
+import {ironreachAirspace} from './ironreach-layout';
 import {frontierAirspace} from './frontier-model';
 import {kingdomAtlas,kingdomSky,worldKingdomPoint} from './kingdom-atlas';
 import {starterMooring} from './kingdom-ferries';
@@ -69,7 +70,7 @@ export function advanceParachute(h:Parachutist,input:Input,dt:number){
  }
  if(h.flightStage==='landing')h.verticalSpeed=-3;
  if(updraft){h.verticalSpeed=8;h.flightStage='flight';if(h.flightPhaseTime>=0)h.flightPhaseTime=.6;}
- const open=(x:number,z:number)=>(frontierAirspace(x,z)||inFlightBounds(x,z)||kingdomSky(x,z))&&!skywreckSolid(x,h.flightY,z)&&!skyLookoutSolid(x,h.flightY,z)&&!indoors(x,z)&&!cloudrestFlightSolid(x,h.flightY,z)&&!galecrestSolid(x,h.flightY,z)&&!stormreachSolid(x,h.flightY,z)&&!(!walkable(x,z)&&standingHeight(x,z)>-10&&h.flightY<standingHeight(x,z)+6);
+ const open=(x:number,z:number)=>(ironreachAirspace(x,z)||frontierAirspace(x,z)||inFlightBounds(x,z)||kingdomSky(x,z))&&!skywreckSolid(x,h.flightY,z)&&!skyLookoutSolid(x,h.flightY,z)&&!indoors(x,z)&&!cloudrestFlightSolid(x,h.flightY,z)&&!galecrestSolid(x,h.flightY,z)&&!stormreachSolid(x,h.flightY,z)&&!(!walkable(x,z)&&standingHeight(x,z)>-10&&h.flightY<standingHeight(x,z)+6);
  const nx=h.x+h.velocityX*dt,nz=h.z+h.velocityZ*dt;
  if(open(nx,h.z))h.x=nx;else h.velocityX=0;
  if(open(h.x,nz))h.z=nz;else h.velocityZ=0;

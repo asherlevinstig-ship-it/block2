@@ -1,3 +1,6 @@
+import {ironreachAirspace} from './ironreach-layout';
+import {frontierAirspace} from './frontier-model';
+import {kingdomSky} from './kingdom-atlas';
 import {readHomeStorage} from './home-storage-model';
 import {inFlightBounds} from './world-extents';
 import {readOath,type Oath} from './allegiance-model';
@@ -21,7 +24,7 @@ export function readKitchen(raw?:unknown):KitchenBook{const r=raw as any,b:Kitch
  const oath=readOath(r?.oath);if(oath)b.oath=oath;
  if(r?.kindness)b.kindness=readKindness(r.kindness);
  if(r?.smith)b.smith=readSmith(r.smith);
- if(r?.dragon&&typeof r.dragon.name==='string'){const name=r.dragon.name.normalize('NFKC').trim().replace(/\s+/g,' ');if(name.length>=2&&name.length<=20&&/^[\p{L}\p{N} '\-]+$/u.test(name)&&/[\p{L}\p{N}]/u.test(name)){b.dragon={name,bond:readBond(r.dragon.bond)};b.dragon.lesson=readFirstFlight(r.dragon.lesson);if(typeof r.dragon.babyFollowing==='boolean')b.dragon.babyFollowing=r.dragon.babyFollowing;for(const key of ['giftAt','summonAt'] as const)if(typeof r.dragon[key]==='number'&&Number.isFinite(r.dragon[key])&&r.dragon[key]>0)b.dragon[key]=Math.floor(r.dragon[key]);const s=r.dragon.summoned;if(s&&typeof s.x==='number'&&typeof s.z==='number'&&Number.isFinite(s.x)&&Number.isFinite(s.z)&&inFlightBounds(s.x,s.z))b.dragon.summoned={x:s.x,z:s.z};}}
+ if(r?.dragon&&typeof r.dragon.name==='string'){const name=r.dragon.name.normalize('NFKC').trim().replace(/\s+/g,' ');if(name.length>=2&&name.length<=20&&/^[\p{L}\p{N} '\-]+$/u.test(name)&&/[\p{L}\p{N}]/u.test(name)){b.dragon={name,bond:readBond(r.dragon.bond)};b.dragon.lesson=readFirstFlight(r.dragon.lesson);if(typeof r.dragon.babyFollowing==='boolean')b.dragon.babyFollowing=r.dragon.babyFollowing;for(const key of ['giftAt','summonAt'] as const)if(typeof r.dragon[key]==='number'&&Number.isFinite(r.dragon[key])&&r.dragon[key]>0)b.dragon[key]=Math.floor(r.dragon[key]);const s=r.dragon.summoned;if(s&&typeof s.x==='number'&&typeof s.z==='number'&&Number.isFinite(s.x)&&Number.isFinite(s.z)&&(inFlightBounds(s.x,s.z)||frontierAirspace(s.x,s.z)||ironreachAirspace(s.x,s.z)||kingdomSky(s.x,s.z)))b.dragon.summoned={x:s.x,z:s.z};}}
  if(r?.rest&&Number.isInteger(r.rest.bed)&&r.rest.bed>0&&Number.isInteger(r.rest.cell)&&r.rest.cell>=0&&r.rest.cell<16&&Number.isInteger(r.rest.rotation)&&r.rest.rotation>=0&&r.rest.rotation<4&&['at','x','z','standX','standZ','hitAt','swingAt'].every(k=>typeof r.rest[k]==='number'&&Number.isFinite(r.rest[k]))&&r.rest.at>0)b.rest={...(r.rest.kind==='chair'?{kind:'chair' as const}:{}),bed:r.rest.bed,cell:r.rest.cell,rotation:r.rest.rotation,at:r.rest.at,x:r.rest.x,z:r.rest.z,standX:r.rest.standX,standZ:r.rest.standZ,hitAt:r.rest.hitAt,swingAt:r.rest.swingAt};
  if(['choose','later','fishing','dragon','sword','done'].includes(r?.adventure))b.adventure=r.adventure;
  if(['craft','place','done'].includes(r?.homeSetup))b.homeSetup=r.homeSetup;
