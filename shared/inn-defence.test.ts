@@ -148,3 +148,21 @@ test('a stale Ready estimate is recalculated before dispatch and a held request 
 test('raid result reports recovered guard health but preserves an actual fresh injury',async()=>{
  for(const fresh of [false,true]){const x=await deployed(),now=x.m.arriveAt+1000;raid(x.host,'finished');edit(x.donor,d=>{const w=d.residents.find(w=>w.id===x.m.guards[0].resident)!;w.guard={health:fresh?70:36,hurtAt:fresh?now:1,recoverAt:fresh?now+120000:1};});await advanceDefenceContracts(x.parties,new Set(),save,now+1);const c=islandDevelopment(x.donor.hero).inn!.defence!.contract!;assert.equal(c.guards![0].health,fresh?70:120);assert.equal(c.paid,0,'health reporting does not award a combat reward');}
 });
+
+
+test('full assault: real patrols and ordinary combat protect supplies, pay Mara once and return her home',async()=>{
+ const x=await deployed(),start=x.m.arriveAt-50000;edit(x.host,d=>{d.residents[1].job='rest';d.raid!.phase='approach';d.raid!.phaseAt=start;d.raid!.startedAt=start;});
+ const o=kingdomOrigin(x.host.slot);x.host.hero.x=o.x+40;x.host.hero.z=o.z-40;
+ const combat=new CrownwoodCombat([]),locks=new Set<string>(),patrols=new KingdomGuardPatrols(),room:any={state:{players:new Map([['observer',x.host.hero]]),goblins:[]},combat,clients:[]},manager=new KingdomAirshipRaids(room,()=>({}),locks,save);let end=0;
+ for(let t=start;t<=start+600000;t+=100){
+  patrols.update(x.host,[],t,undefined,manager.threats(x.host.id));patrols.update(x.donor,[],t);
+  const mission=islandDevelopment(x.donor.hero).alliances.reinforcements!.missions.find(m=>m.id===x.m.id)!;
+  if(['deployed','return-boarding'].includes(reinforcementPhase(mission,t)))patrols.update(x.host,[],t,{owner:x.donor,mission},manager.threats(x.host.id));
+  combat.update(new Map(),t,.1);
+  if((t-start)%1000===0){await manager.tick(x.parties,patrols.actors,t);await advanceDefenceContracts(x.parties,locks,save,t);await advanceReinforcements(x.parties,locks,save,t);}
+  if(islandDevelopment(x.donor.hero).alliances.reinforcements!.missions.find(m=>m.id===x.m.id)!.state==='returned'){end=t;break;}
+ }
+ const host=islandDevelopment(x.host.hero),donor=islandDevelopment(x.donor.hero),c=donor.inn!.defence!.contract!;
+ console.log('FULL_ASSAULT_RESULT',JSON.stringify({end,phase:host.raid!.phase,strikes:c.strikes,paid:c.paid,lostWood:host.raid!.lostWood,lostStone:host.raid!.lostStone,guardHits:host.raid!.report?.guardStrikes,returned:donor.alliances.reinforcements!.missions[0].state}));
+ assert(end,'Mara returns on normal transport clocks');assert.equal(host.raid!.phase,'finished');assert(c.strikes>0,'Mara lands real server-owned combat hits');assert(host.raid!.report!.guardStrikes>c.strikes,'local guard also lands real hits');assert(host.raid!.members.every(m=>m.dead),'all three ordinary raiders are defeated');assert.equal(host.raid!.lostWood,0);assert.equal(host.raid!.lostStone,0);assert.equal(c.paid,24);assert.equal(donor.economy.ledger.filter(e=>e.kind==='allied-service').length,1);assert.equal(locks.size,0);
+});
