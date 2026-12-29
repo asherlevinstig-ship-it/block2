@@ -143,7 +143,7 @@ export class CrownwoodCombat {
   hitRaidEnemy(index:number,amount:number,from:Point,now:number){const g=this.goblins[index];if(!this.raidControllers.has(index)||!g?.health)return;g.health=Math.max(0,g.health-amount);g.hitEvent=this.event('impact',g,from,now,amount,'guard-strike',{defeated:g.health===0,reaction:g.health===0?'defeat':'light'});if(!g.health)this.phase(g,'down',now);}
   private miningEnemies=new Set<number>();
   addMiningEnemy(enemy:Goblin,home:Point){const index=this.goblins.length;this.goblins.push(enemy);this.homes.push(home);this.miningEnemies.add(index);return index;}
-  resetMiningEnemy(index:number,home:Point,active:boolean,at:number){if(!this.miningEnemies.has(index))return;this.homes[index]=home;Object.assign(this.goblins[index],newGoblin(home,'wolf'),active?{}:{health:0,phase:'down',changedAt:at});this.contributors.delete(index);this.lootCredits.delete(index);this.attackCount.delete(index);this.decay.clear(index);this.shadows.forgetFight(index);}
+  resetMiningEnemy(index:number,home:Point,active:boolean,at:number){this.raidDefeatParticipants.delete(index);if(!this.miningEnemies.has(index))return;this.homes[index]=home;Object.assign(this.goblins[index],newGoblin(home,'wolf'),active?{}:{health:0,phase:'down',changedAt:at});this.contributors.delete(index);this.lootCredits.delete(index);this.attackCount.delete(index);this.decay.clear(index);this.shadows.forgetFight(index);}
   dungeonDamageScale=1;
   readonly rescue:SkyRescue;readonly prisms=new PrismaticLures();readonly weaverTrial:WeaverTrial;
   readonly vault=new VaultEncounter();
@@ -177,6 +177,8 @@ export class CrownwoodCombat {
   private readonly dodges = new Map<string, Input>();
   private readonly lootCredits=new Map<number,Map<string,LootCredit>>();
   private readonly contributors = new Map<number, Map<string, number>>();
+  private raidDefeatParticipants=new Map<number,{id:string;at:number}[]>();
+  raidParticipants(index:number){return [...(this.raidDefeatParticipants.get(index)??[]),...[...(this.contributors.get(index)??new Map<string,number>())].map(([id,at])=>({id,at}))];}
   private readonly attackCount = new Map<number,number>();
   private readonly decay=new DecayMarks();
   private readonly poise=new EnemyPoise();
@@ -413,6 +415,7 @@ export class CrownwoodCombat {
   }
 
   private defeatEnemy(index:number,players:ReadonlyMap<string,CombatHero>,now:number){if(isRescueRaider(this.goblins[index])){this.phase(this.goblins[index],'down',now);this.rescue.defeated(index,this.contributors.get(index)??new Map(),players,now);this.contributors.delete(index);this.lootCredits.delete(index);this.poise.clear(index);this.decay.clear(index);return;}if(isWeaverEnemy(this.goblins[index])){this.phase(this.goblins[index],'down',now);this.contributors.delete(index);this.lootCredits.delete(index);return;}const goblin=this.goblins[index],guardian=goblin.kind==='guardian',contributors=this.contributors.get(index)??new Map<string,number>(),credits=this.lootCredits.get(index)??new Map<string,LootCredit>();
+        if(this.raidControllers.has(index))this.raidDefeatParticipants.set(index,[...contributors].filter(([id,at])=>{const h=players.get(id);return h&&h.health>0&&now-at<=20000&&distance(h,goblin)<=36;}).map(([id,at])=>({id,at})));
         this.phase(goblin,'down',now);this.shadows.defeated(index,goblin,[...contributors].filter(([id,at])=>{const h=players.get(id);return h&&now-at<=20000&&distance(h,goblin)<=36;}).map(([id])=>id),players,now);
         if(isPathTrialEnemy(goblin)){this.pathTrial.killed(goblin,contributors.keys(),players,now);this.contributors.delete(index);this.lootCredits.delete(index);this.poise.clear(index);this.decay.clear(index);return;}
         if(this.fullCamp&&index===0)this.shipmentVictories.push({ids:[...contributors].filter(([id,at])=>{const h=players.get(id);return h&&h.health>0&&now-at<=20000&&distance(h,goblin)<=36;}).map(([id])=>id),at:now});

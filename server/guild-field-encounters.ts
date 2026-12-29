@@ -1,3 +1,4 @@
+import {observeVisitorCommission} from '../shared/visitor-commission';
 import {postQuarryThreat,quarryCampView,observeQuarryCamp} from '../shared/resource-threat';
 import {scoutQuarryDefence,observeQuarryDefence} from '../shared/quarry-defence';
 import {quarryDefenceActive,type QuarryDefence} from '../shared/quarry-defence-model';
@@ -44,9 +45,10 @@ export class GuildFieldEncounters{
    }else{this.room.combat.resetMiningEnemy(s.indices[i],point,true,at);Object.assign(this.room.combat.goblins[s.indices[i]],{health:e.health,trail:'guild-field:'+f.id});}
   }return s;
  }
+ private commission(s:Slot,d:IslandDevelopment,at:number,visitorKingdoms:Map<string,string>){if(!d.visitorCommissions?.active)return false;const actual=s.indices.map(i=>this.room.combat.goblins[i]),participants=s.indices.flatMap(i=>this.room.combat.raidParticipants(i)).flatMap((v:{id:string;at:number})=>{const kingdom=visitorKingdoms.get(v.id);return kingdom?[{kingdom,at:v.at}]:[];});return observeVisitorCommission(d,s.id,participants,actual.every(e=>e.health<=0),at);}
  /** Navigation reads these same shared wolves; no parallel simulated monster actors. */
  threats(kingdom:string){return this.slots.filter(s=>s.active&&s.kingdom===kingdom&&s.approach&&!s.approach.clearedAt).flatMap(s=>s.indices.flatMap(index=>{const e=this.room.combat.goblins[index];return e.health>0?[{id:'quarry-wolf:'+index,x:e.x,z:e.z,health:e.health}]:[];}));}
- async tick(parties:GuildParty[],at:number,guards=new Map<string,any>()){
+ async tick(parties:GuildParty[],at:number,guards=new Map<string,any>(),visitorKingdoms=new Map<string,string>()){
   this.guards=guards;let processed=0,failed=0,changed=0;const keys=new Set(parties.map(p=>p.key));for(const key of this.nextTry.keys())if(!keys.has(key))this.nextTry.delete(key);
   const active=new Set(parties.flatMap(p=>{if(!p.hero.combatLoot?.includes('"adventurersGuild"'))return [];const d=islandDevelopment(p.hero),f=d.adventurersGuild?.field,camp=quarryCampView(d,at);return [...(guildFieldActive(f)?[p.key+'|'+(f!.resourceQuest??f!.id)]:[]),...(camp?[p.key+'|'+camp.id]:[])];}));
   for(const s of this.slots)if(s.active&&!active.has(s.key+'|'+s.id)){s.active=false;for(const i of s.indices){this.room.combat.goblins[i].health=0;this.room.combat.goblins[i].phase='down';}}
@@ -58,7 +60,7 @@ export class GuildFieldEncounters{
    const observe=(enemies:{x:number;z:number;health:number}[])=>observeQuarryDefence(d,enemies,at)||observeQuarryCamp(d,enemies,at);
    if(!hasField&&!near){
     const sleeping=this.slots.find(s=>s.active&&s.key===p.key);
-    if(sleeping&&camp){processed++;this.locks.add(p.key);try{const actual=sleeping.indices.map(i=>{const e=this.room.combat.goblins[i];return {x:e.x-origin.x,z:e.z-origin.z+700,health:e.health};});if(observe(actual)){const draft={...p.hero,combatLoot:JSON.stringify({...readCombatLoot(p.hero.combatLoot),island:d})};await this.save([[p.key,draft]]);p.hero.combatLoot=draft.combatLoot;changed++;}sleeping.active=false;for(const i of sleeping.indices){this.room.combat.goblins[i].health=0;this.room.combat.goblins[i].phase='down';}}catch{failed++;}finally{this.locks.delete(p.key);}}continue;
+    if(sleeping&&camp){processed++;this.locks.add(p.key);try{const actual=sleeping.indices.map(i=>{const e=this.room.combat.goblins[i];return {x:e.x-origin.x,z:e.z-origin.z+700,health:e.health};});const observed=observe(actual),credited=this.commission(sleeping,d,at,visitorKingdoms);if(observed||credited){const draft={...p.hero,combatLoot:JSON.stringify({...readCombatLoot(p.hero.combatLoot),island:d})};await this.save([[p.key,draft]]);p.hero.combatLoot=draft.combatLoot;changed++;}sleeping.active=false;for(const i of sleeping.indices){this.room.combat.goblins[i].health=0;this.room.combat.goblins[i].phase='down';}}catch{failed++;}finally{this.locks.delete(p.key);}}continue;
    }
    if(!running&&this.slots.filter(s=>s.active).length>=4)continue;processed++;this.locks.add(p.key);
    try{
@@ -74,6 +76,7 @@ export class GuildFieldEncounters{
      guardHits=stepQuarryGuards(d,p.id,origin,remaining,guards,at);dirty=guardHits.length>0||dirty;
      if(f?.resourceQuest||quarryDefenceActive(d,at))dirty=observe(remaining)||dirty;
     }
+    if(slot)dirty=this.commission(slot,d,at,visitorKingdoms)||dirty;
     if(!dirty)continue;
     const draft={...p.hero,combatLoot:JSON.stringify({...readCombatLoot(p.hero.combatLoot),island:d})};await this.save([[p.key,draft]]);p.hero.combatLoot=draft.combatLoot;changed++;
     view=this.view(d,at);
