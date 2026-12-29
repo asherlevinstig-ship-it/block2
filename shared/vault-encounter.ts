@@ -65,9 +65,9 @@ export class VaultEncounter{
   for(const h of players.values()){h.vaultOpen=this.state.status==='cleared';h.vaultEntranceOpen=this.state.entrance.status==='cleared';}
   return reset;
  }
- update(e:Goblin,index:number,players:ReadonlyMap<string,CombatHero>,now:number,dt:number,move:(p:Point,speed:number)=>void,damage:(id:string,h:CombatHero,amount:number)=>void,dodged:(id:string,h:CombatHero)=>void,isDodging:(h:CombatHero)=>boolean,attack:(point:Point,blocked:boolean)=>void,homeOverride?:Point){
+ update(e:Goblin,index:number,players:ReadonlyMap<string,CombatHero>,now:number,dt:number,move:(p:Point,speed:number)=>void,damage:(id:string,h:CombatHero,amount:number)=>void,dodged:(id:string,h:CombatHero)=>void,isDodging:(h:CombatHero)=>boolean,attack:(point:Point,blocked:boolean)=>void,homeOverride?:Point,override?:{arena:(p:Point)=>boolean;active:boolean}){
   if(!e.health||e.phase==='down')return;
-  const home=homeOverride??vaultSentinels.find(s=>s.kind===e.kind)!,roomId=chamberForEnemy(e),arena=(p:Point)=>e.kind==='vault-gatekeeper'?inEntranceArena(p):roomId?inChamber(roomId,p):inVaultArena(p),active=e.kind==='vault-gatekeeper'?this.state.entrance.status==='active':roomId?this.state.status==='cleared'&&this.state.rooms[roomId].status==='active':this.state.status==='active';
+  const home=homeOverride??vaultSentinels.find(s=>s.kind===e.kind)!,roomId=chamberForEnemy(e),arena=(p:Point)=>override?override.arena(p):e.kind==='vault-gatekeeper'?inEntranceArena(p):roomId?inChamber(roomId,p):inVaultArena(p),active=override?override.active:e.kind==='vault-gatekeeper'?this.state.entrance.status==='active':roomId?this.state.status==='cleared'&&this.state.rooms[roomId].status==='active':this.state.status==='active';
   if(e.kind==='vault-revenant'){this.crypt.update(e,players,active,home,now,dt,move,damage,dodged,isDodging,attack);return;}
   if(e.kind==='vault-archon'){this.guardian.update(e,players,active,now,dt,move,damage,dodged,isDodging,attack,home);return;}
   const eligible=[...players].filter(([,h])=>h.health>0&&(!h.rideMode||h.rideMode==='off')&&arena(h));
