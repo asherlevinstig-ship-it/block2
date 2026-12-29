@@ -1,3 +1,4 @@
+import {visitorEscortOffer} from './visitor-escort';
 import {visitorProject,recordVisitorHelp} from './visitor-help';
 import {islandDevelopment,readIslandDevelopment,type IslandDevelopment} from './island-development';
 import {readCombatLoot} from './combat-loot';
@@ -19,9 +20,9 @@ function ledger(d:IslandDevelopment,at:number,kind:'visitor-reward'|'visitor-ref
 function write(h:{combatLoot:string},d:IslandDevelopment){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}
 const supported=['wood','stone','meals','vegetables','herbs','grain']as const;
 /** Exactly one funded job, from a real encounter or present supply shortage. */
-export function visitorCommissionOffer(h:{wood:number;combatLoot:string},d:IslandDevelopment,at:number):CommissionOffer|undefined{
+export function visitorCommissionOffer(h:{wood:number;combatLoot:string},d:IslandDevelopment,at:number,visitorId?:string):CommissionOffer|undefined{
  if(!d.steward.enabled||!d.hall.builtAt||d.hall.builtAt>at||d.hall.wood<30||d.visitorCommissions?.active)return;
- const budget=funds(d),q=quarryEncounter(d,at),expanded=frontierParcels.some(p=>d.territory.claims.some(c=>c.id===p.id&&c.claimedAt<=at));
+ const budget=funds(d),escort=visitorEscortOffer(d,visitorId,at,budget);if(escort)return escort;const q=quarryEncounter(d,at),expanded=frontierParcels.some(p=>d.territory.claims.some(c=>c.id===p.id&&c.claimedAt<=at));
  if(q&&q.enemies.some(e=>e.health>0)&&budget>=20&&ownedLandEdge(d,q.point.x,q.point.z)<.9&&d.visitorCommissions?.last?.id!==q.id)return {id:q.id,kind:'quarry',title:'Clear the quarry wolves',reason:'Let residents return to '+q.name,point:{...q.point},reward:20,quantity:2,target:q.id};
  const needs=contractNeeds(h,d,at).filter(n=>supported.includes(n.good as any)&&n.missing>0);
  for(const need of needs){const good=need.good as NonNullable<VisitorCommission['good']>,price=good==='wood'||good==='stone'?2:good==='meals'?5:3,quantity=Math.min(expanded?8:4,need.missing,Math.floor(budget/price));if(!quantity)continue;
@@ -32,9 +33,9 @@ export function visitorCommissionOffer(h:{wood:number;combatLoot:string},d:Islan
   return {id,kind:'supply',title:'Bring '+quantity+' '+(marketGoods.find(g=>g.id===good)?.name??good),reason:need.reason,point:{...point},reward:quantity*price,quantity,good,target,...(visitorProject(d,need.project)?{project:visitorProject(d,need.project)}:{})};
  }
 }
-export function publicVisitorCommission(h:{wood:number;combatLoot:string},d:IslandDevelopment,at:number):PublicVisitorCommission|undefined{
- const a=d.visitorCommissions?.active;if(a){if(at>=a.expiresAt)return;const {acceptedBy,acceptedName,expiresAt,contributedAt,clearedAt,acceptedAt,...offer}=a;return {...offer,state:'active',acceptedBy,acceptedName,expiresAt,ready:a.kind==='quarry'?!!clearedAt:undefined};}
- const offer=visitorCommissionOffer(h,d,at);return offer?{...offer,state:'open'}:undefined;
+export function publicVisitorCommission(h:{wood:number;combatLoot:string},d:IslandDevelopment,at:number,visitorId?:string):PublicVisitorCommission|undefined{
+ const a=d.visitorCommissions?.active;if(a){if(at>=a.expiresAt)return;const {acceptedBy,acceptedName,expiresAt,contributedAt,clearedAt,acceptedAt,...offer}=a;return {...offer,state:'active',acceptedBy,acceptedName,expiresAt,ready:a.kind==='quarry'?!!clearedAt:a.kind==='escort'?a.escort?.phase==='delivered'&&!!contributedAt:undefined};}
+ const offer=visitorCommissionOffer(h,d,at,visitorId);return offer?{...offer,state:'open'}:undefined;
 }
 export function expireVisitorCommission(d:IslandDevelopment,at:number){const b=d.visitorCommissions,a=b?.active;if(!a||at<a.expiresAt||d.economy.treasury>4294967295-a.reward)return false;d.economy.treasury+=a.reward;ledger(d,at,'visitor-refund',a.reward,'Expired visitor job');delete b!.active;return true;}
 /** Only authoritative encounter damage evidence calls this, never a client completion packet. */
@@ -48,17 +49,19 @@ export function visitorCommissionAction(visitor:Hero,host:Hero,visitorId:string,
  const book:VisitorCommissionBook=d.visitorCommissions??={},a=book.active;
  if(p?.action==='accept'){
   if(!dock)return fail('Accept the visitor job at the public mooring.');
-  const offer=visitorCommissionOffer(host,d,at);if(!offer||offer.id!==p.id||offer.reward!==p.reward)return fail('That job changed or another visitor took it. Check the dock board.');
+  const offer=visitorCommissionOffer(host,d,at,visitorId);if(!offer||offer.id!==p.id||offer.reward!==p.reward)return fail('That job changed or another visitor took it. Check the dock board.');
   d.economy.treasury-=offer.reward;ledger(d,at,'visitor-reward',offer.reward,'Visitor job reward reserved');book.active={...offer,acceptedBy:visitorId,acceptedName:(visitor.name??'Visitor').slice(0,40),acceptedAt:at,expiresAt:at+900000,contributedAt:0,clearedAt:0};d.visitorCommissions=book;write(host,d);return {ok:true as const,message:'Job accepted · '+offer.reward+' gold reserved. You have 15 minutes.'};
  }
  if(!a||a.id!==p?.id||a.acceptedBy!==visitorId)return fail('Accept this job before turning it in.');
- if(p.action==='cancel'){
+ if(p.action==='cancel'){if(a.kind==='escort'&&a.escort?.phase==='defending')return fail('The shipment is under attack. Finish protecting it first.');
   if(!dock)return fail('Return to the public mooring to cancel.');if(d.economy.treasury>4294967295-a.reward)return fail('The kingdom treasury is full. Your reward remains reserved.');d.economy.treasury+=a.reward;ledger(d,at,'visitor-refund',a.reward,'Cancelled visitor job');delete book.active;write(host,d);return {ok:true as const,message:'Job cancelled. The unused reward returned to the kingdom.'};
  }
  if(p.action!=='complete')return fail('Choose a visitor job action.');
  if(visitor.gold>4294967295-a.reward)return fail('Your gold pouch is full.');
  let result='';
- if(a.kind==='quarry'){
+ if(a.kind==='escort'){
+  if(!dock)return fail('Return to the public mooring to collect your escort reward.');if(a.escort?.phase!=='delivered'||!a.escort.deliveredAt||!a.contributedAt)return fail('Help stop the raiders and wait for the paid shipment to arrive safely.');result=a.escort.quantity+' '+(marketGoods.find(g=>g.id===a.escort!.good)?.name??'supplies')+' arrived safely · Shipment protected';
+ }else if(a.kind==='quarry'){
   if(!dock)return fail('Return to the public mooring to collect your reward.');if(!a.contributedAt||!a.clearedAt)return fail('Help defeat the quarry wolves after accepting this job.');result='Quarry cleared · Residents can gather safely';
  }else{
   if(Math.hypot(visitor.x-a.point.x,visitor.z-a.point.z)>5)return fail('Bring the supplies to the marked delivery point.');

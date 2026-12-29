@@ -1,0 +1,11 @@
+import {contractGoods,type ContractCargo,type ContractGood} from './kingdom-contracts-model';
+export type VisitorEscort={cargo:number;supplier:string;good:ContractGood;quantity:number;departAt:number;arriveAt:number;landing:{x:number;z:number};phase:'approach'|'defending'|'cleared'|'delivered';startedAt:number;lastAt:number;deliveredAt:number;integrity:number;enemies:{x:number;z:number;health:number;attackAt:number}[]};
+const n=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>=0;
+export function readVisitorEscort(r:any):VisitorEscort|undefined{
+ const point=(p:any)=>Number.isFinite(p?.x)&&Math.abs(p.x)<=100&&Number.isFinite(p?.z)&&Math.abs(p.z-700)<=100;
+ if(!r||!n(r.cargo)||!r.cargo||typeof r.supplier!=='string'||!/^[a-f0-9]{24}$/i.test(r.supplier)||!contractGoods.includes(r.good)||!n(r.quantity)||r.quantity<1||r.quantity>8||!n(r.departAt)||!n(r.arriveAt)||r.arriveAt<=r.departAt||r.arriveAt-r.departAt>600000||!point(r.landing)||!['approach','defending','cleared','delivered'].includes(r.phase)||!['startedAt','lastAt','deliveredAt','integrity'].every(k=>n(r[k]))||r.integrity>100||!Array.isArray(r.enemies)||r.enemies.length!==2||r.enemies.some((e:any)=>!point(e)||!n(e.health)||e.health>56||!n(e.attackAt))||['cleared','delivered'].includes(r.phase)&&r.enemies.some((e:any)=>e.health>0)||r.phase==='delivered'&&(!r.deliveredAt||r.deliveredAt<r.arriveAt)||r.phase==='defending'&&!r.startedAt)return;
+ return {cargo:r.cargo,supplier:r.supplier,good:r.good,quantity:r.quantity,departAt:r.departAt,arriveAt:r.arriveAt,landing:{...r.landing},phase:r.phase,startedAt:r.startedAt,lastAt:r.lastAt,deliveredAt:r.deliveredAt,integrity:r.integrity,enemies:r.enemies.map((e:any)=>({x:e.x,z:e.z,health:e.health,attackAt:e.attackAt}))};
+}
+export function escortMatches(e:VisitorEscort|undefined,c:ContractCargo|undefined){return !!e&&!!c&&e.cargo===c.id&&e.supplier===c.supplier&&e.good===c.good&&e.quantity===c.quantity&&e.departAt===c.departAt&&e.arriveAt===c.arriveAt;}
+/** The paid shipment waits to unload while its accepted escort encounter is unresolved. */
+export function escortHoldsCargo(active:{kind:string;escort?:VisitorEscort}|undefined,c:ContractCargo){return active?.kind==='escort'&&escortMatches(active.escort,c)&&['approach','defending'].includes(active.escort!.phase);}
