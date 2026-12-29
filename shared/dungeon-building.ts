@@ -39,9 +39,9 @@ export function dungeonPieceReason(pieces:DungeonPiece[],kind:string,x:number,z:
 }
 /** Validated encounter spawns from the immutable run layout. Boss entries replace their default spawn. */
 export function dungeonEncounterSpawns(layout:DungeonPiece[]){
- const spawns=[{kind:'vault-warden' as string,x:-4,z:238,rotation:0},{kind:'vault-channeler' as string,x:5,z:227,rotation:0},{kind:'vault-archon' as string,x:0,z:191,rotation:0},{kind:'vault-gatekeeper' as string,x:0,z:258,rotation:0}];
+ const spawns=[{kind:'vault-warden' as string,x:-4,z:238,rotation:0},{kind:'vault-channeler' as string,x:5,z:227,rotation:0},{kind:'vault-archon' as string,x:0,z:191,rotation:0},{kind:'vault-gatekeeper' as string,x:0,z:258,rotation:0},{kind:'vault-revenant' as string,x:34,z:231,rotation:0}];
  const accepted:DungeonPiece[]=[];
- for(const p of layout){if(p.stored)continue;const t=dungeonEnemyItem(p.kind);if(!t)continue;if(dungeonPieceReason(accepted,p.kind,p.x,p.z,p.rotation))continue;accepted.push(p);const spawn={kind:t.enemy,x:p.x,z:p.z,rotation:p.rotation};const index=t.boss?spawns.findIndex(v=>v.kind===t.enemy):-1;if(index>=0)spawns[index]=spawn;else spawns.push(spawn);}
+ for(const p of layout){if(p.stored)continue;const t=dungeonEnemyItem(p.kind);if(!t)continue;if(dungeonPieceReason(accepted,p.kind,p.x,p.z,p.rotation))continue;accepted.push(p);const spawn={kind:t.enemy,x:p.x,z:p.z,rotation:p.rotation};const index=t.boss||t.enemy==='vault-revenant'?spawns.findIndex(v=>v.kind===t.enemy):-1;if(index>=0)spawns[index]=spawn;else spawns.push(spawn);}
  return spawns;
 }
 /** Called only by the authenticated owner workshop handler, never by expedition clients. */

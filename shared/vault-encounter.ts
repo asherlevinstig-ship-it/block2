@@ -17,7 +17,7 @@ export const isDungeonEnemy=(e:{kind:string})=>e.kind==='vault-gatekeeper'||isVa
 export const inVaultArena=(p:Point)=>Math.abs(p.x)<14.4&&p.z>219.6&&p.z<251;
 export const vaultWindup=(e:{kind:string;strike:string})=>e.kind==='vault-gatekeeper'?(e.strike==='sweep'?2000:1700):e.kind==='vault-archon'?guardianWindup(e):e.kind==='vault-wisp'?1550:e.kind==='vault-revenant'?cryptWindup(e):e.kind==='vault-channeler'?1800:e.strike==='sweep'?1600:1400;
 export const vaultRecovery=(e:{kind:string;trail?:string;strike?:string})=>e.kind==='vault-gatekeeper'?2400:e.kind==='vault-archon'?guardianRecovery(e):e.kind==='vault-wisp'?1600:e.kind==='vault-revenant'?cryptRecovery({strike:e.strike??''}):e.kind==='vault-channeler'?1800:2100;
-export type VaultState={round:number;status:'idle'|'active'|'cleared';startedAt:number;clearedAt:number;entrance:ChamberState;archive:ArchiveState;rooms:Record<ChamberId,ChamberState>};
+export type VaultState={sides?:{enabled:true;wards:Record<string,number>};round:number;status:'idle'|'active'|'cleared';startedAt:number;clearedAt:number;entrance:ChamberState;archive:ArchiveState;rooms:Record<ChamberId,ChamberState>};
 export const newVaultState=():VaultState=>({round:1,status:'idle',startedAt:0,clearedAt:0,entrance:newChamberState(),archive:newArchiveState(),rooms:{archive:newChamberState(),crypt:newChamberState(),sanctum:newChamberState()}});
 export function readVaultState(raw:string|undefined):VaultState{try{const s=JSON.parse(raw??'');if(s&&Number.isFinite(s.round)&&['idle','active','cleared'].includes(s.status)&&Number.isFinite(s.clearedAt))return {...s,entrance:s.entrance??newChamberState(),archive:s.archive??newArchiveState(),rooms:{archive:s.rooms?.archive??newChamberState(),crypt:s.rooms?.crypt??newChamberState(),sanctum:s.rooms?.sanctum??newChamberState()}};}catch{}return newVaultState();}
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -25,6 +25,12 @@ const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 export class VaultEncounter{
  rewards=true;
+ enableSideChallenges(){this.state.sides??={enabled:true,wards:{}};}
+ sideMask(){return (this.state.rooms.archive.status==='cleared'?1:0)|(this.state.rooms.crypt.status==='cleared'?2:0);}
+ sideContributorIds(id:ChamberId){return [...(this.roomContributors.get(id)??[])];}
+ sideDamageMultiplier(e:{kind:string}){return this.state.sides?.enabled&&this.state.rooms.crypt.status==='cleared'&&e.kind==='vault-archon'?1.15:1;}
+ absorbSideWard(id:string,source:{kind?:string},amount:number){const side=this.state.sides;if(!side?.enabled||this.state.rooms.archive.status!=='cleared'||source.kind!=='vault-archon')return {remaining:amount,absorbed:0};const remaining=side.wards[id]??20,absorbed=Math.min(remaining,Math.max(0,amount));side.wards[id]=remaining-absorbed;return {remaining:amount-absorbed,absorbed};}
+
  readonly archive=new ArchiveExploration();
  private guardian=new SanctumGuardian();private crypt=new CryptDuel();private entranceRetreat:number|undefined;private entranceReset=false;
  takeEntranceReset(){const reset=this.entranceReset;this.entranceReset=false;return reset;}
