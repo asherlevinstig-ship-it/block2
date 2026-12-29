@@ -1,0 +1,70 @@
+{
+  "character": "Hall Growth Trial",
+  "mode": "live-sdk-normal-inputs",
+  "at": "2026-12-29T21:19:25.713Z",
+  "waves": [
+    {
+      "phase": "warning",
+      "wave": 1,
+      "remaining": 1
+    },
+    {
+      "phase": "active",
+      "wave": 1,
+      "remaining": 1
+    },
+    {
+      "phase": "warning",
+      "wave": 2,
+      "remaining": 1
+    },
+    {
+      "phase": "active",
+      "wave": 2,
+      "remaining": 1
+    },
+    {
+      "phase": "warning",
+      "wave": 3,
+      "remaining": 1
+    },
+    {
+      "phase": "active",
+      "wave": 3,
+      "remaining": 1
+    },
+    {
+      "phase": "chest",
+      "wave": 3,
+      "remaining": 0
+    },
+    {
+      "phase": "claimed",
+      "wave": 3,
+      "remaining": 0
+    }
+  ],
+  "earlyClaimsRejected": 3,
+  "claimMessagesSent": 3,
+  "before": {
+    "gold": 120,
+    "scrap": 0,
+    "baseGold": 28,
+    "baseScrap": 2,
+    "id": "63ead8d2-4ed2-4e87-a339-d2505bff7027"
+  },
+  "after": {
+    "gold": 188,
+    "scrap": 6
+  },
+  "bonus": {
+    "gold": 40,
+    "scrap": 4
+  },
+  "persisted": {
+    "gold": 188,
+    "scrap": 6,
+    "matchingReceipts": 1,
+    "gateClosed": true
+  }
+}
