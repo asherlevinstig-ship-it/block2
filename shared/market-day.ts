@@ -1,3 +1,4 @@
+import {dungeonBreakShelter} from './dungeon-threat-model';
 import {raidShelter} from './kingdom-raid-model';
 import type {IslandDevelopment} from './island-development';
 import {islandDevelopment} from './island-development';
@@ -16,7 +17,7 @@ export function marketDayBlock(d:IslandDevelopment,at:number){
  if(!built('airship-dock'))return 'Build an Airship Dock.';
  if(d.meals+d.bread*2<Math.max(6,kingdomPopulation(d).foodPerBreak*2))return 'Keep two meal breaks ready for residents.';
  if(!d.economy.startedAt||cash.arrears||cash.available<Math.max(24,cash.payroll*2))return 'Keep resident wages funded.';
- if(raidShelter(d.raid,at))return 'Visitors wait until the raid is over.';
+ if((raidShelter(d.raid,at)||!!dungeonBreakShelter(d.dungeon,at)))return 'Visitors wait until the raid is over.';
  if(d.kingdom.reputation<50||kingdomSafety(d,at)<70)return 'Visitors need a safe, reputable kingdom.';
  const shops=marketDayStores.filter(id=>id!=='tavern'&&built(id)&&shelfStockAfterHolds(d,id,at)>0);
  if(shops.length<2||!shops.some(id=>id==='kitchen'||id==='bakery'))return 'Stock a food shop and one other shop.';
