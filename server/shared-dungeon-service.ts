@@ -1,3 +1,4 @@
+import {coreWon} from '../shared/dungeon-core';
 import {dungeonEquipmentRoll} from '../shared/dungeon-loot-model';
 import {snapshotProfile} from '../shared/profile';
 import {randomUUID} from 'node:crypto';
@@ -34,8 +35,8 @@ export class SharedDungeonService{
 }
 /** The room supplies its authoritative clear and actual combat contributors. */
 export async function settleSharedRun(run:KingdomRunHandle,owner:any,heroes:Map<string,any>,contributors:Set<string>,cleared:boolean,at:number,locks:Set<string>,save:(rows:[string,any][])=>Promise<unknown>,roll=dungeonEquipmentRoll(run.id)){
- if(cleared&&at<=run.expiresAt)run.earnedAt??=at;if(!run.shared||run.ended||run.settling)return {ok:false as const,message:'This shared expedition has already settled.'};const keys=[...new Set([run.ownerKey,...heroes.keys()])];if(keys.some(k=>locks.has(k)))return {ok:false as const,message:'A party member is saving. Retry settlement.'};keys.forEach(k=>locks.add(k));run.settling=true;
- try{const hostId=run.shared.crew.find(c=>c.key===run.ownerKey)!.kingdom,r=prepareSharedSettlement(owner,hostId,run.id,run.snapshot,run.shared.crew,heroes,contributors,!!run.earnedAt||cleared&&at<=run.expiresAt,run.earnedAt??at,roll,run.sideRooms??0);if(!r.ok)return r;
+ if(run.core&&['choice','escaping'].includes(run.core.phase))return {ok:false as const,message:'Finish the Guardian core choice or escape before settlement.'};if(run.core){cleared=coreWon(run.core);if(cleared)run.earnedAt??=run.core.guardianAt;else delete run.earnedAt;for(const c of run.shared?.crew??[])if(run.core.members.find(m=>m.id===c.key)?.status!=='escaped')c.left=true;}if(cleared&&at<=run.expiresAt)run.earnedAt??=at;if(!run.shared||run.ended||run.settling)return {ok:false as const,message:'This shared expedition has already settled.'};const keys=[...new Set([run.ownerKey,...heroes.keys()])];if(keys.some(k=>locks.has(k)))return {ok:false as const,message:'A party member is saving. Retry settlement.'};keys.forEach(k=>locks.add(k));run.settling=true;
+ try{const hostId=run.shared.crew.find(c=>c.key===run.ownerKey)!.kingdom,r=prepareSharedSettlement(owner,hostId,run.id,run.snapshot,run.shared.crew,heroes,contributors,!!run.earnedAt||cleared&&at<=run.expiresAt,run.earnedAt??at,roll,run.sideRooms??0,run.core?.phase==='escaped'?'escaped':run.core?.phase==='lost'?'lost':undefined);if(!r.ok)return r;
   const updates=new Map(r.updates);updates.set(run.ownerKey,r.owner);await save([...updates]);Object.assign(owner,{gold:r.owner.gold,combatLoot:r.owner.combatLoot});for(const [key,h]of updates){const actual=heroes.get(key);if(actual)Object.assign(actual,{gold:h.gold,combatLoot:h.combatLoot});}run.ended=true;return r;
  }catch{return {ok:false as const,message:'Shared settlement could not be saved. Rewards unchanged; retry at the portal.'};}finally{run.settling=false;keys.forEach(k=>locks.delete(k));}
 }

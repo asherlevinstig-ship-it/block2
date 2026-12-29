@@ -13,8 +13,9 @@ export const newChamberState=():ChamberState=>({status:'idle',startedAt:0,cleare
 
 /** Find a route on the real collision grid. Recomputed on request, not every animation frame. */
 export function dungeonRoute(from:{x:number;z:number},to:{x:number;z:number},unlocked:boolean){
+ if(![from.x,from.z,to.x,to.z].every(Number.isFinite))return [];
  const start={x:Math.round(from.x),z:Math.round(from.z)},end={x:Math.round(to.x),z:Math.round(to.z)};
  const key=(p:{x:number;z:number})=>p.x+','+p.z,queue=[start],previous=new Map<string,string|null>([[key(start),null]]);let found='';
- for(let i=0;i<queue.length;i++){const p=queue[i];if(Math.hypot(p.x-end.x,p.z-end.z)<=1){found=key(p);break;}for(const [dx,dz] of [[0,-1],[1,0],[-1,0],[0,1]]){const q={x:p.x+dx,z:p.z+dz},k=key(q);if(previous.has(k)||!dungeonWalkable(q.x,q.z,unlocked)||!dungeonWalkable(p.x+dx*.5,p.z+dz*.5,unlocked))continue;previous.set(k,key(p));queue.push(q);}}
- const route:{x:number;z:number}[]=[];while(found){const [x,z]=found.split(',').map(Number);route.unshift({x,z});found=previous.get(found)??'';}return route;
+ for(let i=0;i<queue.length&&i<12000;i++){const p=queue[i];if(Math.hypot(p.x-end.x,p.z-end.z)<=1){found=key(p);break;}for(const [dx,dz] of [[0,-1],[1,0],[-1,0],[0,1]]){const q={x:p.x+dx,z:p.z+dz},k=key(q);if(previous.has(k)||!dungeonWalkable(q.x,q.z,unlocked)||!dungeonWalkable(p.x+dx*.5,p.z+dz*.5,unlocked))continue;previous.set(k,key(p));queue.push(q);}}
+ const route:{x:number;z:number}[]=[],seen=new Set<string>();while(found&&!seen.has(found)&&route.length<=12000){seen.add(found);const [x,z]=found.split(',').map(Number);route.unshift({x,z});found=previous.get(found)??'';}return found?[]:route;
 }
