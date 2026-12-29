@@ -1,3 +1,4 @@
+import {dungeonWeaponBonus} from './dungeon-loot-model';
 import {ironreachFoeAt,ironreachFoes,ironreachRegion} from './ironreach-layout';
 import {ironreachGuardTrail} from './ironreach-layout';
 import {strongholdFoeTrail} from './raider-stronghold-model';
@@ -142,7 +143,7 @@ export class CrownwoodCombat {
   raidHome(index:number,home:Point){this.homes[index]=home;}
   hitRaidEnemy(index:number,amount:number,from:Point,now:number){const g=this.goblins[index];if(!this.raidControllers.has(index)||!g?.health)return;g.health=Math.max(0,g.health-amount);g.hitEvent=this.event('impact',g,from,now,amount,'guard-strike',{defeated:g.health===0,reaction:g.health===0?'defeat':'light'});if(!g.health)this.phase(g,'down',now);}
   private miningEnemies=new Set<number>();
-  addMiningEnemy(enemy:Goblin,home:Point){const index=this.goblins.length;this.goblins.push(enemy);this.homes.push(home);this.miningEnemies.add(index);return index;}
+  addMiningEnemy(enemy:Goblin,home:Point){const index=this.goblins.length;this.goblins.push(enemy);this.enemyMaxHealth.set(enemy,enemy.health);this.homes.push(home);this.miningEnemies.add(index);return index;}
   resetMiningEnemy(index:number,home:Point,active:boolean,at:number){this.raidDefeatParticipants.delete(index);if(!this.miningEnemies.has(index))return;this.homes[index]=home;Object.assign(this.goblins[index],newGoblin(home,'wolf'),active?{}:{health:0,phase:'down',changedAt:at});this.contributors.delete(index);this.lootCredits.delete(index);this.attackCount.delete(index);this.decay.clear(index);this.shadows.forgetFight(index);}
   dungeonDamageScale=1;
   readonly rescue:SkyRescue;readonly prisms=new PrismaticLures();readonly weaverTrial:WeaverTrial;
@@ -186,9 +187,10 @@ export class CrownwoodCombat {
   private readonly poise=new EnemyPoise();
   private readonly footwork=new CampFootwork();
   private readonly guardPressure = new Map<number,number>();
+  private enemyMaxHealth=new WeakMap<Goblin,number>();
   private readonly homes:Point[];
   constructor(readonly goblins: Goblin[],private readonly pvpEnabled=false,private readonly roll=Math.random,private readonly onBounty?:(winner:string,loser:string,reward:number)=>void,private readonly onPlayerKill?:(winner:string,loser:string)=>void) {
-    this.rescue=new SkyRescue(goblins);this.weaverTrial=new WeaverTrial(goblins);this.pathTrial=new PathTrialEncounter(goblins,this.roll,this.encounterPrefix);this.homes=goblins.map(({x,z})=>({x,z}));this.fullCamp=campRoles.every((r,i)=>goblins[i]?.kind===r.kind&&distance(goblins[i],r.home)<.1);
+    for(const g of goblins)this.enemyMaxHealth.set(g,g.health);this.rescue=new SkyRescue(goblins);this.weaverTrial=new WeaverTrial(goblins);this.pathTrial=new PathTrialEncounter(goblins,this.roll,this.encounterPrefix);this.homes=goblins.map(({x,z})=>({x,z}));this.fullCamp=campRoles.every((r,i)=>goblins[i]?.kind===r.kind&&distance(goblins[i],r.home)<.1);
   }
 
   attack(id: string, hero: CombatHero, now: number, players?: ReadonlyMap<string,CombatHero>,selectedTarget?:unknown) {
@@ -352,8 +354,10 @@ export class CrownwoodCombat {
       const contributors = this.contributors.get(blow.target) ?? new Map(),priorContribution=contributors.has(id);
       if(now-(contributors.get(id)??now)>20000)this.lootCredits.get(blow.target)?.delete(id);
       contributors.set(id,now); this.contributors.set(blow.target,contributors);
-      const weapon=equippedWeapon(hero);const damage=(wolfForm(hero,now)?22+Math.min(10,bondingLevel(familiarBook(hero).xp)*2):guardian?weapon.guardian+(staggered?12:0):weapon.damage)+(familiarPerk(hero,'wolf')?2:0);
+      const weapon=equippedWeapon(hero);let damage=(wolfForm(hero,now)?22+Math.min(10,bondingLevel(familiarBook(hero).xp)*2):guardian?weapon.guardian+(staggered?12:0):weapon.damage)+(familiarPerk(hero,'wolf')?2:0);
       const facing=Math.abs(((heading(goblin,hero)-goblin.heading+540)%360)-180),armour=goblin.kind==='vault-archon'?guardianArmour(goblin,now):goblin.kind==='vault-revenant'?cryptArmour(goblin,now):goblin.kind==='patrol'&&!guardOpening(goblin,now)&&facing<=100?.4:1;
+      this.enemyMaxHealth.set(goblin,Math.max(this.enemyMaxHealth.get(goblin)??0,goblin.health));
+      if(!wolfForm(hero,now))damage+=dungeonWeaponBonus(weapon.id,hero.health,goblin.health,this.enemyMaxHealth.get(goblin)??goblin.health,armour);
       if(hero.powers&&!wolfForm(hero,now))recordPower(hero as {powers:string},'blade');
       const empowered=blow.empowered&&powerActive(hero,'blade',now)&&readPowers(hero.powers!).blade.active===blow.stage&&consumePower(hero,'blade',now),progress=readPowers(hero.powers??'').blade;
       const bonus=empowered?(blow.stage==='radiant'?radiantStats(progress).multiplier:blow.stage==='counter'?1.75:blow.stage==='breaker'?1.25:preciseMultiplier(progress)):1,actualArmour=empowered&&blow.stage==='breaker'?1:armour;
