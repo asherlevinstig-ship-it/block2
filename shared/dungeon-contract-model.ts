@@ -1,0 +1,5 @@
+export type DungeonContract={id:number;reward:number;at:number;status:'open'|'reserved'|'paid'|'cancelled';run?:string;winner?:string;paidAt?:number};
+export type DungeonBounty={contract:number;reward:number;kingdom:string;paid?:true};
+const time=(v:any)=>Number.isSafeInteger(v)&&v>=0,id=(v:any)=>typeof v==='string'&&/^[a-f0-9]{24}$/.test(v);
+export function readDungeonContract(r:any):DungeonContract|undefined{if(!r||!time(r.id)||r.id<1||r.id>1e9||!time(r.reward)||r.reward<1||r.reward>1000||!time(r.at)||!['open','reserved','paid','cancelled'].includes(r.status)||r.status==='reserved'&&(typeof r.run!=='string'||!r.run||r.run.length>64))return;return {id:r.id,reward:r.reward,at:r.at,status:r.status,...(typeof r.run==='string'&&r.run.length<=64?{run:r.run}:{}),...(id(r.winner)?{winner:r.winner}:{}),...(time(r.paidAt)?{paidAt:r.paidAt}:{})};}
+export function readDungeonBounty(r:any):DungeonBounty|undefined{return r&&time(r.contract)&&r.contract>0&&r.contract<=1e9&&time(r.reward)&&r.reward>0&&r.reward<=1000&&id(r.kingdom)?{contract:r.contract,reward:r.reward,kingdom:r.kingdom,...(r.paid===true?{paid:true as const}:{})}:undefined;}
