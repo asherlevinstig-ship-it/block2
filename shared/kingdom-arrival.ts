@@ -1,3 +1,4 @@
+import type {VisitorRecognition} from './visitor-help';
 import {islandBuildingTypes} from './island-building-types';
 import {citizenHomeSites} from './citizen-housing';
 import type {WorldKingdomView} from './kingdom-atlas';
@@ -15,7 +16,7 @@ type Point={x:number;z:number};
 import type {PublicVisitorCommission} from './visitor-commission';
 export type ArrivalDestination={id:string;label:string;icon:string;hint:string;point:Point;shopping?:ShoppingGoal};
 export type ArrivalSign={id:string;label:string;point:Point;destinations:string[]};
-export type KingdomArrivalPlan={mooring?:Point;commission?:PublicVisitorCommission;id:string;name:string;values:string[];width:number;depth:number;expanded:boolean;destinations:ArrivalDestination[];signs:ArrivalSign[]};
+export type KingdomArrivalPlan={visitor?:VisitorRecognition;mooring?:Point;commission?:PublicVisitorCommission;id:string;name:string;values:string[];width:number;depth:number;expanded:boolean;destinations:ArrivalDestination[];signs:ArrivalSign[]};
 
 /** Cosmetic, bounded guidance. Size comes from usable land, never population or Hall tier. */
 export function kingdomArrivalPlan(k:WorldKingdomView,d:IslandDevelopment,details:PublicKingdomDetails,at:number):KingdomArrivalPlan{
@@ -42,7 +43,7 @@ export function kingdomArrivalPlan(k:WorldKingdomView,d:IslandDevelopment,detail
  for(const p of parcels){if(signs.length>=3)break;const nearby=destinations.filter(v=>Math.hypot((v.point.x-k.x-p.x)/p.rx,(v.point.z-k.z-p.z+700)/p.rz)<1&&Math.hypot(v.point.x-k.x-islandDeparture.x,v.point.z-k.z+700-islandDeparture.z)>45);if(!nearby.length)continue;
   const anchor={x:p.x*.9,z:700+(p.z-700)*.9},point=place(anchor);if(point)signs.push({id:p.id,label:p.name,point:world(point),destinations:nearby.map(v=>v.id)});
  }
- return {mooring:world(islandDeparture),...(details.commission?{commission:{...details.commission,point:world(details.commission.point)}}:{}),id:k.id,name:k.name,values:(details.philosophies??[]).slice(0,2).map(p=>kingdomFocusCards.find(c=>c.id===p.id)?.name??p.name),width,depth,expanded,destinations,signs};
+ return {...(details.visitor?{visitor:{...details.visitor,...(details.visitor.result?{result:{...details.visitor.result,...(details.visitor.result.point?{point:world(details.visitor.result.point)}:{})}}:{})}}:{}),mooring:world(islandDeparture),...(details.commission?{commission:{...details.commission,point:world(details.commission.point)}}:{}),id:k.id,name:k.name,values:(details.philosophies??[]).slice(0,2).map(p=>kingdomFocusCards.find(c=>c.id===p.id)?.name??p.name),width,depth,expanded,destinations,signs};
 }
 
 export function arrivalSignNear(plan:KingdomArrivalPlan,h:Point&{rideMode:string;health:number;y?:number},aboard:boolean,previous?:string){

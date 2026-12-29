@@ -1,3 +1,4 @@
+import {visitorProject,recordVisitorHelp} from './visitor-help';
 import {islandDevelopment,readIslandDevelopment,type IslandDevelopment} from './island-development';
 import {readCombatLoot} from './combat-loot';
 import {kingdomCashPosition} from './kingdom-finance';
@@ -28,7 +29,7 @@ export function visitorCommissionOffer(h:{wood:number;combatLoot:string},d:Islan
   const id='supply:'+good+':'+target+':'+Math.floor(at/900000);if(d.visitorCommissions?.last?.id===id)continue;
   // Compact islands turn in at the public mooring. Expanded occupied districts may receive supplies at their actual entrance.
   const point=expanded&&site&&ownedLandEdge(d,site.entrance.x,site.entrance.z)<.9?site.entrance:{x:islandDeparture.x,z:islandDeparture.z};
-  return {id,kind:'supply',title:'Bring '+quantity+' '+(marketGoods.find(g=>g.id===good)?.name??good),reason:need.reason,point:{...point},reward:quantity*price,quantity,good,target};
+  return {id,kind:'supply',title:'Bring '+quantity+' '+(marketGoods.find(g=>g.id===good)?.name??good),reason:need.reason,point:{...point},reward:quantity*price,quantity,good,target,...(visitorProject(d,need.project)?{project:visitorProject(d,need.project)}:{})};
  }
 }
 export function publicVisitorCommission(h:{wood:number;combatLoot:string},d:IslandDevelopment,at:number):PublicVisitorCommission|undefined{
@@ -66,5 +67,5 @@ export function visitorCommissionAction(visitor:Hero,host:Hero,visitorId:string,
   if(marketStock(host,d,good)+a.quantity>marketCapacity(host,d,good))return fail('This kingdom’s storage is full.');
   adjustMarketStock(visitor,own,good,-a.quantity);adjustMarketStock(host,d,good,a.quantity);write(visitor,own);result=a.quantity+' '+(marketGoods.find(g=>g.id===good)?.name??good)+' delivered · '+need.reason;
  }
- visitor.gold+=a.reward;book.last={id:a.id,at,name:a.acceptedName,reward:a.reward,result:result.slice(0,180)};delete book.active;d.steward.nextAt=at;write(host,d);return {ok:true as const,message:result+' · +'+book.last.reward+' gold',completed:true as const};
+ const trust=recordVisitorHelp(d,a,visitorId,own.visitorAccess.name==='Island Kingdom'?(visitor.name??'Visitor')+' Kingdom':own.visitorAccess.name,at);visitor.gold+=a.reward;book.last={id:a.id,at,name:a.acceptedName,reward:a.reward,result:result.slice(0,180)};delete book.active;d.steward.nextAt=at;write(host,d);return {ok:true as const,message:result+' · +'+book.last.reward+' gold'+(trust?' · Kingdom trust +8':''),completed:true as const};
 }

@@ -1,3 +1,4 @@
+import {observeVisitorHelp} from './visitor-help';
 import {observeHouseholdProjects} from './household-project';
 import {recordToolHarvest,advanceToolGrowth,toolBuildSnapshot,recordToolBuild,syncToolStock} from './tool-growth';
 import {advanceIronreachCraft} from './ironreach';
@@ -147,7 +148,7 @@ export function advanceResidents(h:Owner,now=Date.now(),lodgeDemand?:number,merc
  if(advanceSatelliteFreight(h,d,now))changed=true;
  if(advanceStarterTrade(h,d,now))changed=true;
  if(advanceStartingCottageArrival(d,now))changed=true;
- if(advanceDirectionProject(h,d,now))changed=true;if(advanceToolGrowth(h,d,now))changed=true;if(observeHouseholdProjects(d,now))changed=true;
+ if(advanceDirectionProject(h,d,now))changed=true;if(advanceToolGrowth(h,d,now))changed=true;if(observeHouseholdProjects(d,now))changed=true;if(observeVisitorHelp(d,now))changed=true;
  if(observeTradeBuildings(d,now))changed=true;
  if(advanceKingdomBelonging(d,now))changed=true;
  if(advanceKitImpact(h,d,now))changed=true;if(advanceNeighbourBuilding(d))changed=true;if(changed){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return changed;
