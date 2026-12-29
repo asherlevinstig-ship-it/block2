@@ -1,3 +1,4 @@
+import {snapshotProfile} from './profile';
 import {guildKingdomNeed,guildNeedSupplyBlock} from './guild-kingdom-needs';
 import {frontierTerms as needTerms} from './frontier-expeditions';
 import {questEligibility as needEligibility,kingdomQuestLicence,rankAllows} from './quest-ranks';
@@ -25,7 +26,7 @@ import {dungeonAdvert} from './dungeon-adverts';
 
 type Plan={purpose?:'gathering-tools';team?:GuildTeam;kind:'train'|'explore'|'dungeon'|'hunt'|'loot';frontier?:string;citizen:string;target?:GuildParty;revision?:number;reason:string};
 const funds=(d:IslandDevelopment)=>Math.max(0,d.economy.treasury-d.steward.reserve-d.residents.reduce((n,w)=>n+w.arrears+Math.ceil(w.wageAccrued),0));
-const store=(h:any,d:IslandDevelopment)=>({...h,combatLoot:JSON.stringify({...readCombatLoot(h.combatLoot),island:d})});
+const store=(h:any,d:IslandDevelopment)=>({...snapshotProfile(h),...h,combatLoot:JSON.stringify({...readCombatLoot(h.combatLoot),island:d})});
 /** A useful resource job competes on crew safety, rather than pretending ore is a gold reward. */
 function planKingdomIron(source:GuildParty,d:IslandDevelopment,routes:FerryRoute[],at:number,members:NonNullable<IslandDevelopment['population']['citizens']>){
  const n=guildKingdomNeed(d,at),g=d.adventurersGuild!,o=currentGuildBudget(g.orders!,at);
@@ -57,7 +58,7 @@ export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:Fer
  const d=islandDevelopment(source.hero),g=d.adventurersGuild,raw=g?.orders&&currentGuildBudget(g.orders,at),o=raw&&{...raw,mode:modeOverride??raw.mode};
  if(!o?.enabled)return {reason:'Standing orders are paused.'};
  if(!hasIslandBuilding(d,'adventurers-guild'))return {reason:'Waiting for a completed Adventurers Guild.'};
- if(g!.training||g!.mission||guildFieldActive(g!.field)||d.alliances.support?.defence)return {reason:'Finishing the current training or expedition.'};
+ if(g!.cooperation||g!.training||g!.mission||guildFieldActive(g!.field)||d.alliances.support?.defence)return {reason:'Finishing the current training or expedition.'};
  if(o.limit-o.spent<5)return {reason:'Hourly gold limit reached. Waiting for the next budget window.'};
  if(funds(d)<5)return {reason:'Waiting for treasury gold above reserves and outstanding wages.'};
  if(d.meals<2+guildHomeMealReserve)return {reason:'Waiting for expedition meals plus 2 meals kept at home.'};
@@ -110,7 +111,7 @@ export async function advanceGuildOrders(parties:GuildParty[],routes:FerryRoute[
   if(d.steward.enabled&&fort?.mode==='guild'&&fort.acceptedAt&&!fort.collectedAt&&!fort.mission&&!fort.dispatchPaused&&(fort.nextDispatchAt??0)<=at){
    processed++;let reason='';
    if(!hasIslandBuilding(d,'adventurers-guild'))reason='Build an Adventurers Guild first.';
-   else if(g?.training||g?.mission||guildFieldActive(g?.field)||d.alliances.support?.defence)reason='Waiting for the current Guild assignment to finish.';
+   else if(g?.cooperation||g?.training||g?.mission||guildFieldActive(g?.field)||d.alliances.support?.defence)reason='Waiting for the current Guild assignment to finish.';
    else{const candidate=(d.population.citizens??[]).filter(c=>g?.members.includes(c.id)&&guildCitizenReady(d,c.id,at)).sort((a,b)=>(b.life?.adventurer?.xp??0)-(a.life?.adventurer?.xp??0))[0];
     if(!candidate)reason='Waiting for a free, qualified Guild adventurer.';
     else{const result=await guildDispatchFrontier(source,{kind:'loot',site:'raider-stronghold',citizen:candidate.id},{x:0,z:0},routes,locks,save,at,{reason:'Carry out your order to clear the raider stronghold.',stronghold:true});if(result.ok)continue;reason=result.message;}
@@ -118,13 +119,13 @@ export async function advanceGuildOrders(parties:GuildParty[],routes:FerryRoute[
    if(!locks.has(source.key)){locks.add(source.key);try{const fresh=islandDevelopment(source.hero),e=fresh.steward.raiderStronghold;if(e&&!e.mission&&!e.collectedAt&&e.mode==='guild'){e.nextDispatchAt=at+60000;e.dispatchStatus=reason.slice(0,180);const draft=store(source.hero,fresh);await save([[source.key,draft]]);source.hero.combatLoot=draft.combatLoot;}}catch{failed++;}finally{locks.delete(source.key);}}
    continue;
   }
-  if(!o?.enabled||o.nextAt>at||g!.training||g!.mission||guildFieldActive(g!.field))continue;processed++;
+  if(!o?.enabled||o.nextAt>at||g!.cooperation||g!.training||g!.mission||guildFieldActive(g!.field))continue;processed++;
   const result=planGuildOrder(source,parties,routes,at,books),p=result.plan;
   if(p?.frontier){const r=await guildDispatchFrontier(source,{kind:p.kind,citizen:p.citizen,site:p.frontier},{x:0,z:0},routes,locks,save,at,{reason:p.reason,team:p.team,purpose:p.purpose});if(r.ok)continue;result.reason=r.message;}
   if(p?.target){const r=await guildDispatch(source,p.target,{kind:p.kind,citizen:p.citizen,revision:p.revision},{x:0,z:0},routes,locks,save,at,{reason:p.reason,team:p.team});if(r.ok)continue;result.reason=r.message;}
   locks.add(source.key);
   try{
-   const fresh=islandDevelopment(source.hero),guild=fresh.adventurersGuild,order=guild?.orders&&currentGuildBudget(guild.orders,at);if(!order?.enabled||guild!.training||guild!.mission||guildFieldActive(guild!.field))continue;
+   const fresh=islandDevelopment(source.hero),guild=fresh.adventurersGuild,order=guild?.orders&&currentGuildBudget(guild.orders,at);if(!order?.enabled||guild!.cooperation||guild!.training||guild!.mission||guildFieldActive(guild!.field))continue;
    order.nextAt=at+60000;order.reason=result.reason;guild!.orders=order;let draft=store(source.hero,fresh);
    if(p?.kind==='train'){
     const door=islandProjectEntrance(fresh.projects.find(p=>p.id==='adventurers-guild')!),local={...draft,x:door.x,z:door.z,health:100,rideMode:'off',castAt:0,woodcutTree:''};
