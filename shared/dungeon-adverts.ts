@@ -1,3 +1,4 @@
+import {dungeonPreview,type DungeonPreview} from './dungeon-preview';
 import {readDungeonFinale,type DungeonFinale} from './dungeon-finale';
 import {assessQuestRank,kingdomQuestLicence,rankAllows,isQuestRank,type QuestRank} from './quest-ranks';
 import type {IslandDevelopment} from './island-development';
@@ -5,12 +6,12 @@ import {dungeonGateProject} from './kingdom-dungeon';
 import {dungeonRisks,dungeonSnapshot,type DungeonRisk} from './kingdom-dungeon-model';
 import {islandProjectEntrance} from './island-planning';
 
-export type DungeonAdvert={finale?:DungeonFinale;bounty?:{id:number;reward:number};questRank?:QuestRank;licenceRank?:QuestRank;id:string;name:string;owner:string;revision:number;level:number;risk:DungeonRisk;fee:number;share:number;gold:number;netGold:number;scrap:number;rare:number;slots:number;condition:number;instability:number;custom:boolean;point:{x:number;z:number}};
+export type DungeonAdvert={preview?:DungeonPreview;finale?:DungeonFinale;bounty?:{id:number;reward:number};questRank?:QuestRank;licenceRank?:QuestRank;id:string;name:string;owner:string;revision:number;level:number;risk:DungeonRisk;fee:number;share:number;gold:number;netGold:number;scrap:number;rare:number;slots:number;condition:number;instability:number;custom:boolean;point:{x:number;z:number}};
 /** Only real public terms. No treasury, keys, inventory, layout or private resident data. */
 export function dungeonAdvert(id:string,name:string,owner:string,d:IslandDevelopment):DungeonAdvert|undefined{
  const g=d.dungeon,gate=dungeonGateProject(d),slots=4-g.runs.filter(r=>r.status==='active').length,s=dungeonSnapshot(g);
  if(!g.advertise||!gate||!g.open||g.condition<=0||g.instability>=100||slots<=0||d.economy.treasury+g.fee<s.cost||d.economy.treasury+g.fee>4294967295)return;
- const questRank=assessQuestRank({kind:'dungeon',level:s.level,risk:s.risk}),licence=kingdomQuestLicence(d);if(!rankAllows(licence.rank,questRank))return;const gold=s.gold-Math.floor(s.gold*s.share/100);return {finale:readDungeonFinale(s.finale),...(g.contract?.status==='open'?{bounty:{id:g.contract.id,reward:g.contract.reward}}:{}),questRank,licenceRank:licence.rank,id,name:name.slice(0,60),owner:owner.slice(0,40),revision:g.revision,level:g.level,risk:g.risk,fee:g.fee,share:g.share,gold,netGold:gold+(g.contract?.status==='open'?g.contract.reward:0)-g.fee,scrap:s.scrap,rare:s.rare,slots,condition:g.condition,instability:g.instability,custom:g.layout.some(p=>!p.stored),point:islandProjectEntrance(gate)};
+ const questRank=assessQuestRank({kind:'dungeon',level:s.level,risk:s.risk}),licence=kingdomQuestLicence(d);if(!rankAllows(licence.rank,questRank))return;const gold=s.gold-Math.floor(s.gold*s.share/100);return {preview:dungeonPreview(s),finale:readDungeonFinale(s.finale),...(g.contract?.status==='open'?{bounty:{id:g.contract.id,reward:g.contract.reward}}:{}),questRank,licenceRank:licence.rank,id,name:name.slice(0,60),owner:owner.slice(0,40),revision:g.revision,level:g.level,risk:g.risk,fee:g.fee,share:g.share,gold,netGold:gold+(g.contract?.status==='open'?g.contract.reward:0)-g.fee,scrap:s.scrap,rare:s.rare,slots,condition:g.condition,instability:g.instability,custom:g.layout.some(p=>!p.stored),point:islandProjectEntrance(gate)};
 }
 export type DungeonAdvertSnapshot={at:number;rows:DungeonAdvert[]};
 export type DungeonAdvertPage={ok:true;at:number;total:number;matches:number;page:number;pages:number;rows:DungeonAdvert[]};
