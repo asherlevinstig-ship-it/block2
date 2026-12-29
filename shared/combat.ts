@@ -177,6 +177,8 @@ export class CrownwoodCombat {
   private readonly dodges = new Map<string, Input>();
   private readonly lootCredits=new Map<number,Map<string,LootCredit>>();
   private readonly contributors = new Map<number, Map<string, number>>();
+  capturePartyContributors=false;private partyContributors=new Set<string>();
+  sharedParticipantIds(){return [...this.partyContributors];}
   private raidDefeatParticipants=new Map<number,{id:string;at:number}[]>();
   raidParticipants(index:number){return [...(this.raidDefeatParticipants.get(index)??[]),...[...(this.contributors.get(index)??new Map<string,number>())].map(([id,at])=>({id,at}))];}
   private readonly attackCount = new Map<number,number>();
@@ -416,6 +418,7 @@ export class CrownwoodCombat {
 
   private defeatEnemy(index:number,players:ReadonlyMap<string,CombatHero>,now:number){if(isRescueRaider(this.goblins[index])){this.phase(this.goblins[index],'down',now);this.rescue.defeated(index,this.contributors.get(index)??new Map(),players,now);this.contributors.delete(index);this.lootCredits.delete(index);this.poise.clear(index);this.decay.clear(index);return;}if(isWeaverEnemy(this.goblins[index])){this.phase(this.goblins[index],'down',now);this.contributors.delete(index);this.lootCredits.delete(index);return;}const goblin=this.goblins[index],guardian=goblin.kind==='guardian',contributors=this.contributors.get(index)??new Map<string,number>(),credits=this.lootCredits.get(index)??new Map<string,LootCredit>();
         if(this.raidControllers.has(index))this.raidDefeatParticipants.set(index,[...contributors].filter(([id,at])=>{const h=players.get(id);return h&&h.health>0&&now-at<=20000&&distance(h,goblin)<=36;}).map(([id,at])=>({id,at})));
+        if(this.capturePartyContributors)for(const [id,at]of contributors){const h=players.get(id);if(h&&h.health>0&&now-at<=20000&&distance(h,goblin)<=36)this.partyContributors.add(id);}
         this.phase(goblin,'down',now);this.shadows.defeated(index,goblin,[...contributors].filter(([id,at])=>{const h=players.get(id);return h&&now-at<=20000&&distance(h,goblin)<=36;}).map(([id])=>id),players,now);
         if(isPathTrialEnemy(goblin)){this.pathTrial.killed(goblin,contributors.keys(),players,now);this.contributors.delete(index);this.lootCredits.delete(index);this.poise.clear(index);this.decay.clear(index);return;}
         if(this.fullCamp&&index===0)this.shipmentVictories.push({ids:[...contributors].filter(([id,at])=>{const h=players.get(id);return h&&h.health>0&&now-at<=20000&&distance(h,goblin)<=36;}).map(([id])=>id),at:now});
