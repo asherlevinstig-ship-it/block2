@@ -181,7 +181,11 @@ export class CrownwoodCombat {
   capturePartyContributors=false;private partyContributors=new Set<string>();
   sharedParticipantIds(){return [...this.partyContributors];}
   creditSideActivity(ids:readonly string[]){if(this.capturePartyContributors)for(const id of ids)this.partyContributors.add(id);}
-  private sideAdjustedHealth(e:Goblin,amount:number){return guardianHealthAfterDamage(e,Math.round(amount*this.vault.sideDamageMultiplier(e)));}
+  private sleepingDungeonEnemies=new Set<Goblin>();private finishedDungeonEnemies=new Set<Goblin>();
+  sleepDungeonEnemy(index:number){const e=this.goblins[index];if(e){this.sleepingDungeonEnemies.add(e);e.phase='reserve';}}
+  wakeDungeonEnemy(index:number,now:number){const e=this.goblins[index];if(e&&this.sleepingDungeonEnemies.delete(e)){e.phase='idle';e.changedAt=now;}}
+  finishDungeonEnemy(index:number){const e=this.goblins[index];if(e){this.sleepingDungeonEnemies.delete(e);this.finishedDungeonEnemies.add(e);e.health=0;e.phase='down';}}
+  private sideAdjustedHealth(e:Goblin,amount:number){if(this.sleepingDungeonEnemies.has(e))return e.health;if(this.finishedDungeonEnemies.has(e))return 0;return guardianHealthAfterDamage(e,Math.round(amount*this.vault.sideDamageMultiplier(e)));}
   private raidDefeatParticipants=new Map<number,{id:string;at:number}[]>();
   raidParticipants(index:number){return [...(this.raidDefeatParticipants.get(index)??[]),...[...(this.contributors.get(index)??new Map<string,number>())].map(([id,at])=>({id,at}))];}
   private readonly attackCount = new Map<number,number>();
@@ -308,6 +312,7 @@ export class CrownwoodCombat {
   }
 
   update(players: ReadonlyMap<string, CombatHero>, now: number, dt: number, wildlifeObservers:ReadonlyMap<string,CombatHero>=players) {
+    for(const e of this.sleepingDungeonEnemies)e.phase='reserve';for(const e of this.finishedDungeonEnemies){e.health=0;e.phase='down';}
     this.rescue.update(wildlifeObservers,now);for(const h of wildlifeObservers.values())if(!groundCombatTarget(h))advanceLightweaver(h,now);
     players=new Map([...players].filter(([,h])=>groundCombatTarget(h)));
     const resetVault=this.vault.sync(this.goblins,players,now),resetRooms=this.vault.takeRoomResets(),resetEntrance=this.vault.takeEntranceReset();this.goblins.forEach((e,i)=>{if(resetEntrance&&e.kind==='vault-gatekeeper'||resetVault&&isVaultEnemy(e)||resetRooms.has(chamberForEnemy(e)!)){Object.assign(e,newGoblin(this.homes[i],e.kind));this.contributors.delete(i);this.lootCredits.delete(i);this.poise.clear(i);this.decay.clear(i);this.attackCount.delete(i);}});
@@ -510,6 +515,7 @@ export class CrownwoodCombat {
   }
 
   private updateGoblin(goblin: Goblin,index: number,players: ReadonlyMap<string, CombatHero>,now: number,dt: number,wildlifeObservers:ReadonlyMap<string,CombatHero>) {
+    if(this.sleepingDungeonEnemies.has(goblin)){goblin.phase='reserve';return;}if(this.finishedDungeonEnemies.has(goblin)){goblin.health=0;goblin.phase='down';return;}
     if(this.miningEnemies.has(index)&&goblin.health<=0)return;
     if(this.raidControllers.get(index)?.(goblin,players,now,dt))return;
     if(isRescueRaider(goblin)&&(!goblin.health||this.rescue.state.phase!=='active'))return;const home=this.homes[index];if(isWeaverEnemy(goblin)){this.weaverTrial.updateEnemy(goblin,index,players,now,dt,this.prisms,(p,speed)=>this.step(goblin,p,speed,dt),(id,h,amount)=>{this.damage(id,h,amount,now,goblin,goblin.strike);},(kind,p,amount,strike)=>this.event(kind,p,goblin,now,amount,strike),h=>this.isDodging(h,now),h=>this.confirmEvade(h,index,goblin,now));return;}if(isPathTrialEnemy(goblin)){this.pathTrial.update(goblin,players,now,dt,(p,speed)=>this.step(goblin,p,speed,dt),(id,h,amount)=>{this.damage(id,h,amount,now,goblin,goblin.strike);},h=>this.isDodging(h,now),(id,h)=>{this.pathTrial.evade(id,h);this.confirmEvade(h,index,goblin,now);},(point,blocked)=>{goblin.attackEvent=this.event('attack',point,goblin,now,0,blocked?'arrow-blocked':goblin.strike);},this.poise.duration(index,goblin));return;}if(goblin.kind==='training')return;if(isDungeonEnemy(goblin)){if(['down','return'].includes(goblin.phase)){this.decay.clear(index);this.shadows.forgetFight(index);}if(goblin.phase==='stagger'&&now-goblin.changedAt>=this.poise.duration(index,goblin))this.phase(goblin,'recover',now);const previousTell=goblin.changedAt,previousGuardianPhase=goblin.kind==='vault-archon'?readGuardianTell(goblin.trail).phaseAt:0;this.vault.update(goblin,index,players,now,dt,(q,speed)=>this.step(goblin,q,speed,dt),(id,h,amount)=>{this.damage(id,h,amount,now,goblin,goblin.strike);},(id,h)=>this.confirmEvade(h,index,goblin,now),h=>this.isDodging(h,now),(q,blocked)=>{goblin.attackEvent=this.event('attack',q,goblin,now,0,blocked?'arrow-blocked':goblin.strike);},home);if(goblin.kind==='vault-archon'&&readGuardianTell(goblin.trail).phaseAt!==previousGuardianPhase)this.attackCount.set(index,0);if(goblin.phase==='tell'&&goblin.changedAt!==previousTell)this.attackCount.set(index,(this.attackCount.get(index)??0)+1);return;}

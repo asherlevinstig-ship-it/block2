@@ -1,0 +1,16 @@
+import {dungeonEnemyItem,type DungeonPiece} from './dungeon-building-model';import {dungeonAreas,dungeonFloor,dungeonWalkable} from './dungeon-layout';
+export type DungeonEncounter={id:number;name:string;x:number;z:number;radius:number;mobs:number[];gate?:number};
+export const dungeonEncounterLimit=6;
+export function readDungeonEncounters(raw:unknown):DungeonEncounter[]{if(!Array.isArray(raw))return [];const ids=new Set<number>(),mobs=new Set<number>(),gates=new Set<number>();const valid=(n:unknown)=>Number.isSafeInteger(n)&&Number(n)>0&&Number(n)<=1e9;return raw.slice(0,6).flatMap(v=>{if(!v||!valid(v.id)||ids.has(v.id)||!Number.isInteger(v.x)||Math.abs(v.x)>41||!Number.isInteger(v.z)||v.z<177||v.z>272||![2,3,4].includes(v.radius)||!Array.isArray(v.mobs)||v.mobs.length<1||v.mobs.length>4||v.mobs.some((n:any)=>!valid(n)||mobs.has(n))||new Set(v.mobs).size!==v.mobs.length||v.gate!==undefined&&(!valid(v.gate)||gates.has(v.gate)))return [];ids.add(v.id);v.mobs.forEach((n:number)=>mobs.add(n));if(v.gate)gates.add(v.gate);return [{id:v.id,name:typeof v.name==='string'?v.name.trim().slice(0,24)||'Ambush '+v.id:'Ambush '+v.id,x:v.x,z:v.z,radius:v.radius,mobs:[...v.mobs],...(v.gate?{gate:v.gate}:{})}];});}
+const rooms=['nave','east'];
+export function dungeonEncounterRoom(p:{x:number;z:number}){return dungeonAreas.find(a=>rooms.includes(a.id)&&Math.abs(p.x-a.x)<a.w/2&&Math.abs(p.z-a.z)<a.d/2)?.id;}
+export function dungeonEncounterReason(layout:readonly DungeonPiece[],rules:readonly DungeonEncounter[],r:DungeonEncounter,ignore?:number){
+ if(!Number.isSafeInteger(r.id)||r.id<1||r.id>1e9||!Number.isInteger(r.x)||!Number.isInteger(r.z)||![2,3,4].includes(r.radius))return 'Choose a whole floor position and a small, medium or large circle.';
+ const room=dungeonEncounterRoom(r);if(!room||!dungeonWalkable(r.x,r.z)||!Array.from({length:8},(_,i)=>dungeonFloor(r.x+Math.sin(i*Math.PI/4)*r.radius,r.z+Math.cos(i*Math.PI/4)*r.radius)).every(Boolean))return 'Mark a reachable area inside Sentinel Hall or the Crypt.';
+ if(!Array.isArray(r.mobs)||!r.mobs.length||r.mobs.length>4||new Set(r.mobs).size!==r.mobs.length)return 'Choose one to four different placed monsters.';
+ if(rules.some(v=>v.id!==ignore&&v.mobs.some(id=>r.mobs.includes(id))))return 'A selected monster is already linked to another encounter.';
+ for(const id of r.mobs){const p=layout.find(p=>p.id===id&&!p.stored),e=p&&dungeonEnemyItem(p.kind);if(!e||e.boss)return 'Choose placed Sentinels, Channelers or the Crypt Champion. Main bosses cannot be linked.';if(e.room!==room)return 'The entry circle and its monsters must be in the same room.';}
+ if(r.gate!==undefined){const gate=layout.find(p=>p.id===r.gate&&!p.stored&&p.kind==='gate');if(!gate)return 'Choose a placed side gate.';if(room!=='nave')return 'Gate encounters must start in Sentinel Hall so players can reach the circle before the gate opens.';if(rules.some(v=>v.id!==ignore&&v.gate===r.gate))return 'This gate is already controlled by another encounter.';}
+ return '';
+}
+export function validDungeonEncounters(layout:readonly DungeonPiece[],raw:unknown){const accepted:DungeonEncounter[]=[];for(const r of readDungeonEncounters(raw))if(!dungeonEncounterReason(layout,accepted,r))accepted.push({...r,mobs:[...r.mobs]});return accepted;}
