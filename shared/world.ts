@@ -1,3 +1,4 @@
+import {actorDungeonRooms,type DungeonRoomPlan} from './dungeon-room-plan';
 import {ironreachRegion,ironreachHeight,ironreachWalkable} from './ironreach-layout';
 import {frontierRegion,frontierHeight,frontierWalkable} from './frontier-model';
 import {harbourBlocks,harbourMarketRoute} from './hearthgate-harbour';
@@ -234,7 +235,7 @@ export function standingHeight(x: number, z: number) {
   if(Math.abs(x-cloudrestLanding.x)<=6&&Math.abs(z-cloudrestLanding.z)<=4)return Math.max(groundHeight(x,z),4.65);
   return dockSurface(x, z) ? Math.max(lake.level + 1.3, groundHeight(x, z)) : groundHeight(x, z);
 }
-export function walkable(x: number, z: number,vaultOpen=true,entranceOpen=true) {
+export function walkable(x: number, z: number,vaultOpen=true,entranceOpen=true,roomPlan?:DungeonRoomPlan) {
  if(ironreachRegion(x,z))return ironreachWalkable(x,z);
  if(frontierRegion(x,z))return frontierWalkable(x,z);
  if(personalIslandRegion(x,z))return personalIslandWalkable(x,z);
@@ -243,7 +244,7 @@ export function walkable(x: number, z: number,vaultOpen=true,entranceOpen=true) 
   if(skyLookoutRegion(x,z))return skyLookoutWalkable(x,z);
     if(weaverTrialBlocks(x,z)||skygearCounterBlocks(x,z)||lightweaverLecternBlocks(x,z))return false;
   if(inTrialCover(x,z))return false;
-  if(inDungeon(x,z))return dungeonWalkable(x,z,vaultOpen,entranceOpen);
+  if(inDungeon(x,z))return dungeonWalkable(x,z,vaultOpen,entranceOpen,roomPlan);
   if(inHome(x,z))return Math.abs(x-home.x)<home.w/2-.43&&z>home.z-home.d/2+.43&&(z<homeDoor.z-.43||Math.abs(x-homeDoor.x)<1.27);
   if (inTavern(x,z)) {
     const doorway = Math.abs(x - innDoor.x) <= 1.27;
@@ -299,7 +300,7 @@ export function cleanInput(input: unknown): Input {
   const magnitude = Math.max(1, Math.hypot(a, b));
   return { x: a / magnitude, z: b / magnitude, sprint: sprint === true, lift: lift === true, facing:typeof facing==='number'&&Number.isFinite(facing)?((facing%360)+360)%360:undefined };
 }
-export function move(position: { x: number; z: number; outfitSet?: string; homeItems?:string;combatLoot?:string }, input: Input, dt: number, enterDoors = true) {
+export function move(position: { x: number; z: number; outfitSet?: string; homeItems?:string;combatLoot?:string;dungeonRooms?:string }, input: Input, dt: number, enterDoors = true) {
   let start=position;
   if((input.x||input.z)&&inHome(position.x,position.z)&&homeFurnitureBlocks(home,position,position.homeItems)){const safe=safeHomeFloor(home,position.homeItems,position,walkable);if(safe)start={...position,...safe};}
   const speed = input.sprint ? 8.5 : 4.8;
@@ -307,7 +308,7 @@ export function move(position: { x: number; z: number; outfitSet?: string; homeI
   const z = start.z + input.z * speed * dt;
   const canStand=(px:number,pz:number)=>{
     if(islandHallBlocks(position,px,pz))return false;
-    if(!walkable(px,pz,(position as {vaultOpen?:boolean}).vaultOpen??true,(position as {vaultEntranceOpen?:boolean}).vaultEntranceOpen??true))return false;
+    if(!walkable(px,pz,(position as {vaultOpen?:boolean}).vaultOpen??true,(position as {vaultEntranceOpen?:boolean}).vaultEntranceOpen??true,actorDungeonRooms(position)))return false;
     if(!inHome(px,pz)||!start.homeItems)return true;
     return !homeFurnitureBlocks(home,{x:px,z:pz},start.homeItems);
   };

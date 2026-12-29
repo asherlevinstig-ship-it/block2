@@ -6,7 +6,7 @@ import {coreRewardTerms,lastStandRewardTerms} from './dungeon-core';
 import {dungeonLootDescription} from './dungeon-loot-model';
 
 export type DungeonPreview={
- difficulty:'easy'|'dangerous'|'deadly';label:string;level:number;
+ rooms?:number;difficulty:'easy'|'dangerous'|'deadly';label:string;level:number;
  monsters:number;bosses:number;traps:number;waves:number;
  entry:number;clearGold:number;scrap:number;share:number;
  bonusGold:number;bonusScrap:number;bonusOwnerGold:number;bonusOptional:boolean;
@@ -15,7 +15,7 @@ export type DungeonPreview={
 };
 /** Public guide only. Uses the same encounter list and reward transforms as an actual run. */
 export function dungeonPreview(s:DungeonSnapshot):DungeonPreview{
- const f=readDungeonFinale(s.finale),risk=dungeonRisks.findIndex(r=>r.id===s.risk),spawns=dungeonEncounterSpawns(s.layout);
+ const f=readDungeonFinale(s.finale),risk=dungeonRisks.findIndex(r=>r.id===s.risk),spawns=dungeonEncounterSpawns(s.layout,s.rooms);
  const monsters=spawns.filter(p=>!['vault-archon','vault-gatekeeper'].includes(p.kind)).length,bosses=spawns.length-monsters;
  const traps=s.layout.filter(p=>!p.stored&&p.kind==='saw').length,waves=f.kind==='stand'?f.waves!.length:0;
  const waveEnemies=f.kind==='stand'?f.waves!.reduce((n,w)=>n+w.length,0):0;
@@ -23,7 +23,7 @@ export function dungeonPreview(s:DungeonSnapshot):DungeonPreview{
  const difficulty=score>=7?'deadly':score>=3?'dangerous':'easy';
  const clearCut=Math.floor(s.gold*s.share/100),extra=f.kind==='stand'?lastStandRewardTerms(s,true):f.kind==='core'?coreRewardTerms(s,true):s;
  const bonusOwnerGold=Math.floor(extra.gold*s.share/100)-clearCut;
- return {difficulty,label:difficulty==='easy'?'Easy':difficulty==='dangerous'?'Dangerous':'Deadly',level:s.level,
+ return {...(s.rooms?{rooms:s.rooms.rooms.length}:{}),difficulty,label:difficulty==='easy'?'Easy':difficulty==='dangerous'?'Dangerous':'Deadly',level:s.level,
  monsters,bosses,traps,waves,entry:s.fee,clearGold:s.gold-clearCut,scrap:s.scrap,share:s.share,
  bonusGold:extra.gold-s.gold-bonusOwnerGold,bonusScrap:extra.scrap-s.scrap,bonusOwnerGold,bonusOptional:f.kind==='core',
  ownerClearGold:clearCut,operatingCost:s.cost,upkeep:dungeonRisks[Math.max(0,risk)].upkeep,

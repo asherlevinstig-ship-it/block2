@@ -1,3 +1,4 @@
+import {actorDungeonRooms} from './dungeon-room-plan';
 import {dungeonWeaponBonus} from './dungeon-loot-model';
 import {ironreachFoeAt,ironreachFoes,ironreachRegion} from './ironreach-layout';
 import {ironreachGuardTrail} from './ironreach-layout';
@@ -83,7 +84,7 @@ export const goblinHomes: {x:number;z:number}[] = campRoles.map(role=>({...role.
 export const maxHealth = 100, goblinHealth = 75, guardHealth=120, swordReach = 3.4;
 const dodgeDuration = 310, respawnDelay = 14000;
 export type CombatHero = SupplyRunner & {
-  woodcutTree?:string;vaultOpen?:boolean;vaultEntranceOpen?:boolean;fish?:number;fishCollection?:string;
+  dungeonRooms?:string;woodcutTree?:string;vaultOpen?:boolean;vaultEntranceOpen?:boolean;fish?:number;fishCollection?:string;
   wood?:number;sneaking?:boolean;sprint?:boolean;swordDrawn?:boolean;rideMode?:string;wantedFine?:number;bountyGold?:number;wantedSince?:number;caughtAt?:number;wantedPlace?:string;stealReadyAt?:number;combatEvent?:string;combatLoot?:string;powers?:string;heading: number; health: number; castAt: number;
   swingAt: number; dodgeAt: number; hitAt: number; pvpShieldUntil: number; pvpAt: number;
   relics:number;windglassSword:boolean;
@@ -93,7 +94,7 @@ export type Goblin = {
   strike: string; aimX: number; aimZ: number; changedAt: number;
   kind: 'sky-raider'|'sky-slinger'|'weaver-scout'|'weaver-guard'|'trial-beast'|'trial-hunter'|'goblin'|'guardian'|'patrol'|'lookout'|'boar'|'deer'|'wolf'|'vault-warden'|'vault-channeler'|'vault-wisp'|'vault-revenant'|'vault-archon'|'training'|'vault-gatekeeper';
 };
-type Point = { x: number; z: number;vaultOpen?:boolean;vaultEntranceOpen?:boolean };
+type Point = { x: number; z: number;dungeonRooms?:string;vaultOpen?:boolean;vaultEntranceOpen?:boolean };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const heading = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI;
 export const dodgeInput = (hero: CombatHero, input: Input) => {
@@ -103,8 +104,8 @@ export const dodgeInput = (hero: CombatHero, input: Input) => {
 };
 export function slide(point: Point, input: Input, speed: number, dt: number) {
   const x = point.x + input.x * speed * dt, z = point.z + input.z * speed * dt;
-  const nx = walkable(x, point.z,point.vaultOpen??true,point.vaultEntranceOpen??true) ? x : point.x;
-  return { x: nx, z: walkable(nx, z,point.vaultOpen??true,point.vaultEntranceOpen??true) ? z : point.z };
+  const nx = walkable(x, point.z,point.vaultOpen??true,point.vaultEntranceOpen??true,actorDungeonRooms(point)) ? x : point.x;
+  return { x: nx, z: walkable(nx, z,point.vaultOpen??true,point.vaultEntranceOpen??true,actorDungeonRooms(point)) ? z : point.z };
 }
 export const newGoblin = (home: Point,kind:Goblin['kind']='goblin'): Goblin => ({
   ...home,trail:ironreachFoeAt(home)?ironreachGuardTrail(ironreachFoes.findIndex(f=>f===ironreachFoeAt(home))):strongholdFoeTrail(home),hitEvent:'',attackEvent:'', heading: 0, health: ironreachFoeAt(home)?.health??frontierFoeAt(home)?.health??(wreckFoeAt(home)?.id==='guard'?240:kind==='trial-beast'?trialBeastHealth:kind==='trial-hunter'?trialHunterHealth:kind==='vault-gatekeeper'?vaultGatekeeper.health:kind==='vault-archon'?guardianMaxHealth:kind==='vault-wisp'?65:kind==='vault-revenant'?190:kind==='vault-warden'?140:kind==='vault-channeler'?95:kind==='wolf'?wolfHealth:kind==='deer'?deerHealth:kind==='boar'?boarHealth:kind==='guardian'?guardianHealth:kind==='patrol'?guardHealth:goblinHealth), phase: 'idle', strike: '',kind,
