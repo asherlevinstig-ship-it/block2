@@ -1,0 +1,11 @@
+import {readDragonBreed,type DragonBreedId} from './dragon-breeds';
+export const dragonDiscoveries=[
+ {id:'grove',title:'Hidden herb patch',hint:'Land in Elderwild woodland. Your Grove Drake can sense hidden herbs.',x:1232,z:-20,cargoX:1232,cargoZ:-20,region:'Elderwild',cargo:'Living herb roots',upgrade:'Roost herb garden',result:'Keeper planted the herb garden and prepared 6 meals.',color:'#7be195'},
+ {id:'ember',title:'Rich cliff ore',hint:'Land near the Ironreach cliffs. Your Ember Drake can sense rich ore.',x:1910,z:-210,cargoX:1910,cargoZ:-210,region:'Ironreach',cargo:'Rich ore sample',upgrade:'Roost gathering rack',result:'Keeper made a stone gathering kit and equipped a resident.',color:'#ffa56b'},
+ {id:'storm',title:'Hidden wind route',hint:'Land on the eastern Cloudrest path. Your Storm Drake can sense a wind trail.',x:610,z:174,cargoX:1770,cargoZ:-160,region:'Cloudrest → Ironreach',cargo:'Windglass from Ironreach',upgrade:'Roost wind beacon',result:'Keeper raised the wind beacon and packed 2 travel tool kits.',color:'#a8c4ff'}
+] as const;
+export type DragonFind={id:DragonBreedId;discoveredAt:number;collectedAt:number;returnedAt:number;work:number;lastWorkAt:number;completedAt:number;worker:string;result:string};
+export type DragonExploration={finds:DragonFind[]};
+export const dragonDiscovery=(id:unknown)=>dragonDiscoveries.find(s=>s.id===id);
+export function readDragonExploration(v:any):DragonExploration|undefined{if(!v||!Array.isArray(v.finds))return;const seen=new Set<string>();return {finds:v.finds.slice(0,3).flatMap((f:any)=>{const id=readDragonBreed(f?.id);if(!id||seen.has(id)||!Number.isSafeInteger(f.discoveredAt)||f.discoveredAt<=0)return [];seen.add(id);const n=(k:string,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(f[k])&&f[k]>=0?Math.min(max,f[k]):0;return [{id,discoveredAt:f.discoveredAt,collectedAt:n('collectedAt'),returnedAt:n('returnedAt'),work:n('work',3),lastWorkAt:n('lastWorkAt'),completedAt:n('completedAt'),worker:typeof f.worker==='string'?f.worker.slice(0,40):'',result:typeof f.result==='string'?f.result.slice(0,200):''}];})};}
+export const stormWindTrail=[{x:610,z:174},{x:730,z:100},{x:930,z:10},{x:1130,z:-60},{x:1370,z:-100},{x:1590,z:-135},{x:1770,z:-160}];
