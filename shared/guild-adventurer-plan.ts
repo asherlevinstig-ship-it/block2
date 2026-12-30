@@ -1,3 +1,4 @@
+import {guildRoomActive} from './guild-dungeon-room-model';
 import {ironreach,ironreachLanding,ironreachHeight,ironreachJourney} from './ironreach-layout';
 import {guildMissionMembers,type GuildMission} from './adventurers-guild-model';
 import {elderwild,frontierSites,frontierCamp,frontierHeight,frontierJourneyPoint} from './frontier-model';
@@ -12,7 +13,7 @@ type Host={id:string;slot:number;d:IslandDevelopment};
 const blend=(a:number,b:number,t:number)=>a+(b-a)*Math.max(0,Math.min(1,t));
 /** Presentation from saved times only. No client decisions, rewards, population or extra messages. */
 export function guildAdventurerPlan(home:Host,c:HouseholdCitizen,index:number,routes:FerryRoute[],hosts:Host[],at:number):GuildActorPlan|undefined{
- const g=home.d.adventurersGuild,building=home.d.projects.find(p=>p.id==='adventurers-guild'&&p.builtAt),a=c.life?.adventurer;if(!g||!building||!a?.duty)return;
+ const g=home.d.adventurersGuild,building=home.d.projects.find(p=>p.id==='adventurers-guild'&&p.builtAt),a=c.life?.adventurer;if(!g||!building||!a?.duty||guildRoomActive(g.roomTrial)&&g.roomTrial!.citizen===c.id)return;
  const origin=kingdomOrigin(home.slot),door=islandProjectEntrance(building),stand={x:door.x+(index%2?1.1:-1.1),z:door.z+Math.floor(index/2)},support=home.d.alliances.support?.defence,help=support?.citizen===c.id?support:undefined,m:GuildMission|undefined=help?{...help,kind:'hunt',target:elderwild.id,targetName:help.hostName,phase:help.resolved?'return':'outward',gold:0,scrap:0}:g.mission&&guildMissionMembers(g.mission).includes(c.id)?g.mission:undefined;
  const pose:GuildActorPlan={x:origin.x+stand.x,y:8,z:origin.z+stand.z-700,heading:180,phase:'idle',status:'Ready for Guild work',motion:'Unarmed_Idle',cargo:false};
  const walk=(host:Host,from:Point,to:Point,fraction:number,status:string,cargo=true)=>{const o=kingdomOrigin(host.slot);return {...pose,x:o.x+blend(from.x,to.x,fraction),z:o.z+blend(from.z,to.z,fraction)-700,phase:'walking',status,motion:cargo?'Carry_Walk' as const:'Walking_A' as const,cargo,walk:{host:host.id,from,to,fraction}};};

@@ -1,0 +1,66 @@
+{
+  "tests": 125,
+  "failures": 0,
+  "protocol": {
+    "isolatedStorage": true,
+    "productionProfilesChanged": false,
+    "realColyseusRoom": true,
+    "enemyBodies": 2,
+    "watchedClear": true,
+    "weaponPower": {
+      "weapon": "galeedge",
+      "uses": 1,
+      "damage": 6,
+      "blocked": 0,
+      "defeats": 0
+    },
+    "payoutOnce": true,
+    "repeatedStartNoReward": true,
+    "returnSaved": true
+  },
+  "browser": {
+    "realColyseusRoom": true,
+    "models": [
+      "porter",
+      "resident-motions",
+      "dungeon-floor",
+      "dungeon-wall",
+      "wolf-form"
+    ],
+    "errors": [],
+    "state": {
+      "phase": "cleared",
+      "actor": {
+        "weapon": "galeedge",
+        "id": "hh:room:0",
+        "name": "Room Scout",
+        "x": -0.3541403258835979,
+        "z": 266.101500411091,
+        "health": 36,
+        "maxHealth": 100,
+        "attackAt": 1798649516644,
+        "powerAt": 0,
+        "shield": 0,
+        "eventAt": 1798649516644,
+        "event": "strike",
+        "targetX": 1,
+        "targetZ": 264,
+        "weaponAt": 1798649502396,
+        "weaponShield": 0,
+        "weaponUse": {
+          "weapon": "galeedge",
+          "uses": 1,
+          "damage": 6,
+          "blocked": 0,
+          "defeats": 0
+        }
+      },
+      "remaining": 0,
+      "enemyCount": 2,
+      "live": true,
+      "scrap": 1
+    },
+    "mobileFits": true
+  },
+  "productionPlayerMutations": false
+}

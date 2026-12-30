@@ -1,3 +1,4 @@
+import {guildRoomActive} from './guild-dungeon-room-model';
 import {snapshotProfile} from './profile';
 import {guildKingdomNeed,guildNeedSupplyBlock} from './guild-kingdom-needs';
 import {frontierTerms as needTerms} from './frontier-expeditions';
@@ -111,7 +112,7 @@ export async function advanceGuildOrders(parties:GuildParty[],routes:FerryRoute[
   if(d.steward.enabled&&fort?.mode==='guild'&&fort.acceptedAt&&!fort.collectedAt&&!fort.mission&&!fort.dispatchPaused&&(fort.nextDispatchAt??0)<=at){
    processed++;let reason='';
    if(!hasIslandBuilding(d,'adventurers-guild'))reason='Build an Adventurers Guild first.';
-   else if(g?.cooperation||g?.training||g?.mission||guildFieldActive(g?.field)||d.alliances.support?.defence)reason='Waiting for the current Guild assignment to finish.';
+   else if(g?.cooperation||guildRoomActive(g?.roomTrial)||g?.training||g?.mission||guildFieldActive(g?.field)||d.alliances.support?.defence)reason='Waiting for the current Guild assignment to finish.';
    else{const candidate=(d.population.citizens??[]).filter(c=>g?.members.includes(c.id)&&guildCitizenReady(d,c.id,at)).sort((a,b)=>(b.life?.adventurer?.xp??0)-(a.life?.adventurer?.xp??0))[0];
     if(!candidate)reason='Waiting for a free, qualified Guild adventurer.';
     else{const result=await guildDispatchFrontier(source,{kind:'loot',site:'raider-stronghold',citizen:candidate.id},{x:0,z:0},routes,locks,save,at,{reason:'Carry out your order to clear the raider stronghold.',stronghold:true});if(result.ok)continue;reason=result.message;}

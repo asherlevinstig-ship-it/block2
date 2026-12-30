@@ -13,7 +13,7 @@ Adventurers keep existing dungeon loot tables. No free rare gear or new reward r
 All powers require a landed sword hit and have separate eight-second cooldowns.
 - Galeedge / Wind Arc: 6 real damage to a second living enemy within 4 metres of the target.
 - Stonecleaver / Stone Ward: up to 8 shield, total shield capped at 18. Report counts actual absorbed damage.
-- Riftblade / Rift Finish: up to 10 extra damage below 35% enemy health, only when the base blow would not finish it already.
+- Riftblade / Rift Finish: up to 10 extra damage below 35% enemy health, actual extra damage is capped to remaining HP.
 
 Distinct cyan, amber and violet effects reuse bounded pooled scene entities and the existing Synty model and rare sword meshes. Profiles show one short power description, expandable rules and automatic preference. Nearby health indicators briefly name a triggered power.
 

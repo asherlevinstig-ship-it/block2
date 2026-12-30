@@ -1,0 +1,8 @@
+import {readGuildField,type GuildField} from './guild-field-model';
+export type GuildDungeonRoom={version:1;ironBlade?:true;id:string;citizen:string;appearance:number;phase:'ready'|'fighting'|'cleared'|'failed';field:GuildField;paidAt:number;message:string};
+export const guildRoomActive=(r:GuildDungeonRoom|undefined)=>!!r&&(r.phase==='ready'||r.phase==='fighting');
+export const guildRoomOffset=436; // The Entrance Hall is z=264; combat-local origin is z=700.
+export const guildRoomPlan={version:1 as const,rooms:['entrance' as const],links:[]};
+export function readGuildDungeonRoom(v:any):GuildDungeonRoom|undefined {const field=readGuildField(v?.field);if(!v||v.version!==1||typeof v.id!=='string'||!/^[a-f0-9-]{36}$/i.test(v.id)||typeof v.citizen!=='string'||v.citizen.length>96||!['ready','fighting','cleared','failed'].includes(v.phase)||!field||field.id!==v.id||field.actors.length!==1||field.actors[0].id!==v.citizen||!Number.isSafeInteger(v.paidAt)||v.paidAt<0)return;return {version:1,...(v.ironBlade===true?{ironBlade:true as const}:{}),id:v.id,citizen:v.citizen,appearance:Number.isInteger(v.appearance)?Math.max(0,Math.min(100,v.appearance)):0,phase:v.phase,field,paidAt:v.paidAt,message:typeof v.message==='string'?v.message.slice(0,240):''};}
+export function guildDungeonRoomView(r:GuildDungeonRoom){const a=r.field.actors[0];return {id:r.id,phase:r.phase,message:r.message,appearance:r.appearance,ironBlade:r.ironBlade===true,expiresAt:r.field.endAt,actor:{...a,z:a.z-guildRoomOffset,targetZ:a.targetZ-guildRoomOffset},remaining:r.field.enemies.filter(e=>e.health>0).length};}
+export type GuildDungeonRoomView=ReturnType<typeof guildDungeonRoomView>;
