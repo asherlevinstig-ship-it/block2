@@ -1,3 +1,4 @@
+import {dragonBreed} from './dragon-breeds';
 import {ironreachAirspace,ironreachLanding,ironreachRegion,ironreachHeight} from './ironreach-layout';
 import {perch} from './hearthgate-dragon-layout';
 import {frontierAirspace,frontierRegion,frontierHeight,frontierCamp} from './frontier-model';
@@ -61,7 +62,7 @@ export function advanceDragon(rider:DragonRider,input:Input,dt:number,now=Date.n
   }
   if(rider.flightPhaseTime>=takeoffDuration){rider.flightStage='flight';rider.flightPhaseTime=0;}
  }
- const handling=bondHandling(rider),burst=wingBurstActive(rider,now)?1.25:1;const air=isFlying(rider),magnitude=Math.hypot(input.x,input.z),speed=air?(powerActive(rider,'skyborn',now)?20.4:17)*burst:6.2;
+ const breed=dragonBreed(readCompanion(rider)?.growth?.breed),handling=bondHandling(rider)*(breed?.handling??1),burst=wingBurstActive(rider,now)?1.25:1;const air=isFlying(rider),magnitude=Math.hypot(input.x,input.z),speed=air?(powerActive(rider,'skyborn',now)?20.4:17)*burst*(breed?.speed??1):6.2;
  const acceleration=air?(magnitude?2.3:4.5)*handling:7;
  rider.velocityX=blend(rider.velocityX,input.x*speed,acceleration,dt);rider.velocityZ=blend(rider.velocityZ,input.z*speed,acceleration,dt);
  if(!magnitude&&Math.hypot(rider.velocityX,rider.velocityZ)<.08){rider.velocityX=0;rider.velocityZ=0;}
@@ -75,7 +76,7 @@ export function advanceDragon(rider:DragonRider,input:Input,dt:number,now=Date.n
  if(open(rider.x,nextZ))rider.z=nextZ;else rider.velocityZ=0;
  if(!air){rider.flightPitch=blend(rider.flightPitch,0,6,dt);return;}
  const floor=standingHeight(rider.x,rider.z),overLand=walkable(rider.x,rider.z),clearance=rider.flightY-floor;
- rider.verticalSpeed=Math.max(-13,Math.min(11,rider.verticalSpeed+((input.lift?19:-gravity)+wind.up+gust.up)*dt));
+ rider.verticalSpeed=Math.max(-13,Math.min(11,rider.verticalSpeed+((input.lift?19:-gravity*(breed?.gravity??1))+wind.up+gust.up)*dt));
  // Flare close to solid ground, keeping gravity meaningful over the gap.
  if(!input.lift&&overLand&&clearance<3)rider.verticalSpeed=Math.max(rider.verticalSpeed,-Math.max(2.2,clearance*2));
  rider.flightY+=rider.verticalSpeed*dt;const obstacleTop=galecrestObstacleTop(rider.x,rider.z);if(obstacleTop!==undefined&&rider.flightY<obstacleTop){rider.flightY=obstacleTop;rider.verticalSpeed=Math.max(0,rider.verticalSpeed);}
