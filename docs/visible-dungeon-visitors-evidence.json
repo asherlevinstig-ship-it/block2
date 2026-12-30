@@ -1,0 +1,40 @@
+{
+  "focusedTestsPassed": 38,
+  "broaderRun": {
+    "passed": 48,
+    "failed": 1,
+    "preexistingFailure": "live and offline shopping agree, preserve shelf stock and cannot replay saved purchases: resident account startedAt/reviewedAt timestamps",
+    "priorReleaseReproduced": true
+  },
+  "protocol": {
+    "isolatedStorage": true,
+    "liveProfilesChanged": false,
+    "checks": [
+      "Real shared world catches up the scheduled airship journey",
+      "One NPC admission pays exactly one entry and operating cost",
+      "Recorded resolution feeds the visitor wallet",
+      "Real blacksmith stock and checkout receipt",
+      "Journey persists to disk and reconnect does not replay purchases"
+    ],
+    "result": {
+      "outcome": "cleared",
+      "fee": 3,
+      "gold": 23,
+      "shopPaid": 14
+    }
+  },
+  "browser": {
+    "errors": [],
+    "checks": [
+      "Real Synty porter boards the charter airship",
+      "Walk to gate, paid admission and hidden indoor actor",
+      "Recorded result returns the same visitor",
+      "Real stock checkout, purchase bag and Results receipt",
+      "Boards for departure and removes actor and vessel at the end"
+    ],
+    "assets": [
+      "porter.glb",
+      "shore-boat.glb"
+    ]
+  }
+}

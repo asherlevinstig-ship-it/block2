@@ -62,7 +62,7 @@ export function capitalCheckoutAt(trip:CapitalVisit){
  return trip.outcome==='pending'?trip.buyAt:trip.tailor?.outcome==='pending'?trip.tailor.buyAt:Infinity;
 }
 
-function capitalCheckout(h:{gold?:number},d:IslandDevelopment,visit:CapitalVisit,store:VisitorStore,at:number,budget:number,second=false){
+export function capitalCheckout(h:{gold?:number},d:IslandDevelopment,visit:CapitalVisit,store:VisitorStore,at:number,budget:number,second=false){
  advanceFounding(d);
  const v=d.visitors,shelf=v.shelves[store],price=shelf.price;
  const claim=second?capitalTailorClaim(visit.id,visit.arrivalAt):capitalShopClaim(visit.id,visit.arrivalAt);
@@ -102,7 +102,7 @@ function capitalCheckout(h:{gold?:number},d:IslandDevelopment,visit:CapitalVisit
  });
  recordMarketDaySale(d,visit,store,outcome,paid,treasuryGold,second);
  v.receipts=v.receipts.slice(-12);
- return {outcome,paid};
+ return {outcome,paid,treasuryGold};
 }
 
 /** Persistent chronological events: budgets, stock and gold are resolved on the server clock. */

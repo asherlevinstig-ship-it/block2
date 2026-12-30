@@ -1,0 +1,33 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {readIslandDevelopment} from './island-development';
+import {advanceKingdomDungeon,dungeonDue} from './kingdom-dungeon';
+import {dungeonVisitorPlan,dungeonVisitorPose,dungeonVisitorShipPose} from './dungeon-visitor-pose';
+import {readDungeonVisitor,dungeonVisitorDue} from './dungeon-visitor-model';
+import type {DungeonRisk} from './kingdom-dungeon-model';
+
+function fixture(at=1000000,risk:DungeonRisk='controlled'){
+ const d=readIslandDevelopment({hall:{wood:30,builtAt:1,tier:2},economy:{treasury:500,startedAt:1,routeIncome:true},projects:[{id:'airship-dock',x:-9,z:675,rotation:0,wood:999,stone:999,builtAt:1,placedAt:1},{id:'dungeon-gate',x:15,z:675,rotation:0,wood:999,stone:999,builtAt:1,placedAt:1},{id:'blacksmith',x:3,z:675,rotation:0,wood:999,stone:999,builtAt:1,placedAt:1}],visitors:{shelves:{blacksmith:{stock:2,price:14,stockedAt:1}}}});d.steward.enabled=false;Object.assign(d.dungeon,{open:true,advertise:true,risk,hold:true,fee:3,share:20,nextAt:at});return {d,h:{gold:100},at};
+}
+function resolve(want:'cleared'|'failed'){
+ for(let i=0;i<24;i++){const f=fixture(1000000+i*300000,want==='cleared'?'controlled':'overcharged');advanceKingdomDungeon(f.d,f.at,f.h);const v=f.d.dungeon.visitor;assert(v,'A real dock-to-gate route must be scheduled');advanceKingdomDungeon(f.d,v.entryAt,f.h);const run=f.d.dungeon.runs.find(r=>r.id===v.run);assert(run);advanceKingdomDungeon(f.d,run.expiresAt,f.h);if(v.outcome===want)return {...f,v,run};}throw Error('No deterministic '+want+' fixture');
+}
+test('arrival replaces a scheduled company, and only reaching the gate pays one entry',()=>{
+ const {d,h,at}=fixture();advanceKingdomDungeon(d,at,h);const v=d.dungeon.visitor!;assert(v);assert.equal(d.dungeon.runs.length,0);assert.equal(d.dungeon.income,0);assert.equal(v.feePaid,0);assert.equal(v.wallet,40);assert.equal(d.visitors.totalVisitors,1);assert.equal(dungeonDue(d),v.entryAt);assert(dungeonVisitorShipPose(d,v,at));const p=dungeonVisitorPlan(d,v);assert(!dungeonVisitorPose(v,p,v.landAt-1).visible);assert(dungeonVisitorPose(v,p,v.landAt+1).moving);advanceKingdomDungeon(d,v.entryAt,h);assert.equal(d.dungeon.runs.length,1);assert.equal(v.feePaid,3);assert.equal(v.wallet,37);assert.equal(d.dungeon.income,3);assert.equal(v.phase,'inside');assert(!dungeonVisitorPose(v,p,v.entryAt+1).visible);const before=JSON.stringify([d,h]);assert(!advanceKingdomDungeon(d,v.entryAt,h));assert.equal(JSON.stringify([d,h]),before);
+});
+test('real clear loot funds a real shop purchase and total treasury net reconciles without duplicate fees',()=>{
+ const {d,h,v,run}=resolve('cleared');assert.equal(run.status,'cleared');assert.equal(v.goldEarned,run.snapshot.gold-Math.floor(run.snapshot.gold*run.snapshot.share/100));assert.equal(v.scrap,run.snapshot.scrap);assert.equal(v.wallet,40-3+v.goldEarned);assert.equal(v.shop!.store,'blacksmith');assert.equal(d.visitors.shelves.blacksmith.stock,2);const p=dungeonVisitorPlan(d,v),s=v.shop!;assert(dungeonVisitorPose(v,p,v.resolvedAt!+1).carrying);assert.equal(dungeonVisitorPose(v,p,s.arriveAt+1).moving,false);advanceKingdomDungeon(d,s.buyAt,h);assert.equal(s.outcome,'bought');assert.equal(s.paid,14);assert.equal(d.visitors.shelves.blacksmith.stock,1);assert.equal(d.visitors.receipts.at(-1)!.gold,14);assert.equal(d.visitors.receipts.at(-1)!.note,'After a dungeon expedition');assert.equal(d.economy.treasury-500,d.dungeon.income-d.dungeon.costs+s.treasuryGold);assert.equal(v.wallet+v.feePaid+s.paid,40+v.goldEarned);assert.equal(h.gold,100);assert.equal(v.phase,'departing');advanceKingdomDungeon(d,v.endAt!,h);assert.equal(v.phase,'finished');assert(!dungeonVisitorShipPose(d,v,v.endAt!));const saved=readIslandDevelopment(JSON.parse(JSON.stringify(d))),before=JSON.stringify(saved);assert(!advanceKingdomDungeon(saved,v.endAt!,h));assert.equal(JSON.stringify(saved),before);assert.equal(saved.dungeon.visitor!.shop!.paid,14);
+});
+test('failed expedition returns with no invented clear loot or defeat room, but can spend its remaining wallet',()=>{
+ const {d,h,v,run}=resolve('failed');assert.equal(v.goldEarned,0);assert.equal(v.scrap,0);assert.equal(run.defeats,undefined);assert.match(v.note,/Retreated/);assert.equal(v.wallet,37);advanceKingdomDungeon(d,v.shop!.buyAt,h);assert.equal(v.wallet+v.feePaid+v.shop!.paid,40);assert.equal(v.shop!.paid,14);assert.equal(d.dungeon.runs.length,1);
+});
+test('gate closure before arrival cancels entry without charging, and blocked paths cannot spawn invisible admissions',()=>{
+ const {d,h,at}=fixture();advanceKingdomDungeon(d,at,h);const v=d.dungeon.visitor!;d.dungeon.open=false;advanceKingdomDungeon(d,v.entryAt,h);assert.equal(v.outcome,'turned-away');assert.equal(v.wallet,40);assert.equal(v.feePaid,0);assert.equal(d.dungeon.income,0);assert.equal(d.dungeon.runs.length,0);
+ const blocked=fixture();const dock={x:-9,z:680.5};for(const [i,p]of [{x:0,z:0},{x:1,z:0},{x:-1,z:0},{x:0,z:1},{x:0,z:-1}].entries())blocked.d.shields.pillars.push({id:'block'+i,x:Math.round(dock.x+p.x),z:Math.round(dock.z+p.z),tier:1,builtAt:1,damage:0} as any);advanceKingdomDungeon(blocked.d,blocked.at,blocked.h);assert.equal(blocked.d.dungeon.visitor,undefined);assert.equal(blocked.d.dungeon.runs.length,0);
+});
+test('stock and price changes are checked at checkout rather than faking a sale',()=>{
+ for(const why of ['sold-out','expensive','full'] as const){const {d,h,v}=resolve('cleared'),s=v.shop!,before=h.gold;if(why==='sold-out')d.visitors.shelves[s.store].stock=0;if(why==='expensive')d.visitors.shelves[s.store].price=100;if(why==='full')d.economy.treasury=4294967295;const money=d.economy.treasury,wallet=v.wallet,stock=d.visitors.shelves[s.store].stock;advanceKingdomDungeon(d,s.buyAt,h);assert.equal(s.paid,0);assert.equal(v.wallet,wallet);assert.equal(d.economy.treasury,money);assert.equal(h.gold,before);assert.equal(d.visitors.shelves[s.store].stock,stock);assert.equal(s.outcome,why==='sold-out'?'empty':why==='expensive'?'expensive':'full');}
+});
+test('one-shot offline progression agrees with event stepping and money cannot replay after reload',()=>{
+ const live=fixture(),offline=fixture();advanceKingdomDungeon(live.d,live.at,live.h);let at=live.at;while(at<live.at+250000){const next=dungeonDue(live.d);if(next>live.at+250000)break;assert(next>at);at=next;advanceKingdomDungeon(live.d,at,live.h);}advanceKingdomDungeon(offline.d,offline.at+250000,offline.h);assert.deepEqual(offline.d,live.d);assert.equal(offline.h.gold,live.h.gold);
+ assert.equal(readDungeonVisitor({}),undefined);assert.equal(dungeonVisitorDue(undefined),Infinity);assert(readDungeonVisitor(live.d.dungeon.visitor));
+});

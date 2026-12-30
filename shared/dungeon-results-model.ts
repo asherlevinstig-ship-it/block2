@@ -1,3 +1,4 @@
+import {dungeonVisitorStatus} from './dungeon-visitor-model';
 import type {KingdomDungeon} from './kingdom-dungeon-model';
 import {dungeonRoomSockets,dungeonRoomLinks,type DungeonRoomPlan} from './dungeon-room-plan';
 
@@ -15,7 +16,7 @@ export function captureDungeonDefeat(run:{build:boolean;ended:boolean;snapshot:{
  const area=areas.find(a=>Math.abs(point.x-a.x)<=a.w/2&&Math.abs(point.z-a.z)<=a.d/2)?.id as DungeonDefeat['area']|undefined;if(!area)return;
  const rows=run.defeats??=[];if(rows.reduce((n,v)=>n+v.count,0)>=16)return;const row=rows.find(v=>v.area===area);if(row)row.count++;else rows.push({area,count:1});
 }
-export function dungeonResults(g:KingdomDungeon){
+export function dungeonResults(g:KingdomDungeon,at=Date.now()){
  const sample=g.runs.filter(r=>r.status!=='active').sort((a,b)=>b.endedAt-a.endedAt||b.at-a.at).slice(0,5),clears=sample.filter(r=>r.status==='cleared').length,counts=new Map<DungeonDefeat['area'],number>();
  for(const r of sample)for(const v of readDungeonDefeats(r.defeats)??[])counts.set(v.area,(counts.get(v.area)??0)+v.count);
  const locations=[...counts].map(([area,count])=>({area,name:dungeonResultAreas[area],count})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
@@ -24,5 +25,5 @@ export function dungeonResults(g:KingdomDungeon){
  else if(trouble)suggestion=trouble.area==='nave'?'Spread out the Battle Hall defenders.':trouble.area==='entrance'?'Give visitors a gentler entrance.':trouble.area==='sanctum'?'Try a gentler boss fight or smaller finale waves.':trouble.area==='west'?'Leave more room around the Archive hazards.':trouble.area==='east'?'Give visitors room to dodge the Crypt Champion.':'Keep corridor traps clear of the escape route.';
  else if(g.income<g.costs)suggestion='Check the entry fee against running costs.';
  else if(sample.some(r=>r.status==='failed'))suggestion='Walk your route and check the finale rules.';
- return {stewardNote:g.management?.events.at(-1)?.text??'',sample:sample.length,clears,failed:sample.length-clears,active:g.runs.filter(r=>r.status==='active').length,locations,trouble,net:g.income-g.costs,income:g.income,costs:g.costs,suggestion,unlocatedFailures:sample.filter(r=>r.status==='failed'&&!r.defeats?.length).length,heldBounty:g.contract&&['open','reserved'].includes(g.contract.status)?g.contract.reward:0};
+ return {visitor:g.visitor?{name:g.visitor.name,status:dungeonVisitorStatus(g.visitor,at),note:g.visitor.note,fee:g.visitor.feePaid,gold:g.visitor.goldEarned,scrap:g.visitor.scrap,spent:g.visitor.shop?.paid??0}:undefined,stewardNote:g.management?.events.at(-1)?.text??'',sample:sample.length,clears,failed:sample.length-clears,active:g.runs.filter(r=>r.status==='active').length,locations,trouble,net:g.income-g.costs,income:g.income,costs:g.costs,suggestion,unlocatedFailures:sample.filter(r=>r.status==='failed'&&!r.defeats?.length).length,heldBounty:g.contract&&['open','reserved'].includes(g.contract.status)?g.contract.reward:0};
 }
