@@ -1,3 +1,4 @@
+import {dragonEggGuardTrail} from './dragon-nursery-model';
 import {actorDungeonRooms} from './dungeon-room-plan';
 import {dungeonWeaponBonus} from './dungeon-loot-model';
 import {ironreachFoeAt,ironreachFoes,ironreachRegion} from './ironreach-layout';
@@ -108,7 +109,7 @@ export function slide(point: Point, input: Input, speed: number, dt: number) {
   return { x: nx, z: walkable(nx, z,point.vaultOpen??true,point.vaultEntranceOpen??true,actorDungeonRooms(point)) ? z : point.z };
 }
 export const newGoblin = (home: Point,kind:Goblin['kind']='goblin'): Goblin => ({
-  ...home,trail:ironreachFoeAt(home)?ironreachGuardTrail(ironreachFoes.findIndex(f=>f===ironreachFoeAt(home))):strongholdFoeTrail(home),hitEvent:'',attackEvent:'', heading: 0, health: ironreachFoeAt(home)?.health??frontierFoeAt(home)?.health??(wreckFoeAt(home)?.id==='guard'?240:kind==='trial-beast'?trialBeastHealth:kind==='trial-hunter'?trialHunterHealth:kind==='vault-gatekeeper'?vaultGatekeeper.health:kind==='vault-archon'?guardianMaxHealth:kind==='vault-wisp'?65:kind==='vault-revenant'?190:kind==='vault-warden'?140:kind==='vault-channeler'?95:kind==='wolf'?wolfHealth:kind==='deer'?deerHealth:kind==='boar'?boarHealth:kind==='guardian'?guardianHealth:kind==='patrol'?guardHealth:goblinHealth), phase: 'idle', strike: '',kind,
+  ...home,trail:ironreachFoeAt(home)?ironreachGuardTrail(ironreachFoes.findIndex(f=>f===ironreachFoeAt(home))):dragonEggGuardTrail(home)||strongholdFoeTrail(home),hitEvent:'',attackEvent:'', heading: 0, health: ironreachFoeAt(home)?.health??frontierFoeAt(home)?.health??(wreckFoeAt(home)?.id==='guard'?240:kind==='trial-beast'?trialBeastHealth:kind==='trial-hunter'?trialHunterHealth:kind==='vault-gatekeeper'?vaultGatekeeper.health:kind==='vault-archon'?guardianMaxHealth:kind==='vault-wisp'?65:kind==='vault-revenant'?190:kind==='vault-warden'?140:kind==='vault-channeler'?95:kind==='wolf'?wolfHealth:kind==='deer'?deerHealth:kind==='boar'?boarHealth:kind==='guardian'?guardianHealth:kind==='patrol'?guardHealth:goblinHealth), phase: 'idle', strike: '',kind,
   aimX: home.x, aimZ: home.z, changedAt: 0
 });
 export const createEnemies = () => [

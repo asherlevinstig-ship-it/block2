@@ -106,8 +106,10 @@ export function planGuildOrder(source:GuildParty,parties:GuildParty[],routes:Fer
 export async function advanceGuildOrders(parties:GuildParty[],routes:FerryRoute[],locks:Set<string>,save:(rows:[string,any][])=>Promise<unknown>,at:number,budget=8){
  let processed=0,failed=0;const books=new Map<string,IslandDevelopment>();
  for(const source of parties){
-  if(processed>=budget)break;if((!source.hero.combatLoot?.includes('"orders"')&&!source.hero.combatLoot?.includes('"raiderStronghold"'))||locks.has(source.key))continue;
+  if(processed>=budget)break;if((!source.hero.combatLoot?.includes('"orders"')&&!source.hero.combatLoot?.includes('"raiderStronghold"')&&!source.hero.combatLoot?.includes('"dragonNursery"'))||locks.has(source.key))continue;
   const d=islandDevelopment(source.hero),g=d.adventurersGuild,o=g?.orders;
+  const nursery=d.dragonNursery;
+  if(d.steward.enabled&&nursery?.mode==='guild'&&!nursery.collectedAt&&!nursery.mission&&nursery.nextTryAt<=at){processed++;let reason='Build an Adventurers Guild first.';const busy=g&&(g.cooperation||g.training||g.mission||guildRoomActive(g.roomTrial)||guildFieldActive(g.field));if(busy)reason='Waiting for the current Guild assignment.';else if(g&&hasIslandBuilding(d,'adventurers-guild')){const c=(d.population.citizens??[]).filter(c=>g.members.includes(c.id)&&guildCitizenReady(d,c.id,at)&&(c.life?.adventurer?.xp??0)>=40).sort((a,b)=>(b.life?.adventurer?.xp??0)-(a.life?.adventurer?.xp??0))[0];if(c){const r=await guildDispatchFrontier(source,{kind:'loot',site:'old-watch',citizen:c.id},{x:0,z:0},routes,locks,save,at,{purpose:'dragon-egg',reason:'Rescue the guarded dragon egg at Old Watch.'});if(r.ok)continue;reason=r.message;}else reason='Waiting for a rested D-Rank adventurer with at least 40 training XP.';}if(!locks.has(source.key)){locks.add(source.key);try{const fresh=islandDevelopment(source.hero),n=fresh.dragonNursery;if(n&&!n.mission&&!n.collectedAt){n.status=reason;n.nextTryAt=at+60000;const draft=store(source.hero,fresh);await save([[source.key,draft]]);source.hero.combatLoot=draft.combatLoot;}}catch{failed++;}finally{locks.delete(source.key);}}continue;}
   const fort=d.steward.raiderStronghold;
   if(d.steward.enabled&&fort?.mode==='guild'&&fort.acceptedAt&&!fort.collectedAt&&!fort.mission&&!fort.dispatchPaused&&(fort.nextDispatchAt??0)<=at){
    processed++;let reason='';
