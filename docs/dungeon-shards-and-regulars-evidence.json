@@ -1,0 +1,31 @@
+{
+  "focusedTestsPassed": 66,
+  "guildTestsPassed": 43,
+  "protocol": {
+    "isolatedStorage": true,
+    "liveProfilesChanged": false,
+    "checks": [
+      "Wrong-dungeon shard rejected without spending",
+      "Normal real service clear earns one bound shard",
+      "Settlement retry cannot duplicate shard",
+      "Transaction lock preserves shard",
+      "Challenge entry consumes correct shard and saves it atomically",
+      "Actual damage multiplier and 10-minute expiry are locked",
+      "Other dungeon stack preserved",
+      "Failure does not refund spent shard",
+      "Challenge survives saved profile reading",
+      "Late finale cannot bypass the 10-minute limit"
+    ]
+  },
+  "browser": {
+    "errors": [],
+    "checks": [
+      "Explicit opt-in displays damage timer and improved rare loot table",
+      "Normal remains default",
+      "Wrong dungeon and empty inventory disable shard entry",
+      "Changing dungeon resets opt-in",
+      "Visitor level rank gear shards and shop recommendation are visible",
+      "390px panels fit"
+    ]
+  }
+}

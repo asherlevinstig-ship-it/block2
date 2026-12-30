@@ -19,7 +19,7 @@ export function dungeonPreview(s:DungeonSnapshot):DungeonPreview{
  const monsters=spawns.filter(p=>!['vault-archon','vault-gatekeeper'].includes(p.kind)).length,bosses=spawns.length-monsters;
  const traps=s.layout.filter(p=>!p.stored&&p.kind==='saw').length,waves=f.kind==='stand'?f.waves!.length:0;
  const waveEnemies=f.kind==='stand'?f.waves!.reduce((n,w)=>n+w.length,0):0;
- const score=risk*3+(s.level-1)*.65+Math.max(0,monsters-3)*.6+traps*.5+waves*.5+waveEnemies*.5;
+ const score=(s.shard?3:0)+risk*3+(s.level-1)*.65+Math.max(0,monsters-3)*.6+traps*.5+waves*.5+waveEnemies*.5;
  const difficulty=score>=7?'deadly':score>=3?'dangerous':'easy';
  const clearCut=Math.floor(s.gold*s.share/100),extra=f.kind==='stand'?lastStandRewardTerms(s,true):f.kind==='core'?coreRewardTerms(s,true):s;
  const bonusOwnerGold=Math.floor(extra.gold*s.share/100)-clearCut;
