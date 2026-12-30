@@ -1,0 +1,261 @@
+{
+  "at": "2026-12-30T14:17:46.727Z",
+  "character": "Hall Growth Trial",
+  "live": true,
+  "mode": "Live normal movement and dungeon protocol; branch also saved in live browser UI",
+  "checks": [
+    "Saved base route while retaining existing east-side placed items",
+    "Actual west wall blocks movement before Treasure exists",
+    "Treasure branch and corridor persisted to live workshop",
+    "Walked Entrance, Boss and Treasure corridors, including Treasure round trip",
+    "Saved disconnected Treasure as a closed draft",
+    "Live opening request rejected for disconnected Treasure; gate stays closed",
+    "Reconnected route successfully opens",
+    "Left Treasure connected, all placed items retained and gate closed"
+  ],
+  "walks": [
+    {
+      "label": "Approach test gate",
+      "want": [
+        400,
+        885.5
+      ],
+      "actual": [
+        399.8224182128906,
+        885.5066528320312
+      ]
+    },
+    {
+      "label": "Entrance corridor",
+      "want": [
+        0,
+        253
+      ],
+      "actual": [
+        0,
+        253.34925842285156
+      ]
+    },
+    {
+      "label": "Battle Hall",
+      "want": [
+        0,
+        235
+      ],
+      "actual": [
+        0,
+        235.27334594726562
+      ]
+    },
+    {
+      "label": "Boss corridor south",
+      "want": [
+        0,
+        217
+      ],
+      "actual": [
+        0,
+        217.30062866210938
+      ]
+    },
+    {
+      "label": "Boss corridor north",
+      "want": [
+        0,
+        205
+      ],
+      "actual": [
+        0,
+        205.24961853027344
+      ]
+    },
+    {
+      "label": "Boss Chamber",
+      "want": [
+        5,
+        198
+      ],
+      "actual": [
+        4.853481769561768,
+        198.2124481201172
+      ]
+    },
+    {
+      "label": "Return from Boss",
+      "want": [
+        0,
+        208
+      ],
+      "actual": [
+        0.12413283437490463,
+        207.7496795654297
+      ]
+    },
+    {
+      "label": "Clear hall aisle",
+      "want": [
+        0,
+        232
+      ],
+      "actual": [
+        0.0012998990714550018,
+        231.7460479736328
+      ]
+    },
+    {
+      "label": "Approach unbuilt west boundary",
+      "want": [
+        -14,
+        232
+      ],
+      "actual": [
+        -13.7431001663208,
+        231.99534606933594
+      ]
+    },
+    {
+      "label": "Align with west doorway",
+      "want": [
+        -14,
+        235
+      ],
+      "actual": [
+        -14.042045593261719,
+        234.7364501953125
+      ]
+    },
+    {
+      "label": "Treasure corridor",
+      "want": [
+        -22,
+        235
+      ],
+      "actual": [
+        -21.753089904785156,
+        234.9918212890625
+      ]
+    },
+    {
+      "label": "Inside Treasure Archive",
+      "want": [
+        -32,
+        235
+      ],
+      "actual": [
+        -31.740385055541992,
+        234.99978637695312
+      ]
+    },
+    {
+      "label": "Return through Treasure corridor",
+      "want": [
+        -22,
+        235
+      ],
+      "actual": [
+        -22.226314544677734,
+        235
+      ]
+    },
+    {
+      "label": "Return to hall doorway",
+      "want": [
+        -14,
+        235
+      ],
+      "actual": [
+        -14.324766159057617,
+        235
+      ]
+    },
+    {
+      "label": "Avoid existing pillar",
+      "want": [
+        -14,
+        232
+      ],
+      "actual": [
+        -14.028243064880371,
+        232.26089477539062
+      ]
+    },
+    {
+      "label": "Across clear hall aisle",
+      "want": [
+        0,
+        232
+      ],
+      "actual": [
+        -0.29949191212654114,
+        232.0055694580078
+      ]
+    },
+    {
+      "label": "Back in Battle Hall",
+      "want": [
+        0,
+        235
+      ],
+      "actual": [
+        -0.02519604004919529,
+        234.74807739257812
+      ]
+    }
+  ],
+  "wallBefore": {
+    "x": -14.47935676574707,
+    "z": 231.99534606933594
+  },
+  "openRejected": {
+    "ok": false,
+    "message": "Connect Treasure Archive to the Entrance."
+  },
+  "openAccepted": {
+    "ok": true,
+    "message": "Dungeon settings saved. Existing expeditions keep their locked terms."
+  },
+  "final": {
+    "rooms": {
+      "version": 1,
+      "rooms": [
+        "entrance",
+        "nave",
+        "sanctum",
+        "east",
+        "west"
+      ],
+      "links": [
+        "entry-hall",
+        "hall-boss",
+        "hall-crypt",
+        "hall-treasure"
+      ]
+    },
+    "gateClosed": true,
+    "gold": 188
+  },
+  "persistence": {
+    "at": "2026-12-30T14:19:28.039Z",
+    "character": "Hall Growth Trial",
+    "rooms": {
+      "version": 1,
+      "rooms": [
+        "entrance",
+        "nave",
+        "sanctum",
+        "east",
+        "west"
+      ],
+      "links": [
+        "entry-hall",
+        "hall-boss",
+        "hall-crypt",
+        "hall-treasure"
+      ]
+    },
+    "gateClosed": true,
+    "gold": 188,
+    "placedItemsUnchanged": true,
+    "persistedAfterReconnect": true
+  }
+}
