@@ -1,0 +1,25 @@
+{
+  "focusedTestsPassed": 67,
+  "browser": {
+    "errors": [],
+    "checks": [
+      "Three cards save through actual owner action",
+      "Welcome and treasure use real bounded risk and fees",
+      "Following philosophy selects Strength Protects Us safety",
+      "Actual repair costs and automatic reopening appear in report",
+      "Report details stay open while updated",
+      "Global and local pause states are clear",
+      "390px card fits"
+    ]
+  },
+  "protocol": {
+    "isolatedStorage": true,
+    "liveProfilesChanged": false,
+    "checks": [
+      "Normal authenticated owner message saves dungeon priority to disk",
+      "Opening applies actual welcome fee and risk",
+      "Manual close cancels automatic reopening",
+      "Owner workshop entry clears maintenance hold and leaves gate closed"
+    ]
+  }
+}

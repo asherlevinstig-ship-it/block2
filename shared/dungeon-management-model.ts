@@ -1,0 +1,13 @@
+import type {FocusLoadout} from './kingdom-focus-model';
+export const dungeonPriorities=[
+ {id:'welcome',name:'Welcome visitors',icon:'🤝',hint:'Controlled risk · Entry up to 5 gold',close:70,resume:40,repair:45,condition:75},
+ {id:'treasure',name:'Seek treasure',icon:'💎',hint:'Adventurous risk · Entry up to 10 gold',close:85,resume:50,repair:60,condition:60},
+ {id:'safe',name:'Keep it safe',icon:'🛡️',hint:'Keep your risk & fee · Earlier repairs',close:60,resume:30,repair:35,condition:90}
+] as const;
+export type DungeonPriority=typeof dungeonPriorities[number]['id'];
+export type DungeonManagement={enabled:boolean;mode:'cards'|DungeonPriority;nextAt:number;held?:true;events:{at:number;text:string}[]};
+export const validDungeonManagementMode=(v:unknown):v is DungeonManagement['mode']=>v==='cards'||dungeonPriorities.some(p=>p.id===v);
+export function readDungeonManagement(v:any):DungeonManagement|undefined{if(!v||typeof v.enabled!=='boolean'||!validDungeonManagementMode(v.mode))return;return {enabled:v.enabled,mode:v.mode,nextAt:Number.isSafeInteger(v.nextAt)&&v.nextAt>=0?v.nextAt:0,...(v.held===true?{held:true as const}:{}),events:Array.isArray(v.events)?v.events.filter((e:any)=>Number.isSafeInteger(e?.at)&&e.at>=0&&typeof e.text==='string').slice(-6).map((e:any)=>({at:e.at,text:e.text.slice(0,160)})):[]};}
+export function dungeonManagementChoice(m:Pick<DungeonManagement,'mode'>,cards?:FocusLoadout){let id:DungeonPriority,source:string;if(m.mode!=='cards'){id=m.mode;source='Your dungeon choice';}else if(cards?.includes('strength-protects')){id='safe';source='Strength Protects Us';}else if(cards?.includes('fortune-favours-bold')){id='treasure';source='Fortune Favours the Bold';}else if(cards?.some(id=>id==='trade-builds-bridges'||id==='everyone-has-a-home'||id==='no-one-left-behind')){id='welcome';source='Your community & trade cards';}else{id='safe';source='No matching cards · Safety first';}return {priority:dungeonPriorities.find(p=>p.id===id)!,source};}
+export function dungeonManagementNote(g:{helpNote?:string;management?:DungeonManagement},at:number,text:string){g.helpNote=text.slice(0,160);const m=g.management;if(m&&m.events.at(-1)?.text!==g.helpNote)m.events=[...m.events.slice(-5),{at,text:g.helpNote}];}
+export function managedDungeonEntryReason(g:{instability:number;condition:number;management?:DungeonManagement},steward:{enabled:boolean;cards?:FocusLoadout}){const m=g.management;if(!m?.enabled||!steward.enabled)return '';const p=dungeonManagementChoice(m,steward.cards).priority;return g.instability>=p.close||g.condition<25?'The Steward is pausing new entries for maintenance.':'';}
