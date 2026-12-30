@@ -1,0 +1,58 @@
+{
+  "focusedTests": 100,
+  "failed": 0,
+  "browser": {
+    "errors": [],
+    "results": [
+      {
+        "event": "strike",
+        "weapon": "galeedge",
+        "burst": true,
+        "trail": true,
+        "hand": true,
+        "uses": {
+          "weapon": "galeedge",
+          "uses": 1,
+          "damage": 6,
+          "blocked": 0,
+          "defeats": 0
+        },
+        "report": true
+      },
+      {
+        "event": "strike",
+        "weapon": "stonecleaver",
+        "burst": true,
+        "trail": false,
+        "hand": true,
+        "uses": {
+          "weapon": "stonecleaver",
+          "uses": 2,
+          "damage": 0,
+          "blocked": 16,
+          "defeats": 0
+        },
+        "report": true
+      },
+      {
+        "event": "strike",
+        "weapon": "riftblade",
+        "burst": true,
+        "trail": true,
+        "hand": true,
+        "uses": {
+          "weapon": "riftblade",
+          "uses": 1,
+          "damage": 2,
+          "blocked": 0,
+          "defeats": 1
+        },
+        "report": true
+      }
+    ],
+    "model": "Real Synty porter.glb",
+    "mobileFits": true
+  },
+  "clientProductionBuild": true,
+  "livePlayerSaveMutations": false
+}
