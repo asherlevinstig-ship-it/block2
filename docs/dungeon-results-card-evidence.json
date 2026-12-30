@@ -1,0 +1,32 @@
+{
+  "testsPassed": 70,
+  "protocol": {
+    "isolatedStorage": true,
+    "liveProfilesChanged": false,
+    "checks": [
+      "Actual combat defeat callback runs before respawn",
+      "Room settlement saves Battle Hall location to disk",
+      "Voluntary leave does not count as a defeat",
+      "Client supplied defeat metadata ignored",
+      "Profit equals the actual two entry receipts minus two run costs"
+    ]
+  },
+  "browser": {
+    "errors": [],
+    "expected": {
+      "income": 52,
+      "costs": 18,
+      "net": 34
+    },
+    "checks": [
+      "Latest five clears exclude active expedition",
+      "Trouble spot uses two captured defeats",
+      "Profit matches actual settlement ledger including active admission",
+      "Unlocated NPC failure is labelled honestly",
+      "Review action works",
+      "Empty and loss states",
+      "Expanded breakdown survives updates",
+      "390px card fits"
+    ]
+  }
+}

@@ -138,6 +138,7 @@ const alliesOnSupplyRun = (a: CombatHero, b: CombatHero) => onSupplyRun(a) && on
 
 let encounterSequence=0;
 export class CrownwoodCombat {
+  onHeroDefeated?: (id:string,point:{x:number;z:number})=>void;
   private raidControllers=new Map<number,(enemy:Goblin,players:ReadonlyMap<string,CombatHero>,now:number,dt:number)=>boolean>();
   addRaidEnemy(enemy:Goblin,home:Point,control:(enemy:Goblin,players:ReadonlyMap<string,CombatHero>,now:number,dt:number)=>boolean){const index=this.addMiningEnemy(enemy,home);this.raidControllers.set(index,control);return index;}
   hitMiningEnemy(index:number,amount:number,from:Point,now:number){const g=this.goblins[index];if(!this.miningEnemies.has(index)||!g?.health)return;g.health=Math.max(0,g.health-amount);g.hitEvent=this.event('impact',g,from,now,amount,'guard-strike',{defeated:g.health===0,reaction:g.health===0?'defeat':'light'});if(!g.health)this.phase(g,'down',now);}
@@ -493,7 +494,7 @@ export class CrownwoodCombat {
     hero.combatEvent=this.event('hurt',hero,from,now,Math.min(hero.health,amount),strike,{defeated:hero.health<=amount,weaverAbsorbed:woven.absorbed,weaverBroken:woven.broken,guardianAbsorbed:guardian.absorbed,absorbed:ward.absorbed,wardBroken:ward.broken,wardenAbsorbed:aegis.absorbed,timedDefence:aegis.timed,sideAbsorbed:side.absorbed,armourSaved});
     if(sourceIndex>=0&&isPathTrialEnemy(this.goblins[sourceIndex]))this.pathTrial.hurt(id,hero,Math.min(hero.health,amount));if(from!==hero)noteBondHurt(hero,Math.min(hero.health,amount),now);hero.health=Math.max(0,hero.health-amount);hero.hitAt=now;if(sourceIndex>=0&&this.goblins[sourceIndex].kind!=='deer'&&result.removed>0&&!result.defeated&&hero.powers){const b=readPowers(hero.powers);b.bloodbound.damageSurvived=Math.min(1e8,b.bloodbound.damageSurvived+result.removed);hero.powers=JSON.stringify(b);}
     const pending=this.blows.get(id);if(pending){this.swordResult(hero,pending.started,now,'interrupted');this.blows.delete(id);}
-    this.weaverTrial.blocked(id,hero,this.goblins[sourceIndex],woven.absorbed,now);if(hero.health===0){this.weaverTrial.end(id,hero,now,false,'Trial failed. Recover and return to the proving circle to retry.');
+    this.weaverTrial.blocked(id,hero,this.goblins[sourceIndex],woven.absorbed,now);if(hero.health===0){this.onHeroDefeated?.(id,{x:hero.x,z:hero.z});this.weaverTrial.end(id,hero,now,false,'Trial failed. Recover and return to the proving circle to retry.');
       if(hero.powers){const b=readPowers(hero.powers);clearBondEffects(b.bondEvolution);delete b.weaver.ward;delete b.weaver.prism;delete b.weaver.blade;delete b.weaver.studyWork;delete b.weaver.practiceWork;delete b.shadow.active;delete b.transformation;b.effects.beastform=0;clearWarden(b.warden);b.nightstalker.markUntil=0;b.bloodbound.shield=0;b.bloodbound.shieldUntil=0;hero.powers=JSON.stringify(b);}
       if(inDungeon(hero.x,hero.z))finishExpedition(hero,now,true);
       if(hero.rideMode==='ground')Object.assign(hero,dragonDefaults);
