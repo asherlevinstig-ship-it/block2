@@ -1,0 +1,23 @@
+{
+  "errors": [],
+  "licensedModels": [
+    "dungeon-floor",
+    "dungeon-wall",
+    "dungeon-pillar"
+  ],
+  "checks": [
+    "Three indicators show real clear loot and operating cost",
+    "Draft route and finale changes update summary; saved label follows actual save",
+    "Warning buttons select the right tools",
+    "Three connected rooms save through real editor",
+    "Missing branch floor removed from scene/map/collision",
+    "Treasure doorway preview and automatic corridor link",
+    "Walk blocked until saved and connected",
+    "Safe walk hides tools and returns to builder",
+    "Room action switches to monster tools",
+    "Unreachable boss highlighted after disconnect",
+    "390px editor fits",
+    "Synty modular floors and walls render"
+  ],
+  "focusedTestsPassed": 12
+}
