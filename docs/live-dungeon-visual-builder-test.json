@@ -1,0 +1,45 @@
+{
+  "at": "2026-12-30T14:40:29.473Z",
+  "character": "Hall Growth Trial",
+  "live": true,
+  "mode": "Public Laptop client; real owner workshop controls",
+  "checks": [
+    "Removed only empty Treasure branch; kept existing east room and items",
+    "Treasure card highlights its socket and doorway; placing automatically connects it",
+    "Automatic Treasure corridor saved on live server",
+    "Disconnected Treasure shows lock and connection warning; Walk through is disabled",
+    "Walk through tours Entrance, hides tools and allows walking; Back to building restores Rooms",
+    "Returned to gate with connected Treasure saved, no gold charged and owned items unchanged"
+  ],
+  "errors": [],
+  "walkStart": {
+    "x": 0,
+    "z": 262
+  },
+  "walkPosition": {
+    "x": 0,
+    "z": 253.2450408935547
+  },
+  "final": {
+    "gateClosed": true,
+    "gold": 188,
+    "layoutUnchanged": true,
+    "rooms": {
+      "version": 1,
+      "rooms": [
+        "entrance",
+        "nave",
+        "sanctum",
+        "east",
+        "west"
+      ],
+      "links": [
+        "entry-hall",
+        "hall-boss",
+        "hall-crypt",
+        "hall-treasure"
+      ]
+    }
+  },
+  "limitation": "Background game update loop and automatic rendering were paused to avoid headless browser seat expiry. Real production room editor and dungeon UI were updated at 200 ms; authoritative server state, movement and edit commands remained live. This verifies controls and server outcomes, not normal rendering or frame rate."
+}
