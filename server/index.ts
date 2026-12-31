@@ -1,3 +1,5 @@
+import {transactDragonCargo} from './dragon-cargo';
+import {DragonCargoFlights} from '../shared/dragon-cargo';
 import {transactDragonExploration} from './dragon-exploration';
 import {worldDragonEggAction} from './dragon-egg-world';
 import {GuildDungeonRoomCombat} from './guild-dungeon-room';
@@ -232,7 +234,7 @@ defineTypes(Valley, {kingdomDungeon:'string',kingdomFerryRoutes:'string',kingdom
 class SkyreachRoom extends Room {
   declare state: Valley;
   private controls = new Map<string, { input: Input; until: number }>();
-  private smith=new SmithAdventure();private stormFlights=new StormreachFlights();private bondFlights=new DragonBondFlights();private nextLeague=0;private trials=new DragonTrials();private firstFlight=new FirstFlight();
+  private smith=new SmithAdventure();private stormFlights=new StormreachFlights();private bondFlights=new DragonBondFlights();private cargoFlights=new DragonCargoFlights();private nextLeague=0;private trials=new DragonTrials();private firstFlight=new FirstFlight();
   private bites = new Map<string, number>();
   private fishingReady=new Map<string,number>();
   private combat!: CrownwoodCombat;
@@ -328,6 +330,7 @@ class SkyreachRoom extends Room {
     this.onMessage('sky-lookout',async(client,action:unknown)=>{const h=this.state.players.get(client.sessionId);if(!h)return;const result=action==='return'?skyLookoutReturn(h,Date.now()):readSkyLookout(h,action,Date.now());this.controls.delete(client.sessionId);h.walkVX=h.walkVZ=0;if(action==='read'&&(result.ok||knowsSkyLookout(h))&&!await this.persist(client.sessionId,h)){client.send('sky-lookout-result',{ok:false,message:'The route is recorded for this session, but saving failed. Keep the game open and retry.'});return;}client.send('sky-lookout-result',result);});
     this.onMessage('wildheart-cache',async(client,action:unknown)=>{const h=this.state.players.get(client.sessionId);if(!h)return;const result=action==='return'?overlookReturn(h,Date.now()):claimWildheartCache(h,action,Date.now());this.controls.delete(client.sessionId);h.walkVX=h.walkVZ=0;if((result.ok||wildheartCacheClaimed(h))&&!await this.persist(client.sessionId,h)){client.send('wildheart-cache-result',{ok:false,message:'Supplies are in your bag, but saving failed. Keep the game open and retry to save them.'});return;}client.send('wildheart-cache-result',result);});
     this.onMessage('airship-action',(client,action:unknown)=>{const h=this.state.players.get(client.sessionId);if(!h)return;const result=airshipAction(h,action,this.state.players.values(),Date.now());this.controls.delete(client.sessionId);client.send('airship-result',result);});
+    this.onMessage('dragon-cargo-action',async(client,p:any)=>{const h=this.state.players.get(client.sessionId),key=this.homeKeys.get(client.sessionId);if(!h||!key)return;if(!this.sharedWorld)return client.send('dragon-cargo-result',{ok:false,message:'Return to the shared world to carry outpost cargo.'});const result=await transactDragonCargo(key,h,p,kingdomLocks);client.send('dragon-cargo-result',result);this.sharedWorld.publish();});
     this.onMessage('dragon-explore-action',async(client,p:any)=>{const h=this.state.players.get(client.sessionId),key=this.homeKeys.get(client.sessionId);if(!h||!key)return;if(!this.sharedWorld)return client.send('dragon-explore-result',{ok:false,message:'Return to the shared world to explore with your dragon.'});const result=await transactDragonExploration(key,h,p,kingdomLocks);client.send('dragon-explore-result',result);this.sharedWorld.publish();});
     this.onMessage('dragon-egg-action',async(client,p:any)=>{const h=this.state.players.get(client.sessionId),key=this.homeKeys.get(client.sessionId);if(!h||!key)return;if(!this.sharedWorld)return client.send('dragon-egg-result',{ok:false,message:'Return to the shared world to find and give dragon eggs.'});const r=await worldDragonEggAction(key,h,p,kingdomLocks);client.send('dragon-egg-result',r);this.sharedWorld.publish();});
     this.onMessage('companion-action',async(client,payload:unknown)=>{const h=this.state.players.get(client.sessionId),key=this.homeKeys.get(client.sessionId);if(!h||!key)return;if(kingdomLocks.has(key))return client.send('companion-result',{ok:false,message:'Your previous action is saving.'});kingdomLocks.add(key);const before={fishCollection:h.fishCollection,combatLoot:h.combatLoot};try{const result=companionAction(h,payload);if(result.ok&&!await this.persist(client.sessionId,h)){Object.assign(h,before);client.send('companion-result',{ok:false,message:'Dragon progress could not be saved. Please try again.'});return;}client.send('companion-result',result);}finally{kingdomLocks.delete(key);}});
@@ -535,7 +538,7 @@ class SkyreachRoom extends Room {
     this.homeKeys.delete(client.sessionId);this.woodcutting.remove(client.sessionId);
     this.controls.delete(client.sessionId);
     this.bites.delete(client.sessionId);this.fishingReady.delete(client.sessionId);
-    this.cooking.remove(client.sessionId);this.quietRoute.remove(client.sessionId);this.infiltration.remove(client.sessionId);this.combat.remove(client.sessionId);this.trials.remove(client.sessionId);this.firstFlight.remove(client.sessionId);this.bondFlights.remove(client.sessionId);this.stormFlights.remove(client.sessionId);
+    this.cooking.remove(client.sessionId);this.quietRoute.remove(client.sessionId);this.infiltration.remove(client.sessionId);this.combat.remove(client.sessionId);this.trials.remove(client.sessionId);this.firstFlight.remove(client.sessionId);this.bondFlights.remove(client.sessionId);this.cargoFlights.remove(client.sessionId);this.stormFlights.remove(client.sessionId);
     if(profileKey&&hero&&!this.sharedWorld)handoffKingdomCharacter(profileKey,hero);if(profileKey&&worldCharacters.get(profileKey)===hero)worldCharacters.delete(profileKey);if(this.sharedWorld&&hero)await this.sharedWorld.leave(client.sessionId,hero);this.state.players.delete(client.sessionId);this.state.dragonRaces.delete(client.sessionId);this.refreshLeague();
   }
   private fish(client: Client) {
@@ -606,6 +609,7 @@ class SkyreachRoom extends Room {
       }
     });
     for(const id of this.stormFlights.update(new Map(this.state.players),now)){const h=this.state.players.get(id);if(h)void this.persist(id,h);}
+    for(const id of this.cargoFlights.update(new Map(this.state.players),now)){const h=this.state.players.get(id);if(h)void this.persist(id,h);}
     for(const id of this.bondFlights.update(new Map(this.state.players),now)){const h=this.state.players.get(id);if(h)void this.persist(id,h);}
     if(now>=this.nextLeague){this.nextLeague=now+5000;this.refreshLeague();}
     for(const id of this.firstFlight.update(new Map(this.state.players),now)){const h=this.state.players.get(id);if(h)void this.persist(id,h);}

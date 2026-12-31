@@ -37,7 +37,7 @@ export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,route
   if(t.kind==='stone'){
    const amount=Math.min(t.stone,4294967295-d.stone);d.stone+=amount;o.delivered+=amount;t.stone-=amount;
    if(t.stone){o.status='Stone airship home · Make room in kingdom storage.';return amount>0;}
-   o.mined=0;o.shipments++;o.batchPaid=false;
+   o.mined=0;o.dragonLoaded=0;o.shipments++;o.batchPaid=false;
   }else if(t.kind==='recall'){
    for(const c of o.crew)reserveWorker(d,c.id,false);o.crew=[];o.recall=false;o.enabled=false;o.batchPaid=false;o.status='Crew home. Outpost paused.';
   }else{o.batchPaid=true;o.nextAt=at+miningEffortMs;}
@@ -61,14 +61,14 @@ export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,route
   hero.wood-=o.fundedAt?0:12;d.economy.treasury-=price;d.meals-=meals;o.fundedAt||=at;payCrew(d,o,at,price);o.spent+=price;o.trip=t;o.status='Crew and supplies booked on the next airships.';return true;
  }
  if(!o.builtAt){o.buildWork++;o.status='Workers building camp · '+o.buildWork+'/3';if(o.buildWork>=3){o.builtAt=at;o.status='Mining camp built! First stone shift begins.';}return true;}
- if(o.mined>=miningBatch){const t=journey(routes,home,'stone',at,o.mined);if(t){o.trip=t;o.status='24 stone loaded · Homebound airship booked.';}else o.status='24 stone ready · Waiting for a homebound route.';return true;}
+ if(o.mined+(o.dragonLoaded??0)>=miningBatch){if(!o.mined){o.batchPaid=false;o.dragonLoaded=0;o.status='Paid shift collected by dragon. Next shift needs fresh supplies.';return true;}const t=journey(routes,home,'stone',at,o.mined);if(t){o.trip=t;o.status=o.mined+' stone loaded · Homebound airship booked.';}else o.status=o.mined+' stone ready · Waiting for a homebound route.';return true;}
  if(!o.batchPaid){
   const gold=2+o.crew.length*2,meals=o.crew.length;
   if(hallUpgradeFunds(d)<gold||d.meals<meals+mealReserve){o.status='Waiting for '+gold+' gold and '+meals+' meals. Wages and home meals protected.';return true;}
   const t=journey(routes,home,'supplies',at,0,gold,meals);if(!t){o.status='Waiting for a supply airship.';return true;}
   d.economy.treasury-=gold;d.meals-=meals;payCrew(d,o,at,gold);o.spent+=gold;o.trip=t;o.status='Next shift paid · Meals on the supply airship.';return true;
  }
- o.mined=Math.min(miningBatch,o.mined+o.crew.length*3);o.status='Mining · '+o.mined+'/'+miningBatch+' stone ready';return true;
+ o.mined=Math.min(miningBatch-(o.dragonLoaded??0),o.mined+o.crew.length*3);o.status='Mining · '+o.mined+'/'+miningBatch+' stone ready';return true;
 }
 export async function advanceMiningOutposts(parties:GuildParty[],routes:FerryRoute[],locks:Set<string>,save:(rows:[string,any][])=>Promise<unknown>,at:number,limit=8,cleared=new Set<string>()){
  let processed=0,failed=0;
