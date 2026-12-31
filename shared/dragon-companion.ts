@@ -1,3 +1,4 @@
+import {syncDragonAdventureBond,chooseDragonSpecialization} from './dragon-journey';
 import {startDragonEgg} from './dragon-nursery';
 import {islandDevelopment} from './island-development';
 import {readCombatLoot} from './combat-loot';
@@ -16,7 +17,8 @@ export type CompanionOwner={combatLoot?:string;dragonRace?:string;powers?:string
 export function readCompanion(h:Pick<CompanionOwner,'fishCollection'>):Companion|undefined{return readFishBook(h.fishCollection).kitchen?.dragon;}
 export function setCompanion(h:Pick<CompanionOwner,'fishCollection'>,dragon:Companion){const b=readFishBook(h.fishCollection);b.kitchen??=readKitchen();b.kitchen.dragon=dragon;h.fishCollection=JSON.stringify(b);}
 export function nearOwnDragon(h:CompanionOwner,now=Date.now()){const d=readCompanion(h);return (!d?.growth||d.growth.stage==='riding')&&!!d?.summoned&&(!d.summonAt||now>=d.summonAt+dragonSummonMs)&&Math.hypot(h.x-d.summoned.x,h.z-d.summoned.z)<=4.2;}
-export function companionAction(h:CompanionOwner,payload:unknown,now=Date.now()){const p=payload as {action?:unknown;name?:unknown};if(!p||typeof p!=='object')return {ok:false,message:'Choose an action for your Dragon Orb.'};if((h.health??100)<=0)return {ok:false,message:'Recover before using your Dragon Orb.'};if(transforming(h,now)||wolfForm(h,now))return {ok:false,message:'Return to human form before using your Dragon Orb.'};let d=readCompanion(h);
+export function companionAction(h:CompanionOwner,payload:unknown,now=Date.now()){const p=payload as {action?:unknown;name?:unknown};if(!p||typeof p!=='object')return {ok:false,message:'Choose an action for your Dragon Orb.'};if((h.health??100)<=0)return {ok:false,message:'Recover before using your Dragon Orb.'};if(transforming(h,now)||wolfForm(h,now))return {ok:false,message:'Return to human form before using your Dragon Orb.'};if(p.action==='journey-sync')syncDragonAdventureBond(h,now);let d=readCompanion(h);
+ if(p.action==='journey-sync')return {ok:true,message:'Dragon journal updated.'};if(p.action==='specialize')return chooseDragonSpecialization(h,(payload as {id?:unknown}).id,now);
  if(p.action==='evolve')return evolveDragon(h,(p as {id?:unknown}).id,now);
  if(p.action==='gift'){if(h.rideMode!=='off'||h.castAt||h.woodcutTree||Math.hypot(h.x-rookPosition.x,h.z-rookPosition.z)>3.5)return {ok:false,message:'Speak to Rook in person at Drake’s Perch.'};if(d)return {ok:true,message:'Your Dragon Orb is already yours. Open it to name or summon your dragon.'};const island=islandDevelopment(h),r=startDragonEgg(h,island,'player',now);if(r.ok){const b=readCombatLoot(h.combatLoot);b.island=island;h.combatLoot=JSON.stringify(b);}return r;}
  if(!d)return {ok:false,message:'Find a wild egg and have a Keeper hatch it to receive your Dragon Orb.'};

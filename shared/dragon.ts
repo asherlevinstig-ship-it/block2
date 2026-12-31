@@ -1,3 +1,4 @@
+import {dragonFlightTraining} from './dragon-journey';
 import {dragonBreed} from './dragon-breeds';
 import {ironreachAirspace,ironreachLanding,ironreachRegion,ironreachHeight} from './ironreach-layout';
 import {perch} from './hearthgate-dragon-layout';
@@ -62,7 +63,7 @@ export function advanceDragon(rider:DragonRider,input:Input,dt:number,now=Date.n
   }
   if(rider.flightPhaseTime>=takeoffDuration){rider.flightStage='flight';rider.flightPhaseTime=0;}
  }
- const breed=dragonBreed(readCompanion(rider)?.growth?.breed),handling=bondHandling(rider)*(breed?.handling??1),burst=wingBurstActive(rider,now)?1.25:1;const air=isFlying(rider),magnitude=Math.hypot(input.x,input.z),speed=air?(powerActive(rider,'skyborn',now)?20.4:17)*burst*(breed?.speed??1):6.2;
+ const breed=dragonBreed(readCompanion(rider)?.growth?.breed),handling=bondHandling(rider)*(breed?.handling??1),burst=wingBurstActive(rider,now)?1.25:1;const air=isFlying(rider),magnitude=Math.hypot(input.x,input.z),speed=air?(powerActive(rider,'skyborn',now)?20.4:17)*burst*(breed?.speed??1)*dragonFlightTraining(rider):6.2;
  const acceleration=air?(magnitude?2.3:4.5)*handling:7;
  rider.velocityX=blend(rider.velocityX,input.x*speed,acceleration,dt);rider.velocityZ=blend(rider.velocityZ,input.z*speed,acceleration,dt);
  if(!magnitude&&Math.hypot(rider.velocityX,rider.velocityZ)<.08){rider.velocityX=0;rider.velocityZ=0;}
