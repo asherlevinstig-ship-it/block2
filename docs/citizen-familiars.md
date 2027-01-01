@@ -16,7 +16,7 @@ Both specialist residents and household citizens can develop a familiar in their
 
 Three paid interactions at least a minute apart build trust. Treats cost one personal gold each, transferred to the local economy; the resident keeps eight gold for essentials. Household meals, current work, fatigue, care obligations, travel and shelter take priority. Encounters are checked at most once per minute per eligible citizen. Long absences cannot backfill bonding. Bonded animals can receive further paid care every five minutes. No extra workers, currency, guaranteed magical awakening or combat pet damage is generated.
 
-A profile shows the animal’s name, species, trust and care. The client follows existing visible NPC bodies with up to twelve nearby animated companions per scene and one nearby label. Curious animals appear during free time; bonded companions accompany their villager’s normal local routine. No per-frame network messages or collision bodies are added. Adventurer expedition familiar powers are a later extension; this pass establishes ownership, care and visible companionship.
+A profile shows the animal’s name, species, trust and care. The client follows existing visible NPC bodies with up to twelve nearby animated companions per scene and one nearby label. Curious animals appear during free time; bonded companions accompany their villager’s normal local routine. No per-frame network messages or collision bodies are added. Bonded wolves also protect adventurers in the existing real creature fights; companions are visible alongside the adventurer bodies while walking or fighting.
 
 ## Validation
 
@@ -25,3 +25,22 @@ A profile shows the animal’s name, species, trust and care. The client follows
 An isolated real Colyseus room advanced the leisure clock through a villager’s boar bond (Bramble, trust 3, three gold spent, savings 27). The ordinary player protocol observed/fed/bonded a stag, named it Clover, dismissed and recalled it, and verified saved ownership. Production profiles were untouched.
 
 Browser fixture checks four villager animal species, profile text, restored menu, the ordinary taming buttons, care, naming, dismiss/call and 390px fit with no page errors. The scene fixture uses placeholder people to isolate companion appearance. Results and screenshots are under `.asset-cache/citizen-familiar-*` and `.asset-cache/familiar-menu-*`.
+
+## Useful help and development
+
+Player and citizen companions now help after actual successful actions:
+
+| Companion | Actual contribution | Cooldown | Stronger levels |
+| --- | --- | --- | --- |
+| Mossback Boar | Extra timber when its owner completes a tree | 30 seconds | 1 / 2 / 3 timber |
+| Glimmer Stag | Extra crops on a completed harvest, including resident vegetables and farmhouse grain | 60 seconds | 1 / 2 / 3 crops |
+| Ember Fox | Reveals a real nearby undiscovered home-island deposit | 30 seconds (NPC checks at most once per minute) | 12 / 14 / 16 metre search radius |
+| Moonridge Wolf | Blocks part of a real creature hit against its owner | 8 seconds | 2 / 3 / 4 damage |
+
+One successful help grants one saved help XP to that particular familiar. Level 2 requires 25 XP; level 3 requires 100. Player help also increments the existing overall Bonding stat. NPC progress belongs to its CitizenLife companion. Care and older Bonding progression are separate from successful-help XP. The existing player stag Farming XP, fox crop-sale gold and wolf outgoing creature-damage perks remain; boar timber is now the tracked help action.
+
+No help XP is awarded for a full store, repeated completed action, readiness simulation, self damage, PvP, travelling on a mount, or searching without discovering a deposit. A boar's output is excluded from Lumberyard/tool improvement proof to avoid attributing its contribution to another system. Normal work, meals, payroll and availability still govern citizen tasks. Fox discovery uses the authoritative local routine point and cannot reveal the home island while its player is visiting another island. Online player discovery checks once a second under the existing save lock; failed saves publish neither discovery nor progress.
+
+Short animal motions, player companion motes and a brief contribution label show what happened. Menu → Familiars and the citizen life profile show per-companion level/XP. The four existing low-poly animal rigs are reused, with no new AI model or assets.
+
+Validation for this extension: 76 focused tests passed, including real gathering output, caps, cooldowns, save failure, no duplicate output, actual combat reduction and a read-only readiness rehearsal. A browser fixture checked level-2 help feedback, mobile layout and companion menus without page errors. An isolated real Colyseus room automatically discovered a deposit with a fox, switched to a stag, harvested three crops (one extra), and verified both help records persisted. This server test changed no production profiles. Production deployment smoke checks verify the release and multiplayer join; they do not claim a visual playtest of villagers in the live world.

@@ -1,3 +1,4 @@
+import {playerFamiliarHelp} from './familiar-help';
 import {heartwoodYield} from './kingdom-specialities';
 import {readCombatLoot} from './combat-loot';
 import {resourceHarvest,resourceRegrowth} from './island-resources';
@@ -51,7 +52,7 @@ export class Woodcutting{
      if(kind==='heart')state.hits=Math.min(chopsToFell,state.hits+2);
      s.feedback={at:now,stage:kind,bonus,tree:tree.id,success};hero.powers=JSON.stringify(b);
     }
-    if(state.hits>=chopsToFell){const nature=tree.id.startsWith('island-tree-')?islandDevelopment(hero).resources:undefined;state.regrowAt=now+Math.round(treeRegrowth*resourceRegrowth(nature));if(tree.id.startsWith('island-tree-')){const rare=heartwoodYield(nature,6);if(rare){const b=readCombatLoot(hero.combatLoot),d=islandDevelopment(hero);d.industry.heartwood=Math.min(4294967295,d.industry.heartwood+rare);b.island=d;hero.combatLoot=JSON.stringify(b);}}hero.wood+=resourceHarvest(nature,'timber',2)+(familiarPerk(hero,'boar')?1:0);for(const [participant,work] of this.workers){const helper=players.get(participant);if(work.tree===tree.id&&helper?.powers&&Math.hypot(helper.x-tree.x,helper.z-tree.z)<=3.2)recordPower(helper as {powers:string},'ironwood');}const finalSwing=hero.chopAt;this.stop(id,hero);hero.chopAt=finalSwing;continue;}
+    if(state.hits>=chopsToFell){const nature=tree.id.startsWith('island-tree-')?islandDevelopment(hero).resources:undefined;state.regrowAt=now+Math.round(treeRegrowth*resourceRegrowth(nature));if(tree.id.startsWith('island-tree-')){const rare=heartwoodYield(nature,6);if(rare){const b=readCombatLoot(hero.combatLoot),d=islandDevelopment(hero);d.industry.heartwood=Math.min(4294967295,d.industry.heartwood+rare);b.island=d;hero.combatLoot=JSON.stringify(b);}}hero.wood+=resourceHarvest(nature,'timber',2);const room=4294967295-hero.wood;hero.wood+=playerFamiliarHelp(hero,'boar','timber','tree:'+tree.id+':'+state.hitAt,now,room,tree);for(const [participant,work] of this.workers){const helper=players.get(participant);if(work.tree===tree.id&&helper?.powers&&Math.hypot(helper.x-tree.x,helper.z-tree.z)<=3.2)recordPower(helper as {powers:string},'ironwood');}const finalSwing=hero.chopAt;this.stop(id,hero);hero.chopAt=finalSwing;continue;}
    }
    if(now-hero.chopAt>=chopInterval){hero.chopAt=now;this.ready.set(id,now+chopInterval);worker.applied=false;worker.attempted=false;worker.timed=false;}
   }
