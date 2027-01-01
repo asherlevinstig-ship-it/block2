@@ -1,3 +1,4 @@
+import {roamingAction} from './elderwild-roaming';
 import {findPlayerExpeditionSupplies} from './familiar-expedition';
 import {familiarExpeditionCargo} from './familiar-expedition-model';
 import {deliverResourceExpedition,advanceResourceExpedition} from './resource-expedition';
@@ -10,6 +11,7 @@ import {elderwild,frontierCamp,frontierSites,frontierCacheRewards,frontierCacheG
 import {islandDevelopment,islandStewardPoint,hallBuilt} from './island-development';
 import {readCombatLoot} from './combat-loot';
 export function frontierPlayerAction(h:any,p:any,enemies:Iterable<{x:number;z:number;health:number;trail?:string}>,at:number,otherCamps:{x:number;z:number}[]=[]){
+ if(p?.action==='wild-survey'||p?.action==='wild-gather')return roamingAction(h,p,enemies,at);
  if(p?.action==='field-return'){const d=islandDevelopment(h),o=kingdomOrigin(d.worldSlot??0),e=d.steward.resourceExpedition;if(h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree||!hallBuilt(d)||Math.hypot(h.x-o.x-islandStewardPoint.x,h.z-o.z-islandStewardPoint.z+700)>4)return {ok:false,message:'Return on foot to your own Steward with the Brightstone cargo.'};const supplement=!!e?.returnedAt;if((e?.searchMode??e?.mode)!=='player'||!deliverResourceExpedition(d,at))return {ok:false,message:'No Brightstone cargo to unload. Each shipment is received once.'};advanceResourceExpedition(d,at);const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:(supplement?'Familiar supplies home! ':'18 Brightstone home! ')+ ' Your Steward will arrange the Quarry Yard when its workshop, supplies and budget are ready.'};}
  if(p?.action==='dragon-egg'){const d=islandDevelopment(h),r=dragonEggPlayerAction(h,d,enemies,at);if(r.ok){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return r;}
  if(p?.site==='ironreach')return ironreachPlayerAction(h,p,enemies,at);
