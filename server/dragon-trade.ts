@@ -54,6 +54,8 @@ export async function transactDragonTrade(source:DragonTradeParty,target:DragonT
     const spending=bd.steward.contracts?.spending,index=spending?.findIndex(s=>s.at===r.trip&&s.gold===r.gold)??-1;if(spending&&index>=0)spending.splice(index,1);
     delete sd.dragonCargo!.active;delete bd.dragonTradeIncoming;bd.steward.nextAt=0;
     message='Dragon order cancelled. Stone returned to your kingdom; the buyer’s gold was refunded.';
+   }else if(action==='dragon-refresh'){
+    if(!dock||at>=r.expiresAt)return fail('Waiting for a working Dock.');const origin=kingdomOrigin(target.slot);a.trade.x=origin.x+dock.x;a.trade.z=origin.z+dock.z-700;a.offeredAt=r.offeredAt=r.readyAt=0;r.worker='';bd.steward.nextAt=0;message='Delivery Dock moved · Your flight marker has been updated.';
    }else if(action==='dragon-offer'){
     if(at>=r.expiresAt)return fail('Delivery expired. Cancel it to return the stone and gold.');
     if(!near)return fail('Land beside the buyer’s Airship Dock.');if(!a.flownAt)return fail('Fly your dragon with this shipment before unloading.');

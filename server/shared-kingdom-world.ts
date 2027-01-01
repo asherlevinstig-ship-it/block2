@@ -1,3 +1,4 @@
+import {dragonTradeDock} from '../shared/dragon-trade-work';
 import {transactDragonTrade,refundOrphanDragonTrade} from './dragon-trade';
 import {nearbyDragonEggs} from './dragon-egg-world';
 import {ensureDragonEggWorld} from './profiles';
@@ -290,7 +291,7 @@ export class SharedKingdomWorld{
  if(!e.hero.combatLoot?.includes('"dragonTradeIncoming"'))continue;const incoming=islandDevelopment(e.hero).dragonTradeIncoming;if(!incoming)continue;
  const source=this.records.get(incoming.supplier);if(source)source.hero=worldCharacters.get(source.key)??source.hero;
  const cargo=source&&islandDevelopment(source.hero).dragonCargo?.active;if(!source||cargo?.loadedAt!==incoming.trip||cargo.trade?.buyer!==id){if(now>=incoming.expiresAt){this.dragonTradeBusy=true;void refundOrphanDragonTrade({id,key:e.key,slot:e.slot,hero:e.hero},this.locks,saveProfiles,now).then(changed=>{if(changed)this.publish();}).finally(()=>{this.dragonTradeBusy=false;});break;}continue;}
- const action=now>=incoming.expiresAt?'dragon-expire':incoming.readyAt?'dragon-settle':undefined;if(!action)continue;
+ const dock=dragonTradeDock(islandDevelopment(e.hero)),origin=kingdomOrigin(e.slot),moved=!!dock&&!!cargo?.trade&&Math.hypot(cargo.trade.x-origin.x-dock.x,cargo.trade.z-origin.z-dock.z+700)>.1;const action=now>=incoming.expiresAt?'dragon-expire':moved?'dragon-refresh':incoming.readyAt?'dragon-settle':undefined;if(!action)continue;
  this.dragonTradeBusy=true;void transactDragonTrade({id:incoming.supplier,key:source.key,slot:source.slot,hero:source.hero},{id,key:e.key,slot:e.slot,hero:e.hero},{action},this.locks,saveProfiles,now).then(result=>{if(result.ok){for(const c of this.room.clients)if(this.keys.get(c.sessionId)===source.key||this.keys.get(c.sessionId)===e.key)this.result(c,result,'dragon-cargo-result');this.publish();}}).catch(()=>{}).finally(()=>{this.dragonTradeBusy=false;});break;
  }
  }
