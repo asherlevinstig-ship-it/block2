@@ -1,0 +1,15 @@
+# Brightstone roaming pack
+
+The existing paid mining-camp raid now has an approach, real stock theft, shared fight and recovery loop. It occurs only for a completed, enabled outpost after two actual delivered mining batches and enough stone has been extracted in the next paid shift. It does not attack a new kingdom with no outpost.
+
+Two wolves (160/115 starting health) travel from Fangwood toward the threatened camp over two minutes. Paw prints appear behind their route; the Sky Map and Track pack button follow the current position. The authoritative combat patrol follows the route between fights, while ordinary wolf AI handles nearby player combat. The alert names the alpha and shows live nearby health. Workers shelter through the warning and fight.
+
+On arrival, the pack takes at most six actual stone from the outpost's waiting stock. No home treasury, cargo already flying, or hypothetical resources are stolen. Clearing it before arrival prevents this loss. Clearing the matching raid returns that exact stone to outpost stock and resumes paid mining automatically. It can then travel home through existing airships or dragon cargo. All enemy slots remain bounded: the existing maximum of eight two-wolf mining/stronghold encounters is reused.
+
+Fight the shared wolves or visit your Guild and choose Hunt → Brightstone Quarry. A trained Novice, real fees, travel meals, outward/return airships and the existing chance of retreat remain required. This Guild route uses the existing expedition simulation, not full visible autonomous sword AI. Failed or stale expeditions cannot clear another raid. Successful defence has no extra generic hunt gold on top of its dedicated reward.
+
+The camp owner receives two Iron Scrap and one stable 8% Rare Stonecleaver roll once per cleared saved raid. Duplicate Stonecleavers become six extra scrap through existing arsenal rules. Helpers retain ordinary combat contributions; the dedicated camp reward belongs to its owner. The rare item can also be earned by the Guild route. It is documented in the loot catalogue. Full salvage capacity leaves the reward pending; it does not erase the item or manufacture stock.
+
+Partial health is saved on the existing 30-second kingdom-work clock and restored when enemy slots are rebuilt. A new saved approach timestamp distinguishes a reset character's later raid even if its raid number repeats. Saved clears, recovered stock and reward timestamps prevent repeated payout or a save-failure reroll. No new movement/network channel or dynamic lights are added.
+
+Validation: focused pack/outpost/Guild/cargo/loot regressions; browser fixture for alert, tracks, moving destination, Guild guidance, recovery message and 390px layout. scripts/check-roaming-pack.ts uses an isolated real Colyseus room and sword messages to defeat both wolves, verifies actual damage, stolen/recovered stone, one-time payout, reconnect persistence and automatic continued mining. It controls QA setup/positions and advances the final work clock; it does not mutate live players or claim a manual production playthrough.

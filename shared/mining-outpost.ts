@@ -1,3 +1,5 @@
+import {beginRoamingPack,advanceRoamingPack,observeRoamingPack,rewardRoamingPack} from './roaming-pack';
+import {snapshotProfile} from './profile';
 import {kingdomPopulation} from './kingdom-population';
 import {type IslandDevelopment} from './island-development';
 import {readCombatLoot} from './combat-loot';
@@ -18,7 +20,7 @@ export function placeMiningOutpost(d:IslandDevelopment,h:{x:number;z:number},p:a
  d.steward.miningOutpost={x:p.x,z:p.z,placedAt:at,enabled:true,waitingWorkers:[],crew:[],fundedAt:0,builtAt:0,buildWork:0,nextAt:at,batchPaid:false,mined:0,delivered:0,shipments:0,spent:0,raid:0,threatAt:0,clearedAt:0,recall:false,status:'Camp marked. The Steward is finding workers and booking supplies.'};
  return {ok:true,message:'Mining camp marked! The Steward needs 12 timber, 30 treasury gold, travel meals and free adult workers.'};
 }
-export function clearMiningRaid(d:IslandDevelopment,raid:number,at:number){const o=d.steward.miningOutpost;if(!o?.threatAt||o.raid!==raid)return false;o.threatAt=0;o.clearedAt=at;o.nextAt=at;o.status='Raid cleared! The crew can resume its next paid shift.';return true;}
+export function clearMiningRaid(d:IslandDevelopment,raid:number,at:number){const o=d.steward.miningOutpost;if(!o?.threatAt||o.raid!==raid)return false;if(o.pack?.raid===raid&&!o.pack.clearedAt){const p=o.pack;if(o.mined+p.stolen>24)return false;o.mined+=p.stolen;p.recovered=p.stolen;p.stolen=0;p.health=[0,0];p.clearedAt=at;}o.threatAt=0;o.clearedAt=at;o.nextAt=at;o.status='Raid cleared! The crew can resume its next paid shift.';return true;}
 const saveBook=(hero:any,d:IslandDevelopment)=>{const b=readCombatLoot(hero.combatLoot);b.island=d;return {...hero,combatLoot:JSON.stringify(b)};};
 function journey(routes:FerryRoute[],home:string,kind:MiningTrip['kind'],at:number,stone=0,gold=0,meals=0):MiningTrip|undefined{
  const outward=kind==='crew'||kind==='supplies',legs=planCitizenFerryJourney(routes,outward?home:elderwild.id,outward?elderwild.id:home,at+60000+(outward?0:miningWalkMs));
@@ -42,12 +44,13 @@ export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,route
    for(const c of o.crew)reserveWorker(d,c.id,false);o.crew=[];o.recall=false;o.enabled=false;o.batchPaid=false;o.status='Crew home. Outpost paused.';
   }else{o.batchPaid=true;o.nextAt=at+miningEffortMs;}
   delete o.trip;
-  if(t.kind==='stone'&&Math.floor(o.shipments/2)>o.raid){o.raid++;o.threatAt=at;o.status='Monsters at the camp! Mining paused. Return to Brightstone or send an adventurer.';}
+
   if(t.kind!=='stone'&&t.kind!=='recall')o.status=o.builtAt?'Supplies arrived. Miners are starting work.':'Crew arrived. Building the camp.';
   return true;
  }
  if(o.recall&&o.crew.length){const t=journey(routes,home,'recall',at);if(!t){o.status='Waiting for a homebound crew airship.';return true;}o.trip=t;o.status='Crew returning on booked airships.';return true;}
  if(!o.enabled||!d.steward.enabled){const status=o.crew.length?'Paused · Crew sheltered at camp. Recall them to bring them home.':'Paused · Resume the Steward and outpost to send a crew.';if(o.status===status)return false;o.status=status;return true;}
+ if(advanceRoamingPack(d,at))return true;
  if(o.threatAt)return false;
  if(at<o.nextAt)return false;
  o.nextAt=at+miningEffortMs;
@@ -68,11 +71,11 @@ export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,route
   const t=journey(routes,home,'supplies',at,0,gold,meals);if(!t){o.status='Waiting for a supply airship.';return true;}
   d.economy.treasury-=gold;d.meals-=meals;payCrew(d,o,at,gold);o.spent+=gold;o.trip=t;o.status='Next shift paid · Meals on the supply airship.';return true;
  }
- o.mined=Math.min(miningBatch-(o.dragonLoaded??0),o.mined+o.crew.length*3);o.status='Mining · '+o.mined+'/'+miningBatch+' stone ready';return true;
+ o.mined=Math.min(miningBatch-(o.dragonLoaded??0),o.mined+o.crew.length*3);o.status='Mining · '+o.mined+'/'+miningBatch+' stone ready';beginRoamingPack(d,at);return true;
 }
-export async function advanceMiningOutposts(parties:GuildParty[],routes:FerryRoute[],locks:Set<string>,save:(rows:[string,any][])=>Promise<unknown>,at:number,limit=8,cleared=new Set<string>()){
+export async function advanceMiningOutposts(parties:GuildParty[],routes:FerryRoute[],locks:Set<string>,save:(rows:[string,any][])=>Promise<unknown>,at:number,limit=8,cleared=new Set<string>(),observations?:Map<string,number[]>){
  let processed=0,failed=0;
  for(const p of parties){if(processed>=limit)break;if(locks.has(p.key)||!p.hero.combatLoot?.includes('"miningOutpost"'))continue;processed++;locks.add(p.key);
-  try{const draft={...p.hero},d=readCombatLoot(draft.combatLoot).island!;const raid=d.steward.miningOutpost?.raid,secured=raid&&cleared.has(p.id+':'+raid)?clearMiningRaid(d,raid,at):false;if(!stepMiningOutpost(draft,d,p.id,routes,at)&&!secured)continue;const next=saveBook(draft,d);await save([[p.key,next]]);p.hero.combatLoot=next.combatLoot;p.hero.wood=next.wood;}catch{failed++;}finally{locks.delete(p.key);}
+  try{const draft={...snapshotProfile(p.hero),wood:p.hero.wood,combatLoot:p.hero.combatLoot},d=readCombatLoot(draft.combatLoot).island!;const observed=observeRoamingPack(d,observations?.get(p.id+':'+d.steward.miningOutpost?.raid)),raid=d.steward.miningOutpost?.raid,secured=raid&&cleared.has(p.id+':'+raid)?clearMiningRaid(d,raid,at):false;const stepped=stepMiningOutpost(draft,d,p.id,routes,at),rewarded=rewardRoamingPack(draft,d,p.id,at);if(!stepped&&!secured&&!observed&&!rewarded)continue;const next=saveBook(draft,d);await save([[p.key,next]]);p.hero.combatLoot=next.combatLoot;p.hero.wood=next.wood;}catch{failed++;}finally{locks.delete(p.key);}
  }return {processed,failed};
 }
