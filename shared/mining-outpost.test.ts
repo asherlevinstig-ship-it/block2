@@ -1,3 +1,4 @@
+import {runOutpostBattle} from './outpost-battle-fixture';
 import {advanceSteward} from './kingdom-steward';
 import {advanceAdventurerTownWorld} from './adventurer-town';
 import {adventurerExpeditionBonus} from './adventurer-profile';
@@ -29,6 +30,7 @@ function setup(){
  const routes=buildFerryRoutes([{id:'a',owner:'a',name:'Test',slot:0,population:2,appeal:50,online:false,...kingdomOrigin(0)}],true),locks=new Set<string>();return {hero,party,routes,locks};
 }
 type Fixture=ReturnType<typeof setup>;
+async function assistDefence(x:Fixture){const room={state:{goblins:[] as any[],players:new Map<string,any>()},combat:new CrownwoodCombat([])},manager=new MiningOutpostRaids(room,()=>newGoblin({x:0,z:0},'wolf'));return runOutpostBattle({...x,room,manager} as any,save,8);}
 const data=(x:Fixture)=>islandDevelopment(x.hero),outpost=(x:Fixture)=>data(x).steward.miningOutpost!;
 function edit(x:Fixture,fn:(d:ReturnType<typeof data>)=>void){const d=data(x);fn(d);x.hero.combatLoot=JSON.stringify({version:1,island:d});}
 function place(x:Fixture){assert(frontierPlayerAction(x.hero,{action:'outpost-place',site:'stonevein',x:1160,z:124},[],at).ok);}
@@ -71,7 +73,7 @@ test('presentation uses saved real ferry positions and a working miner only afte
 });
 test('a trained adventurer can clear the current raid through a real Guild mission; stale successes cannot clear later raids',async()=>{
  const x=setup();place(x);const now=await until(x,()=>!!outpost(x).threatAt);Object.assign(x.hero,{x:-9,z:680.5});edit(x,d=>{d.adventurersGuild={sequence:0,members:[],history:[],scrap:0,discoveries:[],frontier:{chartedAt:at,sites:['landing','stonevein'],opened:[],trips:[]}};d.population.citizens!.push({id:'defender',name:'Cora',home:'willow',appearance:2,personality:'curious',joinedAt:at-1000000,life:newAdultLife('defender',at-1000000)});});assert(guildLocalAction(x.hero,{action:'recruit',citizen:'defender'},now).ok);edit(x,d=>d.population.citizens!.find(c=>c.id==='defender')!.life!.adventurer!.xp=20);
- assert((await guildDispatchFrontier(x.party,{kind:'hunt',site:'stonevein',citizen:'defender'},x.hero,x.routes,x.locks,save,now)).ok);edit(x,d=>{const g=d.adventurersGuild!,m=g.mission!;for(let i=0;i<100;i++){m.id='defence-test:'+i;resolveFrontierMission(g,m,20);if(m.success)break;}m.phase='outward';delete m.success;});const m=data(x).adventurersGuild!.mission!;assert.equal(m.miningRaid,1);assert(m.outward.length>=2&&m.inward.length>=2);await advanceAdventurersGuild([x.party],x.locks,save,m.resolveAt);assert.equal(outpost(x).threatAt,0);assert(outpost(x).pack?.clearedAt);assert.equal(data(x).stone,48);await tick(x,m.resolveAt+1);assert(outpost(x).pack?.rewardedAt);const rewards=readCombatLoot(x.hero.combatLoot).bag.scrap;assert(rewards>=2);await tick(x,m.resolveAt+2);assert.equal(readCombatLoot(x.hero.combatLoot).bag.scrap,rewards);edit(x,d=>{d.steward.miningOutpost!.raid=2;d.steward.miningOutpost!.threatAt=m.resolveAt+1;});assert(!clearMiningRaid(data(x),1,m.resolveAt+2));
+ assert((await guildDispatchFrontier(x.party,{kind:'hunt',site:'stonevein',citizen:'defender'},x.hero,x.routes,x.locks,save,now)).ok);const m=data(x).adventurersGuild!.mission!;assert.equal(m.miningRaid,1);assert(m.outward.length>=2&&m.inward.length>=2);await assistDefence(x);await advanceAdventurersGuild([x.party],x.locks,save,m.resolveAt);assert.equal(outpost(x).threatAt,0);assert(outpost(x).pack?.clearedAt);assert.equal(data(x).stone,48);await tick(x,m.resolveAt+1);assert(outpost(x).pack?.rewardedAt);const rewards=readCombatLoot(x.hero.combatLoot).bag.scrap;assert(rewards>=2);await tick(x,m.resolveAt+2);assert.equal(readCombatLoot(x.hero.combatLoot).bag.scrap,rewards);edit(x,d=>{d.steward.miningOutpost!.raid=2;d.steward.miningOutpost!.threatAt=m.resolveAt+1;});assert(!clearMiningRaid(data(x),1,m.resolveAt+2));
 });
 test('automatic gatherers finish their current tasks before the Steward sends them abroad',async()=>{
  const x=setup();place(x);edit(x,d=>{d.population.workforce={enabled:true,startedAt:at,lastAt:at,paid:0,completed:0};for(const [i,c]of d.population.citizens!.entries()){c.work={job:'wood',lastAt:at,savings:0,xp:0,completed:0,status:'Chopping',task:{job:'wood',target:d.trees[i].id,startedAt:at,endsAt:at+120000,from:{x:0,z:700},to:{x:5,z:700}}};}});
@@ -93,8 +95,8 @@ test('Brightstone defence pays personal savings once, the Steward staffs a real 
  const treasury=data(x).economy.treasury,locks=x.locks;
  const failedBefore=x.hero.combatLoot;assert(!(await guildDispatchFrontier(x.party,{kind:'hunt',site:'stonevein',citizen:'defender'},x.hero,x.routes,locks,async()=>{throw Error('disk')},now)).ok);assert.equal(x.hero.combatLoot,failedBefore);
  assert((await guildDispatchFrontier(x.party,{kind:'hunt',site:'stonevein',citizen:'defender'},x.hero,x.routes,locks,save,now)).ok);assert.equal(data(x).economy.treasury,treasury-15);assert.equal(data(x).adventurersGuild!.mission!.defencePay,10);
- edit(x,d=>{const g=d.adventurersGuild!,m=g.mission!;for(let i=0;i<100;i++){m.id='growth-defence:'+i;resolveFrontierMission(g,m,20);if(m.success)break;}m.phase='outward';delete m.success;});
- const mission=data(x).adventurersGuild!.mission!;await advanceAdventurersGuild([x.party],locks,save,mission.resolveAt);assert(data(x).adventurersGuild!.mission!.success);
+
+ const mission=data(x).adventurersGuild!.mission!;await assistDefence(x);await advanceAdventurersGuild([x.party],locks,save,mission.resolveAt);assert(data(x).adventurersGuild!.mission!.success);
  const pending=x.hero.combatLoot;await advanceAdventurersGuild([x.party],locks,async()=>{throw Error('disk')},mission.returnAt);assert.equal(x.hero.combatLoot,pending);
  await advanceAdventurersGuild([x.party],locks,save,mission.returnAt);let d=data(x),c=d.population.citizens!.find(c=>c.id==='defender')!;assert.equal(c.work!.savings,20);assert.equal(d.adventurersGuild!.lastReport!.members[0].gold,10);assert.equal(c.life!.adventurer!.town!.growth!.earned,10);assert.equal(d.economy.treasury,treasury-15);
  const settled=x.hero.combatLoot;await advanceAdventurersGuild([x.party],locks,save,mission.returnAt+1);assert.equal(x.hero.combatLoot,settled);
