@@ -169,6 +169,7 @@ export function contractNeeds(h:ContractHero,d:IslandDevelopment,at=Date.now()){
  if(d.alliances.supplies?.enabled)for(const g of alliedSupplyGoods){const t=d.alliances.supplies.goods[g.id];if(t.buy)add(g.id,Math.min(t.target,marketCapacity(h,d,g.id)),'Maintain agreed allied supplies');}
  const leather=tailorLeatherNeeded(h,d,at);
  if(leather)result.push({good:'leather',target:leather+marketStock(h,d,'leather'),missing:leather,maxPrice:Math.min(contractLimit(d,'leather'),Math.floor((d.visitors.shelves.tailor.price-1)/2)),reason:marketDayTailorGoal(d,at)?'Prepare cloaks for Market Day':'Restock the Tailor',workshop:'tailor'});
+ const incoming=d.dragonTradeIncoming;if(incoming&&incoming.expiresAt>at)for(const need of result)if(need.good==='stone')need.missing=Math.max(0,need.missing-incoming.amount);
  return (d.steward.contracts?.source==='allies'?result.filter(v=>alliedSupplyGoods.some(g=>g.id===v.good)&&d.alliances.supplies?.goods[v.good as AlliedSupplyGood].buy):result).filter(v=>v.missing>0);
 }
 export function contractBudget(d:IslandDevelopment,now:number){const c=d.steward.contracts;if(!c)return {spent:0,available:0};const spent=c.spending.filter(s=>s.at>now-3600000&&s.at<=now).reduce((n,s)=>n+s.gold,0)+(d.alliances.support?.spending.filter(s=>s.at>now-3600000&&s.at<=now).reduce((n,s)=>n+s.gold,0)??0),cash=kingdomCashPosition(d);return {spent,available:Math.max(0,Math.min(c.hourlyBudget-spent,cash.available-cash.payroll*2))};}
