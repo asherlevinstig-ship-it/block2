@@ -1,3 +1,4 @@
+import {familiarVisit} from './citizen-familiar-encounters';
 import {dungeonBreakShelter} from './dungeon-threat-model';
 import {quarryShelterAt} from './quarry-defence-model';
 import {quarryThreatBlocked} from './resource-threat-model';
@@ -33,7 +34,7 @@ import {projectComplete,islandProjectEntrance,islandProjectBox} from './island-p
 import {mealSeat,kitchenSite} from './island-food';
 import {personalIslandWalkable,islandHouse} from './personal-island';
 export const residentLeisureInterval=120000,residentLifeWalkTime=18000,residentDoorTime=2500;
-export type ResidentActivity=HomeLeisureActivity|KingdomLifeActivity|'sleep'|'nap'|'meal-wait'|'garden'|'workshop'|'shopping-street'|'tavern'|'socialise'|'bench'|'stroll'|'moving-home'|'child-care'|'school'|'opening';
+export type ResidentActivity=HomeLeisureActivity|KingdomLifeActivity|'animal-visit'|'sleep'|'nap'|'meal-wait'|'garden'|'workshop'|'shopping-street'|'tavern'|'socialise'|'bench'|'stroll'|'moving-home'|'child-care'|'school'|'opening';
 export function residentLifeTargetSafe(d:IslandDevelopment,p:{x:number;z:number}){return personalIslandWalkable(p.x,p.z,d.resources??null)&&![...citizenHomeSites(d).filter(h=>h.id.startsWith('home:')),islandHall,islandHouse,...islandCottageSites(d).filter((_,i)=>cottageBuilt(d.cottages[i])),...d.projects.map(islandProjectBox)].some(b=>Math.abs(p.x-b.x)<b.w/2+.5&&Math.abs(p.z-b.z)<b.d/2+.5);}
 type LifeChoice={moveUntil?:number;activity:ResidentActivity;target:{x:number;z:number};reason:string;seated:boolean;heading:number;inside:boolean;choice?:NpcDecision};
 function freePlan(d:IslandDevelopment,i:number,at:number):LifeChoice{const w=d.residents[i],home=islandCottageDoor(residentHomeSite(d,i)),routine=residentRoutine(d,i,at),slot=Math.max(0,Math.floor((at-routine.since)/residentLeisureInterval)),choose=<T>(values:T[])=>values.length?values[(i+slot)%values.length]:undefined;
@@ -63,6 +64,7 @@ function freePlan(d:IslandDevelopment,i:number,at:number):LifeChoice{const w=d.r
  if(discovery)offer(result('stroll',discovery.point,'Exploring the island / Looking at '+discovery.name),32,{curiosity:28,caution:-8});
  const candidates=[{x:islandHall.board.x-4+(i%4)*2.2,z:islandHall.board.z+2+Math.floor(i/4)*1.8},{x:home.x+(i%2?2:-2),z:home.z+1}].filter(p=>residentLifeTargetSafe(d,p));
  const walk=choose(candidates)??home;offer(result('stroll',walk,'Taking a quiet walk'),20,{curiosity:10,caution:-5});
+ const animal=familiarVisit(d,w.citizen?.life,residentPersonality(d,i),w.job,at,p=>residentLifeTargetSafe(d,p));if(animal)offer(result('animal-visit',animal.point,animal.reason),animal.base,animal.weights);
  const traits=residentPersonality(d,i),culture=kingdomLeisureInfluence(d,at),students=d.residents.map((v,j)=>({v,j,p:residentPersonality(d,j)})).filter(({j,p})=>p.curiosity>=60&&publicLifeAvailable(d,j,at)).sort((a,b)=>b.p.curiosity-a.p.curiosity||a.j-b.j),studyRank=students.findIndex(v=>v.j===i),hobbyists=d.residents.map((v,j)=>({v,j,p:residentPersonality(d,j)})).filter(({v,j})=>publicLifeAvailable(d,j,at)&&(!v.citizen?.life||citizenAge(v.citizen.life,at)>=18)).sort((a,b)=>(b.p.caution+b.p.diligence+culture(b.p,'guard-practice')*8)-(a.p.caution+a.p.diligence+culture(a.p,'guard-practice')*8)||a.j-b.j),hobbySlot=hobbyists.findIndex(v=>v.j===i);for(const o of kingdomLifeOpportunities(d,{index:hobbySlot<2?hobbySlot:8,studyIndex:studyRank>=0&&studyRank<2?studyRank:8,traits,adult:!w.citizen?.life||citizenAge(w.citizen.life,at)>=18,home},at,p=>residentLifeTargetSafe(d,p)))options.push({...o,value:{...o.value,seated:false,inside:false},base:o.base-philosophyDecisionBias(d.steward.cards,traits,kingdomLifeAction(o.value.activity,o.reason))});const selected=chooseNpcAction(traits,options.map(o=>({...o,base:o.base+(o.urgent?0:philosophyDecisionBias(d.steward.cards,traits,kingdomLifeAction(o.value.activity,o.reason))+culture(traits,o.value.activity,o.reason))})),at,w.mind?.leisure,w.mind?.failures);
  if(selected){const value={...selected.opportunity.value,choice:selected.decision};if(quiet&&!bench&&!['socialise','tavern','public-study'].includes(value.activity))value.reason=(favourite?'My usual seat is full':'Looking for a quiet public seat')+' / '+value.reason;return value;}return result('stroll',home,'Waiting for a safe route');
 }

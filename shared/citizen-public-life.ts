@@ -1,3 +1,4 @@
+import {familiarVisit} from './citizen-familiar-encounters';
 import {kingdomLeisureInfluence} from './kingdom-leisure';
 import {quietLeisure,favouritePublicSeat,citizenLeisureTraits} from './leisure-preferences';
 import {kingdomLifeOpportunities} from './kingdom-life-opportunities';
@@ -42,6 +43,7 @@ export function citizenPublicStop(d:IslandDevelopment,c:HouseholdCitizen,slot:nu
  }
  const garden=d.decor.find(p=>p.kind==='garden');if(garden)offer('public-garden',offset(garden,2),'Enjoying the public garden',40,{caution:20,curiosity:10,sociability:-15});
  for(const o of kingdomLifeOpportunities(d,{index:index<2?index+2:8,studyIndex:index<2?index+2:8,traits,adult:!c.life||citizenAge(c.life,at)>=18,home},at,p=>residentLifeTargetSafe(d,p)))options.push({...o,value:{point:o.value.target,activity:o.value.reason,inside:false,seated:false,heading:o.value.heading}});
+ const animal=familiarVisit(d,c.life,traits,c.life?.adventurer?.duty==='guard'?'guard':c.work?.manual??c.work?.job??'rest',at,p=>residentLifeTargetSafe(d,p));if(animal)offer('familiar-visit:'+animal.site,animal.point,animal.reason,animal.base,animal.weights);
  const culture=kingdomLeisureInfluence(d,at);const influenced=options.map(o=>({...o,base:o.base+culture(traits,o.key.startsWith('public-study:')?'public-study':o.key,o.reason)+(o.key.startsWith('market:')||o.key.startsWith('workshop:')?philosophyDecisionBias(d.steward.cards,traits,o.key.startsWith('market:')?'enterprise':'workbench'):o.key==='tavern'||o.key==='square'||o.key==='bench'?philosophyDecisionBias(d.steward.cards,traits,/reading/i.test(o.reason)?'reading':'community'):o.key.includes('garden')?philosophyDecisionBias(d.steward.cards,traits,'garden'):0)}));
  const decision=chooseNpcAction(traits,influenced,slot*180000)?.opportunity.value;if(decision&&quiet&&!seat&&!friend&&decision.activity.includes('quiet'))decision.activity=publicBenchSeats(d).some(s=>s.placedAt<=at)?'My usual seat is full / '+decision.activity:'Looking for a quiet public seat / '+decision.activity;return decision??{point:home,activity:'Waiting for a safe public route',inside:true,seated:false,heading:180};
 }
