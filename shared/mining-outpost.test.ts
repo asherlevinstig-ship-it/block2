@@ -1,3 +1,6 @@
+import {advanceSteward} from './kingdom-steward';
+import {advanceAdventurerTownWorld} from './adventurer-town';
+import {adventurerExpeditionBonus} from './adventurer-profile';
 import {readCombatLoot} from './combat-loot';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readIslandDevelopment,islandDevelopment} from './island-development';
@@ -77,4 +80,28 @@ test('automatic gatherers finish their current tasks before the Steward sends th
 });
 test('remote camp projections preserve shared workers and raids without copying the distant kingdom',async()=>{
  const x=setup();place(x);await tick(x,at);const presence=new FrontierPresence();presence.update([{id:'a',slot:0,combatLoot:x.hero.combatLoot}]);const nearby=presence.nearby({x:1160,z:124},x.routes,at);assert.equal(nearby.length,1);const d=islandDevelopment(nearby[0]);assert.equal(d.steward.miningOutpost!.crew.length,2);assert.equal(d.population.citizens?.length??0,0);assert.equal(d.projects.length,0);assert(!presence.nearby({x:5000,z:5000},x.routes,at).length);presence.update([]);assert(!presence.nearby({x:1160,z:124},x.routes,at).length);
+});
+
+
+test('Brightstone defence pays personal savings once, the Steward staffs a real blade order, and the next voyage carries it',async()=>{
+ const x=setup();place(x);const now=await until(x,()=>!!outpost(x).threatAt);Object.assign(x.hero,{x:-9,z:680.5});edit(x,d=>{
+ d.adventurersGuild={sequence:0,members:[],history:[],scrap:0,discoveries:[],frontier:{chartedAt:at,sites:['landing','stonevein','fangwood'],opened:[],trips:[]}};
+ d.population.citizens!.push({id:'defender',name:'Cora',home:'willow',appearance:2,personality:'curious',joinedAt:at-1000000,life:newAdultLife('defender',at-1000000),work:{job:'rest',lastAt:now,savings:10,xp:0,completed:0,status:'Saving for a blade'}});
+ d.projects.push({id:'blacksmith',x:18,z:675,rotation:0,wood:35,stone:20,builtAt:1,placedAt:1});d.survey.iron=2;d.meals=40;
+ Object.assign(d.residents[0],{present:true,job:'rest',assignedAt:1,lastAt:now,hunger:100,rest:100,migration:''});
+ });assert(guildLocalAction(x.hero,{action:'recruit',citizen:'defender'},now).ok);edit(x,d=>{const a=d.population.citizens!.find(c=>c.id==='defender')!.life!.adventurer!;a.xp=20;a.ambition={kind:'hunter',startedAt:now,baseline:0,partySuccesses:0};});
+ const treasury=data(x).economy.treasury,locks=x.locks;
+ const failedBefore=x.hero.combatLoot;assert(!(await guildDispatchFrontier(x.party,{kind:'hunt',site:'stonevein',citizen:'defender'},x.hero,x.routes,locks,async()=>{throw Error('disk')},now)).ok);assert.equal(x.hero.combatLoot,failedBefore);
+ assert((await guildDispatchFrontier(x.party,{kind:'hunt',site:'stonevein',citizen:'defender'},x.hero,x.routes,locks,save,now)).ok);assert.equal(data(x).economy.treasury,treasury-15);assert.equal(data(x).adventurersGuild!.mission!.defencePay,10);
+ edit(x,d=>{const g=d.adventurersGuild!,m=g.mission!;for(let i=0;i<100;i++){m.id='growth-defence:'+i;resolveFrontierMission(g,m,20);if(m.success)break;}m.phase='outward';delete m.success;});
+ const mission=data(x).adventurersGuild!.mission!;await advanceAdventurersGuild([x.party],locks,save,mission.resolveAt);assert(data(x).adventurersGuild!.mission!.success);
+ const pending=x.hero.combatLoot;await advanceAdventurersGuild([x.party],locks,async()=>{throw Error('disk')},mission.returnAt);assert.equal(x.hero.combatLoot,pending);
+ await advanceAdventurersGuild([x.party],locks,save,mission.returnAt);let d=data(x),c=d.population.citizens!.find(c=>c.id==='defender')!;assert.equal(c.work!.savings,20);assert.equal(d.adventurersGuild!.lastReport!.members[0].gold,10);assert.equal(c.life!.adventurer!.town!.growth!.earned,10);assert.equal(d.economy.treasury,treasury-15);
+ const settled=x.hero.combatLoot;await advanceAdventurersGuild([x.party],locks,save,mission.returnAt+1);assert.equal(x.hero.combatLoot,settled);
+ const start=mission.returnAt+12001;await advanceAdventurerTownWorld([x.party],locks,save,start);d=data(x);c=d.population.citizens!.find(c=>c.id==='defender')!;assert.equal(c.life!.adventurer!.town!.trip!.kind,'blade');assert.equal(d.residents[0].job,'rest');
+ const buyAt=c.life!.adventurer!.town!.trip!.buyAt;advanceSteward(x.hero,d,start);assert(d.residents.some(w=>w.job==='smith'),'Steward must assign the smith');const beforeBladeSale=d.economy.treasury;x.hero.combatLoot=JSON.stringify({version:1,island:d});
+ await advanceAdventurerTownWorld([x.party],locks,save,buyAt);d=data(x);c=d.population.citizens!.find(c=>c.id==='defender')!;assert.equal(c.work!.savings,5);assert.equal(d.survey.iron,0);assert.equal(c.life!.adventurer!.equipment!.weapon,'iron-blade');assert.equal(c.life!.adventurer!.town!.growth!.price,15);assert.equal(d.economy.treasury,beforeBladeSale+15);assert(adventurerExpeditionBonus(c.life)>=.02);
+ const returnHome=c.life!.adventurer!.town!.trip!.endAt;await advanceAdventurerTownWorld([x.party],locks,save,returnHome);const next=await guildDispatchFrontier(x.party,{kind:'hunt',site:'fangwood',citizen:'defender'},x.hero,x.routes,locks,save,returnHome+1);assert(next.ok,next.message);
+ d=data(x);assert.equal(d.adventurersGuild!.mission!.loadout![0].weapon,'iron-blade');assert.equal(d.adventurersGuild!.mission!.loadout![0].bonus,.02);assert.equal(d.population.citizens!.find(c=>c.id==='defender')!.life!.adventurer!.town!.growth!.usedMission,d.adventurersGuild!.mission!.id);
+ console.log(JSON.stringify({check:'defence-to-personal-blade',defencePay:10,savingsAfterPurchase:5,ironConsumed:2,automaticSmith:true,nextMissionWeapon:d.adventurersGuild!.mission!.loadout![0].weapon,bonus:.02}));
 });

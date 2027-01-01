@@ -1,3 +1,4 @@
+import {pendingAdventurerBlades} from './adventurer-equipment';
 import {escortHoldsCargo} from './visitor-escort-model';
 import {policyGuardOreTarget} from './defence-readiness';
 import {hallPreparationCost} from './hall-preparation';
@@ -152,6 +153,7 @@ export function contractNeeds(h:ContractHero,d:IslandDevelopment,at=Date.now()){
  if(d.alliances.support?.cargo)return [];
  const result:{good:ContractGood;target:number;missing:number;maxPrice:number;reason:string;workshop?:SupplyWorkshop;project?:string}[]=[];
  const add=(good:ContractGood,target:number,reason='Maintain supply reserves',workshop?:SupplyWorkshop,project?:string)=>{const existing=result.find(v=>v.good===good);if(existing){existing.target=Math.max(existing.target,target);existing.missing=Math.max(0,existing.target-marketStock(h,d,good));return;}const missing=Math.max(0,target-marketStock(h,d,good));if(missing)result.push({good,target,missing,maxPrice:contractLimit(d,good),reason,...(project?{project}:{}),...(workshop?{workshop}:{})});};
+ if(pendingAdventurerBlades(d,at).length&&d.survey.iron<2&&!localSpecialistJob(d.resources,'ironOre'))add('ironOre',2,'Forge an adventurer’s personal blade','blacksmith');
  const food=foodSupplyPlan(d,at),bakery=bakerySupplyPlan(d,at);
  if(food.shortage)add('meals',food.mealTarget,'Feed residents');
  if(food.needsIngredients){add('vegetables',food.ingredientTarget,'Supply the Kitchen');add('grain',food.ingredientTarget,'Supply the Kitchen');}
