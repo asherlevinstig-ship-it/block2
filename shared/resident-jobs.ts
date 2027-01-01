@@ -1,3 +1,4 @@
+import {advanceCitizenFamiliars} from './citizen-familiars';
 import {advanceDragonTradeUnloading} from './dragon-trade-work';
 import {advanceDragonCargo,dragonCargoBuildSnapshot,recordDragonCargoBuild,syncDragonCargoStone} from './dragon-cargo';
 import {advanceDragonRoutineCare} from './dragon-roost-life';
@@ -157,6 +158,7 @@ export function advanceResidents(h:Owner,now=Date.now(),lodgeDemand?:number,merc
  if(advanceDirectionProject(h,d,now))changed=true;if(advanceToolGrowth(h,d,now))changed=true;if(observeHouseholdProjects(d,now))changed=true;if(observeVisitorHelp(d,now))changed=true;
  if(observeTradeBuildings(d,now))changed=true;
  if(advanceKingdomBelonging(d,now))changed=true;
+ if(advanceCitizenFamiliars(d,now))changed=true;
  if(advanceKitImpact(h,d,now))changed=true;if(advanceNeighbourBuilding(d))changed=true;if(changed){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return changed;
 }
 export function residentStatus(d:IslandDevelopment,i:number,wood:number,now=Date.now(),loot?:string){
