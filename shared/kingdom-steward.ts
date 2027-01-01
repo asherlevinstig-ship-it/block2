@@ -219,8 +219,9 @@ export function stewardAction(h:Owner,payload:unknown,now=Date.now()){const p=pa
  }
  if(p?.action==='resource-expedition'){
   const e=d.steward.resourceExpedition;
+  if(p.choice==='familiar-player'||p.choice==='familiar-guild'){if(!e?.returnedAt||e.familiar||e.searchAt)return fail('Finish the original Brightstone shipment first. One familiar supply run per kingdom.');e.searchAt=now;e.searchMode=p.choice==='familiar-player'?'player':'guild';d.steward.nextAt=now;const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:e.searchMode==='player'?'Take your familiar to Brightstone, then bring its discovery home.':'Choose a ready adventurer with a fox, boar or stag at your Guild. Return airship and provisions are required.'};}
   if(p.choice==='unload'){
-   if(!e||e.mode!=='player'||!deliverResourceExpedition(d,now))return fail('Bring the recovered stone home first. This cargo can only be unloaded once.');
+   if(!e||(e.searchMode??e.mode)!=='player'||!deliverResourceExpedition(d,now))return fail('Bring the recovered stone home first. This cargo can only be unloaded once.');
    advanceResourceExpedition(d,now);
   }else{
    if(e)return fail('This kingdom already has a Brightstone expedition.');
@@ -230,7 +231,7 @@ export function stewardAction(h:Owner,payload:unknown,now=Date.now()){const p=pa
   }
   d.steward.initializedAt||=now;d.steward.nextAt=now;
   const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);
-  return {ok:true,message:p.choice==='unload'?'18 stone unloaded. The Steward will arrange the Quarry Yard when its supplies and budget are ready.':p.choice==='guild'?'Visit your Adventurers’ Guild and choose a ready Novice. The journey costs 5 gold and 2 meals.':'Expedition accepted. Board at the blue-flag mooring, travel through Hearthgate to Elderwild and follow the southern trail.'};
+  return {ok:true,message:p.choice==='unload'?(e?.familiar?'Stone and familiar supplies unloaded.':'18 stone unloaded.')+' The Steward will arrange the Quarry Yard when its supplies and budget are ready.':p.choice==='guild'?'Visit your Adventurers’ Guild and choose a ready Novice. The journey costs 5 gold and 2 meals.':'Expedition accepted. Board at the blue-flag mooring, travel through Hearthgate to Elderwild and follow the southern trail.'};
  }
  if(p?.action==='dragon-egg'){const r=p.choice==='unload'?(d.dragonNursery?.mode==='player'&&!d.dragonNursery?.wild&&deliverDragonEgg(d,now)?{ok:true,message:'Egg home! Build a Dragon Roost. The Steward will arrange care.'}:{ok:false,message:'Give wild eggs directly to the Keeper at your Dragon Roost.'}):startDragonEgg(h as any,d,p.choice,now);if(r.ok){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return r;}
  if(p?.action==='direction')return fail('Your equipped philosophy cards guide the Steward. Change village values to change priorities.');

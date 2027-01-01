@@ -1,3 +1,4 @@
+import {familiarExpeditionFinds} from './familiar-expedition-model';
 import {recordRaidReplacement} from './raid-recovery-model';
 import {townUpgradeRecipes,townUpgradeRecipe,townUpgradeKey,townUpgradeComplete} from './town-upgrades-model';
 import {islandDevelopment,islandCottageDoor,type IslandDevelopment} from './island-development';
@@ -8,7 +9,7 @@ import {readCombatLoot} from './combat-loot';
 export function townUpgradeTargets(d:IslandDevelopment){return [
  ...citizenHomeSites(d).filter(h=>citizenHomeBuilt(d,h.id)).map(h=>({...h,target:h.id,kind:'townhouse' as const,entrance:islandCottageDoor(h)})),
  ...d.projects.filter(p=>['guard-post','stoneworks','mill','bakery','kitchen','trading-house','blacksmith','tailor','potions'].includes(p.id)&&hasIslandBuilding(d,p.id)).map(p=>({...islandProjectBox(p),target:p.id,name:p.id==='guard-post'?'Guard Post':p.id==='stoneworks'?'Stone Workshop':p.id==='mill'?'Grain Mill':p.id==='bakery'?'Bakery':p.id==='kitchen'?'Kitchen':p.id==='trading-house'?'Trading House':p.id==='blacksmith'?'Blacksmith':p.id==='tailor'?'Tailor':'Potion Shop',kind:p.id==='guard-post'?'watchtower' as const:p.id==='stoneworks'?'quarry-yard' as const:p.id==='mill'?'grain-house' as const:p.id==='bakery'?'bakehouse' as const:p.id==='kitchen'?'cookhouse' as const:p.id==='trading-house'?'market-hall' as const:'workshop-annex' as const,entrance:islandProjectEntrance(p)}))];}
-export function townUpgradeSites(d:IslandDevelopment){return (d.townUpgrades??[]).flatMap(u=>{const t=townUpgradeTargets(d).find(t=>t.target===u.target),r=townUpgradeRecipe(u.kind);return !townUpgradeComplete(d,u.target)&&t&&r?[{...t,id:townUpgradeKey(u.target),key:townUpgradeKey(u.target),name:r.name+' upgrade',needWood:r.wood,needStone:r.stone,wood:u.wood,stone:u.stone,finishing:u.work/r.work,rotation:t.rotation??0}]:[];});}
+export function townUpgradeSites(d:IslandDevelopment){return (d.townUpgrades??[]).flatMap(u=>{const t=townUpgradeTargets(d).find(t=>t.target===u.target),r=townUpgradeRecipe(u.kind);const find=d.steward.resourceExpedition?.familiar,install=u.target==='stoneworks'&&townUpgradeComplete(d,u.target)&&!!find?.returnedAt&&!find.usedAt;if(install&&t)return [{...t,id:townUpgradeKey(u.target),key:townUpgradeKey(u.target),name:'Install '+familiarExpeditionFinds[find!.kind].feature,needWood:0,needStone:0,wood:0,stone:0,finishing:0,rotation:t.rotation??0}];return !townUpgradeComplete(d,u.target)&&t&&r?[{...t,id:townUpgradeKey(u.target),key:townUpgradeKey(u.target),name:r.name+' upgrade',needWood:r.wood,needStone:r.stone,wood:u.wood,stone:u.stone,finishing:u.work/r.work,rotation:t.rotation??0}]:[];});}
 export function startTownUpgrade(h:any,p:any,at:number){
  const fail=(message:string)=>({ok:false,message}),d=islandDevelopment(h),t=townUpgradeTargets(d).find(t=>t.target===p?.target),r=t&&townUpgradeRecipe(t.kind);
  if(!t||!r)return fail('Choose a completed home, Mill, Bakery or workshop.');
@@ -30,7 +31,7 @@ export function commissionTownUpgrade(d:IslandDevelopment,target:string,at:numbe
  return {ok:true,message:r.name+' commissioned.'};
 }
 export function advanceTownUpgrade(h:{wood:number;x?:number;z?:number},d:IslandDevelopment,key:string,at:number,allowance={wood:3,stone:1}){
- const u=d.townUpgrades?.find(u=>townUpgradeKey(u.target)===key),r=u&&townUpgradeRecipe(u.kind);if(!u||!r||townUpgradeComplete(d,u.target)||!townUpgradeSites(d).some(s=>s.key===key))return false;
+ const u=d.townUpgrades?.find(u=>townUpgradeKey(u.target)===key),r=u&&townUpgradeRecipe(u.kind);if(u&&r&&u.target==='stoneworks'&&townUpgradeComplete(d,u.target)){const f=d.steward.resourceExpedition?.familiar;if(f?.returnedAt&&!f.usedAt&&at>=f.returnedAt){f.usedAt=at;return true;}return false;}if(!u||!r||townUpgradeComplete(d,u.target)||!townUpgradeSites(d).some(s=>s.key===key))return false;
  const wood=Math.max(0,Math.min(allowance.wood,r.wood-u.wood,h.wood)),stone=Math.max(0,Math.min(allowance.stone,r.stone-u.stone,d.stone));
  if(u.wood<r.wood||u.stone<r.stone){if(!wood&&!stone)return false;h.wood-=wood;d.stone-=stone;u.wood+=wood;u.stone+=stone;return true;}
  if(u.watchFinish){
