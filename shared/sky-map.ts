@@ -1,3 +1,5 @@
+import {elderwildReturnPoint} from './elderwild-journey';
+import type {DragonCargoTrip} from './dragon-cargo-model';
 import {islandDevelopment} from './island-development';
 import {dragonDiscoveries} from './dragon-exploration-model';
 import type {WildDragonEgg} from './dragon-egg-spawns';
@@ -32,9 +34,10 @@ export function skyDestinations(kingdoms:WorldKingdomView[],h:{combatLoot?:strin
  return rows;
 }
 export function skyLanding(k:SkyDestination,detail?:PublicKingdomDetails):SkyPin{const point=detail?.id===k.id?detail.dock:undefined;if(k.kind==='kingdom'&&point)return {id:k.id,name:k.name+' Dock',kind:k.kind,x:k.x+point.x,z:k.z+point.z-700};return {id:k.id,name:k.name,kind:k.kind,x:k.x,z:k.z};}
-export function skyTravelTarget(h:{combatLoot?:string},manual?:SkyPin){const a=islandDevelopment(h).dragonCargo?.active;if(a?.trade)return {id:'delivery:'+a.loadedAt,name:a.trade.buyerName+' Dock',x:a.trade.x,z:a.trade.z,kind:'kingdom' as const,delivery:a};return manual?{...manual,delivery:undefined}:undefined;}
+export type SkyTravelTarget=SkyPin&{delivery?:DragonCargoTrip;resource?:boolean};
+export function skyTravelTarget(h:{combatLoot?:string},manual?:SkyPin):SkyTravelTarget|undefined{const a=islandDevelopment(h).dragonCargo?.active;if(a?.trade)return {id:'delivery:'+a.loadedAt,name:a.trade.buyerName+' Dock',x:a.trade.x,z:a.trade.z,kind:'kingdom' as const,delivery:a};const home=elderwildReturnPoint(h);if(home)return {...home,resource:true};return manual?{...manual,delivery:undefined}:undefined;}
 export function skyTravelState(h:{x:number;z:number;rideMode:string;combatLoot?:string},manual:SkyPin|undefined,forward:{x:number;z:number},now:number){
  const target=skyTravelTarget(h,manual);if(!target)return;const dx=target.x-h.x,dz=target.z-h.z,distance=Math.hypot(dx,dz),angle=Math.atan2(-forward.z*dx+forward.x*dz,forward.x*dx+forward.z*dz)*180/Math.PI,air=h.rideMode==='air',a=target.delivery;
- const text=a?a.trade!.expiresAt<=now?'Delivery expired · Returning cargo':a.offeredAt?distance<=7&&!air?'Resident unloading · Stay here':'Return to the Dock for unloading':distance<=7?air?'Land at the glowing Dock':!a.flownAt?'Take a short dragon flight first':'Press E to deliver '+a.amount+' stone':h.rideMode==='off'?'Mount your dragon, then follow the arrow':air?'Fly to the marked Dock':'Take flight toward the marked Dock':distance<8?'You are here · Explore or clear the pin':air?'Follow the arrow to your destination':'Fly or use public transport';
+ const text=a?a.trade!.expiresAt<=now?'Delivery expired · Returning cargo':a.offeredAt?distance<=7&&!air?'Resident unloading · Stay here':'Return to the Dock for unloading':distance<=7?air?'Land at the glowing Dock':!a.flownAt?'Take a short dragon flight first':'Press E to deliver '+a.amount+' stone':h.rideMode==='off'?'Mount your dragon, then follow the arrow':air?'Fly to the marked Dock':'Take flight toward the marked Dock':target.resource?distance<=4?air?'Land beside your Steward':h.rideMode==='ground'?'Dismount, then press E to unload':'Press E to unload 18 Brightstone':air?'Bring Brightstone home to your Steward':'Return to your Steward by flight or airship':distance<8?air?'Land to explore this island':h.rideMode==='ground'?'Dismount to explore':'You are here · Explore or clear the pin':air?'Follow the arrow to your destination':'Fly or use public transport';
  return {target,distance:Math.ceil(distance),angle,text,atDestination:distance<=7,air};
 }

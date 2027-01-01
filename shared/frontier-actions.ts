@@ -1,11 +1,14 @@
+import {deliverResourceExpedition,advanceResourceExpedition} from './resource-expedition';
+import {kingdomOrigin} from './kingdom-atlas';
 import {dragonEggPlayerAction} from './dragon-nursery';
 import {ironreachPlayerAction} from './ironreach';
 import {collectStronghold,strongholdGuardBlock} from './raider-stronghold';
 import {placeMiningOutpost} from './mining-outpost';
-import {elderwild,frontierCamp,frontierSites} from './frontier-model';
-import {islandDevelopment} from './island-development';
+import {elderwild,frontierCamp,frontierSites,frontierCacheRewards,frontierCacheGuardBlock} from './frontier-model';
+import {islandDevelopment,islandStewardPoint,hallBuilt} from './island-development';
 import {readCombatLoot} from './combat-loot';
 export function frontierPlayerAction(h:any,p:any,enemies:Iterable<{x:number;z:number;health:number;trail?:string}>,at:number,otherCamps:{x:number;z:number}[]=[]){
+ if(p?.action==='field-return'){const d=islandDevelopment(h),o=kingdomOrigin(d.worldSlot??0),e=d.steward.resourceExpedition;if(h.health<=0||h.rideMode!=='off'||h.castAt||h.woodcutTree||!hallBuilt(d)||Math.hypot(h.x-o.x-islandStewardPoint.x,h.z-o.z-islandStewardPoint.z+700)>4)return {ok:false,message:'Return on foot to your own Steward with the Brightstone cargo.'};if(e?.mode!=='player'||!deliverResourceExpedition(d,at))return {ok:false,message:'No Brightstone cargo to unload. Each shipment is received once.'};advanceResourceExpedition(d,at);const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:'18 Brightstone home! Your Steward will arrange the Quarry Yard when its workshop, supplies and budget are ready.'};}
  if(p?.action==='dragon-egg'){const d=islandDevelopment(h),r=dragonEggPlayerAction(h,d,enemies,at);if(r.ok){const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);}return r;}
  if(p?.site==='ironreach')return ironreachPlayerAction(h,p,enemies,at);
  const fail=(message:string)=>({ok:false,message}),site=frontierSites.find(s=>s.id===p?.site);
@@ -19,6 +22,12 @@ export function frontierPlayerAction(h:any,p:any,enemies:Iterable<{x:number;z:nu
   e.collectedAt=at;f.chartedAt||=at;if(!f.sites.includes(site.id))f.sites.push(site.id);
   const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:'9 iron secured! Return home and unload with your Steward.'};
  }
+ if(p.action==='field-resource'){
+  if(site.id!=='stonevein'||!hallBuilt(d))return fail('Approach Brightstone Quarry with a completed Town Hall at home.');
+  if(d.steward.resourceExpedition||d.townUpgrades?.some(u=>u.target==='stoneworks'))return fail('Your kingdom already has this expedition or Quarry Yard improvement.');
+  d.steward.resourceExpedition={mode:'player',acceptedAt:at,collectedAt:at,returnedAt:0,commissionedAt:0,completedAt:0};f.chartedAt||=at;if(!f.sites.includes(site.id))f.sites.push(site.id);
+  const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:'18 Brightstone packed! Your Steward is marked at home. Return and press E to unload.'};
+ }
  if(p.action==='resource'){
   const e=d.steward.resourceExpedition;
   if(site.id!=='stonevein'||!e||e.mode!=='player'||e.collectedAt)return fail('Accept this expedition with your Steward first. Each kingdom can recover this shipment once.');
@@ -30,10 +39,10 @@ export function frontierPlayerAction(h:any,p:any,enemies:Iterable<{x:number;z:nu
   if(site.id==='fangwood'&&f.acceptedAt)f.clueAt||=at;
   const b=readCombatLoot(h.combatLoot);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:site.id==='landing'?'Elderwild Landing charted. The return airship and Fangwood trail are marked.':site.id==='fangwood'&&f.acceptedAt?'A torn expedition pennant points south-east to Old Watch. Recover the cache guarded at the ruined tower.':site.name+' added to your frontier chart.'};
  }
- if(p.action!=='cache'||!['old-watch','crownroot'].includes(site.id))return fail('Choose a landmark or a guarded cache.');
+ if(p.action!=='cache'||!['fangwood','old-watch','crownroot'].includes(site.id))return fail('Choose a landmark or a guarded cache.');
  if(f.opened.includes(site.id))return fail('You have already claimed this personal frontier cache.');
- if([...enemies].some(e=>e.health>0&&Math.hypot(e.x-site.x,e.z-site.z)<20))return fail('Defeat the nearby guards before opening this cache.');
- const b=readCombatLoot(h.combatLoot),gold=site.id==='old-watch'?22:40,scrap=site.id==='old-watch'?4:6,leather=2,sabre=site.id==='old-watch'?1:0;
+ const block=frontierCacheGuardBlock(site.id,enemies);if(block)return fail(block);
+ const b=readCombatLoot(h.combatLoot),{gold,scrap,leather,sabre}=frontierCacheRewards[site.id as keyof typeof frontierCacheRewards];
  if(h.gold>65535-gold||b.bag.scrap>65535-scrap||b.bag.leather>65535-leather||b.bag.sabre>65535-sabre)return fail('Make room for the cache rewards first.');
- h.gold+=gold;b.bag.scrap+=scrap;b.bag.leather+=leather;b.bag.sabre+=sabre;f.opened.push(site.id);f.chartedAt||=at;if(!f.sites.includes(site.id))f.sites.push(site.id);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:site.name+' cache: +'+gold+' gold, +'+scrap+' Iron Scrap, +2 Cured Leather'+(sabre?' and a Salvaged Sabre.':'.')};
+ h.gold+=gold;b.bag.scrap+=scrap;b.bag.leather+=leather;b.bag.sabre+=sabre;f.opened.push(site.id);f.chartedAt||=at;if(!f.sites.includes(site.id))f.sites.push(site.id);b.island=d;h.combatLoot=JSON.stringify(b);return {ok:true,message:site.name+' cache: +'+gold+' gold'+(scrap?', +'+scrap+' Iron Scrap':'')+', +'+leather+' Cured Leather'+(sabre?' and a Salvaged Sabre.':'.')};
 }

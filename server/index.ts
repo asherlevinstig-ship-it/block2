@@ -188,6 +188,7 @@ defineTypes(Adventurer, {luck:'uint32',gambleReadyAt:'number',gambleEvent:'strin
 
 class Goblin extends Schema implements GoblinData {
   declare trail:string;
+  declare encounterTag:string;
   declare hitEvent:string;declare attackEvent:string;
   declare x: number;
   declare z: number;
@@ -201,7 +202,7 @@ class Goblin extends Schema implements GoblinData {
   declare kind: GoblinData['kind'];
   constructor() { super();this.hitEvent='';this.attackEvent=''; Object.assign(this, newGoblin(goblinHomes[0])); }
 }
-defineTypes(Goblin, {trail:'string',hitEvent:'string',attackEvent:'string', x:'float32', z:'float32', heading:'float32', health:'uint16', phase:'string', strike:'string', aimX:'float32', aimZ:'float32', changedAt:'number',kind:'string' });
+defineTypes(Goblin, {encounterTag:'string',trail:'string',hitEvent:'string',attackEvent:'string', x:'float32', z:'float32', heading:'float32', health:'uint16', phase:'string', strike:'string', aimX:'float32', aimZ:'float32', changedAt:'number',kind:'string' });
 
 class Timber extends Schema {
  declare id:string;declare hits:number;declare hitAt:number;declare regrowAt:number;

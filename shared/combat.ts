@@ -5,7 +5,7 @@ import {dungeonWeaponBonus} from './dungeon-loot-model';
 import {ironreachFoeAt,ironreachFoes,ironreachRegion} from './ironreach-layout';
 import {ironreachGuardTrail} from './ironreach-layout';
 import {strongholdFoeTrail} from './raider-stronghold-model';
-import {frontierFoes,frontierFoeAt,frontierRegion} from './frontier-model';
+import {frontierFoes,frontierFoeAt,frontierRegion,frontierGuardTrail} from './frontier-model';
 import {testingFlags} from './testing-state';
 import {skywreckFoes,wreckFoeAt} from './skywreck-layout';
 import {noteSupplyPatrolVictory} from './starfall-life';
@@ -92,6 +92,7 @@ export type CombatHero = SupplyRunner & {
   relics:number;windglassSword:boolean;
 };
 export type Goblin = {
+  encounterTag?:string;
   trail?:string;hitEvent?:string;attackEvent?:string;x: number; z: number; powers?:string;heading: number; health: number; phase: string;
   strike: string; aimX: number; aimZ: number; changedAt: number;
   kind: 'sky-raider'|'sky-slinger'|'weaver-scout'|'weaver-guard'|'trial-beast'|'trial-hunter'|'goblin'|'guardian'|'patrol'|'lookout'|'boar'|'deer'|'wolf'|'vault-warden'|'vault-channeler'|'vault-wisp'|'vault-revenant'|'vault-archon'|'training'|'vault-gatekeeper';
@@ -110,7 +111,7 @@ export function slide(point: Point, input: Input, speed: number, dt: number) {
   return { x: nx, z: walkable(nx, z,point.vaultOpen??true,point.vaultEntranceOpen??true,actorDungeonRooms(point)) ? z : point.z };
 }
 export const newGoblin = (home: Point,kind:Goblin['kind']='goblin'): Goblin => ({
-  ...home,trail:ironreachFoeAt(home)?ironreachGuardTrail(ironreachFoes.findIndex(f=>f===ironreachFoeAt(home))):dragonEggGuardTrail(home)||strongholdFoeTrail(home),hitEvent:'',attackEvent:'', heading: 0, health: ironreachFoeAt(home)?.health??frontierFoeAt(home)?.health??(wreckFoeAt(home)?.id==='guard'?240:kind==='trial-beast'?trialBeastHealth:kind==='trial-hunter'?trialHunterHealth:kind==='vault-gatekeeper'?vaultGatekeeper.health:kind==='vault-archon'?guardianMaxHealth:kind==='vault-wisp'?65:kind==='vault-revenant'?190:kind==='vault-warden'?140:kind==='vault-channeler'?95:kind==='wolf'?wolfHealth:kind==='deer'?deerHealth:kind==='boar'?boarHealth:kind==='guardian'?guardianHealth:kind==='patrol'?guardHealth:goblinHealth), phase: 'idle', strike: '',kind,
+  ...home,encounterTag:frontierGuardTrail(home),trail:ironreachFoeAt(home)?ironreachGuardTrail(ironreachFoes.findIndex(f=>f===ironreachFoeAt(home))):dragonEggGuardTrail(home)||strongholdFoeTrail(home),hitEvent:'',attackEvent:'', heading: 0, health: ironreachFoeAt(home)?.health??frontierFoeAt(home)?.health??(wreckFoeAt(home)?.id==='guard'?240:kind==='trial-beast'?trialBeastHealth:kind==='trial-hunter'?trialHunterHealth:kind==='vault-gatekeeper'?vaultGatekeeper.health:kind==='vault-archon'?guardianMaxHealth:kind==='vault-wisp'?65:kind==='vault-revenant'?190:kind==='vault-warden'?140:kind==='vault-channeler'?95:kind==='wolf'?wolfHealth:kind==='deer'?deerHealth:kind==='boar'?boarHealth:kind==='guardian'?guardianHealth:kind==='patrol'?guardHealth:goblinHealth), phase: 'idle', strike: '',kind,
   aimX: home.x, aimZ: home.z, changedAt: 0
 });
 export const createEnemies = () => [
@@ -533,6 +534,7 @@ export class CrownwoodCombat {
       if(now-goblin.changedAt<this.poise.duration(index,goblin))return;
       this.phase(goblin,'recover',now);
     }
+    if(goblin.phase==='down'&&goblin.encounterTag?.startsWith('elderwild-')){if(now-goblin.changedAt>=120000){Object.assign(goblin,newGoblin(home,goblin.kind));this.attackCount.delete(index);}return;}
     if(goblin.kind==='deer'){this.deer.update(goblin,home,wildlifeObservers,now,dt,(p,speed)=>this.step(goblin,p,speed,dt),this.goblins.filter(e=>e.kind==='wolf'));return;}
     players=this.prisms.opponents(players,goblin,index,now);
     if(goblin.kind==='wolf'){this.wolf.update(goblin,home,this.shadows.opponents(players),this.goblins,now,dt,(p,speed)=>this.step(goblin,p,speed,dt),(id,h)=>id.startsWith('$shadow:')?this.shadows.hit(id.slice(8),players,18,now):this.damage(id,h,18,now,goblin,'lunge'),h=>this.isDodging(h,now),h=>{noteWolfEvade(h,index,goblin.changedAt,now);recordWolfLungeDodge(h,index,goblin.changedAt);h.combatEvent=this.event('dodged',h,goblin,now,0,this.prisms.evaded(h,index,goblin,now)?'prismatic-evade':'lunge');this.counterOpening(h,index,now);},()=>{goblin.attackEvent=this.event('attack',goblin,goblin,now,0,'lunge');},prey=>{const amount=Math.min(12,prey.health);prey.health-=amount;prey.hitEvent=this.event('impact',prey,goblin,now,amount,'bite',{defeated:prey.health===0});this.phase(prey,prey.health?'flee':'down',now);},(this.prisms.focus(index,goblin)??this.shadows.focus(index,players,now))?.id);return;}
@@ -550,7 +552,7 @@ export class CrownwoodCombat {
     if (goblin.phase === 'down') {
       if(this.fullCamp&&index>=4&&!wreckFoeAt(home)&&!frontierFoeAt(home)&&!ironreachFoeAt(home))return;
       if(campMember&&(this.campEncounter.mask&(1<<index))&&now<this.campEncounter.resetAt)return;
-      if (now-goblin.changedAt>=(goblin.trail?.startsWith('raider-')||ironreachFoeAt(home)?120000:guardian?30000:respawnDelay)){Object.assign(goblin,newGoblin(home,goblin.kind));this.attackCount.delete(index);}
+      if (now-goblin.changedAt>=(goblin.trail?.startsWith('raider-')||goblin.encounterTag?.startsWith('elderwild-')||ironreachFoeAt(home)?120000:guardian?30000:respawnDelay)){Object.assign(goblin,newGoblin(home,goblin.kind));this.attackCount.delete(index);}
       return;
     }
     if (goblin.phase === 'return') {
