@@ -15,6 +15,6 @@ export function miningTripPose(o:MiningOutpost,t:MiningTrip,routes:FerryRoute[],
 }
 export function miningWorkerPose(o:MiningOutpost,index:number,routes:FerryRoute[],at:number){
  if(o.trip&&(o.trip.kind==='crew'||o.trip.kind==='recall'))return {...miningTripPose(o,o.trip,routes,at,index),working:false,building:false};
- const repairing=convoyRepairPending(o),working=o.enabled&&!repairing&&!o.threatAt&&!!o.builtAt&&!o.trip&&o.batchPaid&&o.mined<24,building=(!o.builtAt||repairing&&!!o.pack!.convoy!.repair.arrivedAt)&&!o.trip&&o.enabled&&!o.threatAt;
+ const repairing=convoyRepairPending(o),working=!o.battleShelter&&o.enabled&&!repairing&&!o.threatAt&&!!o.builtAt&&!o.trip&&o.batchPaid&&o.mined<24,building=(!o.builtAt||repairing&&!!o.pack!.convoy!.repair.arrivedAt)&&!o.trip&&o.enabled&&!o.threatAt&&!o.battleShelter;
  const x=o.x+(index?2:-2),z=o.z+(working?-4:1);return {x,z,y:frontierHeight(x,z),heading:working?0:180,moving:false,working,building};
 }

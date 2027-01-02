@@ -1,3 +1,4 @@
+import {quarryBattleActive} from './quarry-battle-model';
 import {convoyRepairPending} from './brightstone-convoy-model';
 import {brightstoneOwner,frontierMiningAccess,frontierResourceLock} from './frontier-resource';
 import {creditBrightstone,frontierResource} from './frontier-resource-model';
@@ -32,12 +33,12 @@ function journey(routes:FerryRoute[],home:string,kind:MiningTrip['kind'],at:numb
 function payCrew(d:IslandDevelopment,o:MiningOutpost,at:number,total:number){for(const member of o.crew){const c=d.population.citizens?.find(c=>c.id===member.id);if(!c)continue;c.work??={job:'rest',lastAt:0,savings:0,xp:0,completed:0,status:'Mining at Brightstone'};c.work.savings=Math.min(1000000,c.work.savings+2);}d.economy.wagesPaid+=o.crew.length*2;d.economy.ledger=[...d.economy.ledger,{at,kind:'wages' as const,amount:o.crew.length*2},{at,kind:'development' as const,amount:total-o.crew.length*2}].slice(-96);}
 function reserveWorker(d:IslandDevelopment,id:string,on:boolean){const c=d.population.citizens?.find(c=>c.id===id);if(!c)return;if(on){c.mobility??={goods:{blacksmith:0,tailor:0,potions:0},fedUntil:0};c.mobility.outpostDuty=true;if(c.work)c.work.status='Working at Brightstone outpost';}else if(c.mobility){delete c.mobility.outpostDuty;if(c.work)c.work.status='Returned from Brightstone';}}
 /** One bounded effort per tick. No production or raids are backfilled while the server was stopped. */
-export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,routes:FerryRoute[],at:number,accessCost=0){
- const o=d.steward.miningOutpost;if(!o)return false;
+export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,routes:FerryRoute[],at:number,accessCost=0,battleSheltered=false){
+ const o=d.steward.miningOutpost;if(!o)return false;const sheltered=battleSheltered||quarryBattleActive(d.steward.frontierResource?.battle,at),shelterChanged=!!o.battleShelter!==sheltered;if(sheltered)o.battleShelter=true;else delete o.battleShelter;
  const available=o.crew.filter(w=>d.population.citizens?.some(c=>c.id===w.id&&c.mobility?.outpostDuty));if(available.length!==o.crew.length){o.crew=available;o.status='Crew changed. The Steward is checking replacement workers.';return true;}
  const mealReserve=Math.max(2,kingdomPopulation(d).foodPerBreak);
  if(o.trip){
-  if(at<o.trip.readyAt)return false;
+  if(at<o.trip.readyAt)return shelterChanged;
   const t=o.trip;
   if(t.kind==='stone'){
    const amount=Math.min(t.stone,4294967295-d.stone);d.stone+=amount;creditBrightstone(d,amount);o.delivered+=amount;t.stone-=amount;
@@ -52,6 +53,7 @@ export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,route
   return true;
  }
  if(o.recall&&o.crew.length){const t=journey(routes,home,'recall',at);if(!t){o.status='Waiting for a homebound crew airship.';return true;}o.trip=t;o.status='Crew returning on booked airships.';return true;}
+ if(sheltered){o.status='Quarry battle · Miners sheltered. Paid cargo can finish; mining resumes when the flag contest ends.';return true;}
  if(!o.enabled||!d.steward.enabled){const status=o.crew.length?'Paused · Crew sheltered at camp. Recall them to bring them home.':'Paused · Resume the Steward and outpost to send a crew.';if(o.status===status)return false;o.status=status;return true;}
  if(convoyRepairPending(o)&&o.crew.length){
   const r=o.pack!.convoy!.repair;
@@ -60,7 +62,7 @@ export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,route
  }
  if(advanceRoamingPack(d,at))return true;
  if(o.threatAt)return false;
- if(at<o.nextAt)return false;
+ if(at<o.nextAt)return shelterChanged;
  o.nextAt=at+miningEffortMs;
  if(!o.crew.length){
   const candidates=(d.population.citizens??[]).filter(c=>!c.life?.adventurer?.duty&&guildCitizenReady(d,c.id,at)).slice(0,2);
@@ -87,10 +89,10 @@ export async function advanceMiningOutposts(parties:GuildParty[],routes:FerryRou
   const owner=brightstoneOwner(parties),other=owner&&owner.key!==p.key?owner:undefined;if(owner&&(locks.has(frontierResourceLock)||other&&locks.has(other.key)))continue;
   processed++;locks.add(p.key);if(owner)locks.add(frontierResourceLock);if(other)locks.add(other.key);
   try{const draft={...snapshotProfile(p.hero),wood:p.hero.wood,combatLoot:p.hero.combatLoot},d=readCombatLoot(draft.combatLoot).island!,o=d.steward.miningOutpost!,access=frontierMiningAccess(p,owner,at);
-   const needsShift=(!convoyRepairPending(o)||!o.crew.length)&&!o.trip&&!o.recall&&o.enabled&&d.steward.enabled&&!o.threatAt&&at>=o.nextAt&&(!o.crew.length||!!o.builtAt&&!o.batchPaid&&o.mined+(o.dragonLoaded??0)<miningBatch);
+   const sheltered=quarryBattleActive(owner&&readCombatLoot(owner.hero.combatLoot).island?.steward.frontierResource?.battle,at)||quarryBattleActive(d.steward.frontierResource?.battle,at);const needsShift=!sheltered&&(!convoyRepairPending(o)||!o.crew.length)&&!o.trip&&!o.recall&&o.enabled&&d.steward.enabled&&!o.threatAt&&at>=o.nextAt&&(!o.crew.length||!!o.builtAt&&!o.batchPaid&&o.mined+(o.dragonLoaded??0)<miningBatch);
    if(needsShift&&!access.allowed){if(o.status!==access.message){o.status=access.message;const next=saveBook(draft,d);await save([[p.key,next]]);p.hero.combatLoot=next.combatLoot;}continue;}
    const priorTrip=o.trip,observed=observeRoamingPack(d,observations?.get(p.id+':'+o.raid)),secured=o.raid&&cleared.has(p.id+':'+o.raid)?clearMiningRaid(d,o.raid,at):false;
-   const stepped=stepMiningOutpost(draft,d,p.id,routes,at,access.rate),rewarded=rewardRoamingPack(draft,d,p.id,at);if(!stepped&&!secured&&!observed&&!rewarded)continue;
+   const stepped=stepMiningOutpost(draft,d,p.id,routes,at,access.rate,sheltered),rewarded=rewardRoamingPack(draft,d,p.id,at);if(!stepped&&!secured&&!observed&&!rewarded)continue;
    const booked=!priorTrip&&o.trip&&['crew','supplies'].includes(o.trip.kind),fee=booked?access.rate:0,next=saveBook(draft,d),rows:[string,any][]=[[p.key,next]];let ownerDraft:any;
    if(booked&&other){const b=readCombatLoot(other.hero.combatLoot),c=b.island!.steward.frontierResource!.control!,a=frontierResource(d).access!;if(!a||a.owner!==other.id||a.epoch!==c.claimedAt||b.island!.economy.treasury>4294967295-fee)continue;
     b.island!.economy.treasury+=fee;c.income=Math.min(4294967295,c.income+fee);c.batches++;a.paid=Math.min(4294967295,a.paid+fee);a.batches++;

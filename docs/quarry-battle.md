@@ -1,0 +1,19 @@
+# Playable Brightstone quarry battles
+
+Rulers explicitly confirm a quarry challenge at their Town Hall. It sends up to two actual ready guards to Brightstone, with a five-minute warning, a ten-minute battle window and a thirty-second uncontested capture circle. Guards travel from their real positions to the dock, fly to the quarry, fight on the ground and return by airship. Each guard costs five treasury gold and two travel meals; household food and payroll protection still apply. No free force or automatic declaration is created. The challenger has a one-hour cooldown.
+
+The controller's enabled Steward can dispatch actual ready defenders when a working Dock, meals and protected funds are available. A ruler can also send ready defenders from the Hall. Players of either named kingdom can travel there and fight on foot with a drawn sword and F. A living defender contests capture even while taking damage. Other kingdoms are not made hostile by this battle. Source forces remain reserved from home duties until they return; injuries persist and defeated players receive home recovery and immunity.
+
+Capturing changes mining control only. Existing mining camps, stored stock, cargo and homes remain intact. Mining crews, including third-party camps, shelter during an active fight; already booked flights can finish. Mining resumes after the battle. Site-based control does not disappear when a home shield pillar is damaged. Previously saved home-siege resource challenges retain their legacy handling; new quarry challenges do not create a home siege.
+
+A visible gold ground circle, compact status card, actual guard actors, troop transports and live capture progress show the battle. The card includes a quarry destination pin, defender dispatch and recall controls, folded rules and an outcome report. Fresh phase notifications do not replay an old outcome on reconnect. Server authority checks identity, proximity, target, sword, cooldown, health, matching saved battle and claim epoch. Paired saves precede damage or control changes. Interrupted/reset mirrors cancel safely, failed saves cannot transfer control, and offline elapsed time does not grant capture.
+
+## Verification
+
+- Full regression suite: 3,980 passed; no failures, cancellations or skipped tests (589.882 seconds).
+- Focused quarry, diplomacy, mining, invasion and server fixture group: 83 passed. Includes contested capture, deadline, damage, knockout, rollback, reset, worker shelter, real force reservation and mid-flight recall position/height.
+- Prepared simulation: unopposed attackers captured after a real thirty-second hold; two defenders repelled a smaller force. Both runs returned actual guards and preserved kit injuries without creating a home siege.
+- Isolated real-time Colyseus test observed the full five-minute warning, actual transport arrival, guard damage to a player, four validated player strikes defeating one attacker, thirty-second flag capture, control transfer, actual return flight and persisted reconnect. QA deliberately repositioned the defender for strikes and withdrew that defender to let capture complete. This was not an unattended balance test or a human production raid. Production profiles were untouched.
+- Isolated browser presenters passed warning, destination pin, nearby airship, guard actors, flag circle, strike control, live capture progress, result, return cleanup and narrow layout checks with zero page errors. The fixture moved its observer beside the outbound ship to respect normal distance culling. The compiled production server passed fresh join and reconnect with its random island seed preserved. Final TypeScript, production client and server builds passed. Graphics/laptop performance was not benchmarked.
+
+Reproduction: `scripts/check-quarry-battle.ts`, `scripts/check-quarry-battle-protocol.ts`, `scripts/quarry-battle-ui-fixture.ts`; disposable local evidence in `.asset-cache/quarry-battle-*`.

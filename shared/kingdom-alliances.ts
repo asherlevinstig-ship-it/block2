@@ -1,3 +1,4 @@
+import {quarryBattleActive} from './quarry-battle-model';
 import {frontierDiplomacyPolicy} from './frontier-diplomacy-model';
 import {emptySupport} from './mutual-support-model';
 import {recordProsperityTrade} from './kingdom-prosperity-record';
@@ -43,6 +44,7 @@ export function applyAllianceAction(actor:AllianceParty,target:AllianceParty|und
   else {if(!mine||!theirs||mine.stamp!==p.stamp||theirs.stamp!==p.stamp)return fail('This support offer changed. Refresh and try again.');if(p.action==='pact-accept'){if(mine.direction!=='in'||mine.acceptedAt||theirs.acceptedAt)return fail('Only the invited ruler can accept this offer.');mine.acceptedAt=theirs.acceptedAt=now;}else{x.pacts=x.pacts.filter(v=>v.id!==target.id);y.pacts=y.pacts.filter(v=>v.id!==actor.id);}}
   const message=p.action==='pact-offer'?'Support pact offered. Your ally must accept.':p.action==='pact-accept'?'Mutual Support active. Stewards can buy spare supplies; trained adventurers can help defend outposts.':'Support pact ended. Paid cargo and adventurers still return safely.';for(const v of [x,y])v.history=[...v.history,{at:now,text:message}].slice(-6);store(actor.hero,a);store(target.hero,b);return {ok:true as const,message};
  }
+ if((p?.action==='invite'||p?.action==='accept')&&quarryBattleActive(a.steward.frontierResource?.battle,now)&&a.steward.frontierResource?.battle?.id===b.steward.frontierResource?.battle?.id)return fail('Finish the quarry battle before forming an alliance with your opponent.');
  if((p?.action==='invite'||p?.action==='accept')&&[a.sieges.incoming,a.sieges.outgoing,b.sieges.incoming,b.sieges.outgoing].some(s=>siegeBusy(s,now)))return fail('Finish the declared siege before forming a new alliance.');
  if(p?.action==='invite'){
   if(!hallBuilt(a)||!hallBuilt(b))return fail('Both kingdoms need completed Town Halls.');if(allied||book.allies.some(v=>v.id===target.id)||other.allies.some(v=>v.id===actor.id))return fail('An alliance already exists.');if(book.allies.length>=allianceLimit||other.allies.length>=allianceLimit)return fail('A kingdom already has four allies.');if(mine&&mine.expiresAt>now||theirs&&theirs.expiresAt>now)return fail('An invitation is already waiting. Accept or decline it in Invitations.');if(book.cooldowns.some(c=>c.id===target.id&&now-c.at<60000)||other.cooldowns.some(c=>c.id===actor.id&&now-c.at<60000))return fail('Wait one minute before sending another invitation.');
