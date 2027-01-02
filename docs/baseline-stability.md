@@ -32,4 +32,4 @@ Evidence files: `.asset-cache/baseline-final-full-tests.log`, `.asset-cache/base
 Compiled release server smoke test passed: fresh Colyseus join, reconnect and preserved seeded island, using an isolated temporary data directory. No production save was changed. Evidence: `.asset-cache/baseline-build-smoke.json`.
 
 Final suite: **3,901 passed, zero failed, zero cancelled, zero skipped**, in 539.956 seconds. The complete rerun used `node --import tsx --test --test-concurrency=6 --test-timeout=90000 shared/*.test.ts`.
-Release verification: pending.
+Release verification passed. Source commit: `230dcb60`. The public server reports `baseline-stability`. Cloudflare serves `/assets/index-DBuRfddU.js` (6,210,566 bytes), with a SHA-256 match against the tested build. Cloudflare version: `59cf348f-66ee-4071-a1c9-31eaae2684ff`. Live verification reads public health/static assets only; graphics were not measured and production saves were not edited. Evidence: `.asset-cache/baseline-live-verification.json`.
