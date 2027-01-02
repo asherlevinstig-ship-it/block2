@@ -19,3 +19,5 @@ Browser presenter checks passed for the named controller banner, quiet initial s
 The compiled production server passed a fresh-character join/reconnect with its seeded island preserved. A second disposable profile loaded the actual simulation result and retained 24 delivered / 18 installed stone and the completed project across reconnect, with unchanged stone inventory. The server build passed.
 
 Full regression suite: 3,987 passed, zero failures, cancellations or skipped tests (526.182 seconds).
+
+Publication verified: source commit `34148b76`, healthy Colyseus build `quarry-growth`, public client `/assets/index-DgJlM3xN.js` (6,277,920 bytes) matching the tested bundle byte-for-byte. Cloudflare version `c772aeac-b12e-4903-ab66-2d698557f7b4`. Verification did not modify production profiles.
