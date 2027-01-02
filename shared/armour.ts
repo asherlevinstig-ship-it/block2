@@ -1,7 +1,7 @@
 import {nearIslandShop} from './island-shop-location';
-import {armours,validArmour,readArmour,type ArmourId} from './armour-model';import {readCombatLoot} from './combat-loot';import {tailorBlock,type TailorOwner} from './tailor';import {smithCounter} from './smith-layout';import {readFishBook} from './fish-collection';import {readKitchen} from './kitchen-book';
+import {armours,validArmour,readArmour,type ArmourId} from './armour-model';import {readCombatLoot,viewCombatLoot} from './combat-loot';import {tailorBlock,type TailorOwner} from './tailor';import {smithCounter} from './smith-layout';import {readFishBook} from './fish-collection';import {readKitchen} from './kitchen-book';
 type Owner={combatLoot?:string};const cache=new WeakMap<Owner,{text?:string;item:typeof armours[number]|undefined}>();
-export function equippedArmour(h:Owner){const old=cache.get(h);if(old&&old.text===h.combatLoot)return old.item;const item=armours.find(a=>a.id===readCombatLoot(h.combatLoot).armour.equipped);cache.set(h,{text:h.combatLoot,item});return item;}
+export function equippedArmour(h:Owner){const old=cache.get(h);if(old&&old.text===h.combatLoot)return old.item;const item=armours.find(a=>a.id===viewCombatLoot(h.combatLoot).armour.equipped);cache.set(h,{text:h.combatLoot,item});return item;}
 export const armourSpeed=(h:Owner)=>equippedArmour(h)?.speed??1;
 export function armourDamage(h:Owner,amount:number){const raw=Math.max(0,amount),a=equippedArmour(h);return a&&raw>0?Math.max(1,Math.round(raw*(1-a.reduction))):raw;}
 export function equipArmour(h:Owner,id:unknown){const b=readCombatLoot(h.combatLoot);if(id!=='none'&&(!validArmour(id)||!b.armour.owned.includes(id)))return {ok:false,message:'You do not own that armour.'};b.armour.equipped=id as ArmourId|'none';h.combatLoot=JSON.stringify(b);return {ok:true,message:id==='none'?'Armour removed. Your outfit stays on.':armours.find(a=>a.id===id)!.name+' equipped.'};}

@@ -1,0 +1,26 @@
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -0,0 +1,2 @@
++import {makeClientFarmMirror} from '../shared/client-farm-mirror';
++const clientFarmMirror=makeClientFarmMirror();
+@@ -2344,0 +2347 @@
++    performanceReport?.lap('input-camera-pan');
+@@ -2350 +2352,0 @@
+-    innDefenceUI?.update(worldNow);innMerchantScene?.update(sharedWorldActive()?worldKingdomViews:[],player,camera.camera!,worldNow);kingdomInnUI?.update(sharedWorldActive()?worldKingdomViews:[],player,worldNow);if(refreshPanels)schoolUI.update(worldNow);if(refreshPanels)settlementQualityUI.update(worldNow);tavernService.update(sharedWorldActive()?worldKingdomViews:[],player,worldNow,camera.camera!);breadworks.update(upgradeViews,player,worldNow,camera.camera!);farmhouses.update(sharedWorldActive()?worldKingdomViews:[],player,worldNow);townUpgradeScene.update(upgradeViews,player,worldNow,townUpgradesUI?.destination());townUpgradesUI?.update(worldNow);townUpgradesUI?.projectSite(camera.camera!);ironreachScene.update(player);ironreachUI?.update(worldNow,camera.camera!);frontierScene.update(player,sceneTime,room?.state.goblins??[]);frontierUI?.update(worldNow,camera.camera!);frontierResourceUI?.update(worldNow,camera.camera!);roamingPackScene?.update([...worldKingdomViews,{id:ownWorldKingdom??'solo',combatLoot:player.combatLoot}],player,camera.camera!,worldNow,room?.state.goblins??[]);realmExpansionUI?.update(worldNow);
+@@ -2359,0 +2362 @@
++    performanceReport?.lap('movement-state-read');
+@@ -2391,0 +2395 @@
++    performanceReport?.lap('walking-collision-prediction');
+@@ -2416 +2420 @@
+-      const farm=readFarmFor(authoritative);player.farming=farm.xp;player.farmState=JSON.stringify(farm);const timberGain=authoritative.wood-player.wood;if(timberGain>0&&(player.woodcutTree||authoritative.woodcutTree||authoritative.chopAt>0&&now-authoritative.chopAt<1600))tell('+'+timberGain+' timber · '+authoritative.wood+' in your bag'+(!authoritative.woodcutTree?' · Tree felled':''),2200);player.wood=authoritative.wood;player.woodcutting=authoritative.woodcutting;player.woodcutTree=authoritative.woodcutTree;player.chopAt=authoritative.chopAt;
++      clientFarmMirror.apply(authoritative,player);const timberGain=authoritative.wood-player.wood;if(timberGain>0&&(player.woodcutTree||authoritative.woodcutTree||authoritative.chopAt>0&&now-authoritative.chopAt<1600))tell('+'+timberGain+' timber · '+authoritative.wood+' in your bag'+(!authoritative.woodcutTree?' · Tree felled':''),2200);player.wood=authoritative.wood;player.woodcutting=authoritative.woodcutting;player.woodcutTree=authoritative.woodcutTree;player.chopAt=authoritative.chopAt;
+@@ -2454,0 +2459 @@
++    performanceReport?.lap('network-reconciliation');
+@@ -2485,0 +2491,3 @@
++    performanceReport?.lap('movement-notices');
++    innDefenceUI?.update(worldNow);innMerchantScene?.update(sharedWorldActive()?worldKingdomViews:[],player,camera.camera!,worldNow);kingdomInnUI?.update(sharedWorldActive()?worldKingdomViews:[],player,worldNow);if(refreshPanels)schoolUI.update(worldNow);if(refreshPanels)settlementQualityUI.update(worldNow);tavernService.update(sharedWorldActive()?worldKingdomViews:[],player,worldNow,camera.camera!);breadworks.update(upgradeViews,player,worldNow,camera.camera!);farmhouses.update(sharedWorldActive()?worldKingdomViews:[],player,worldNow);townUpgradeScene.update(upgradeViews,player,worldNow,townUpgradesUI?.destination());townUpgradesUI?.update(worldNow);townUpgradesUI?.projectSite(camera.camera!);ironreachScene.update(player);ironreachUI?.update(worldNow,camera.camera!);frontierScene.update(player,sceneTime,room?.state.goblins??[]);frontierUI?.update(worldNow,camera.camera!);frontierResourceUI?.update(worldNow,camera.camera!);roamingPackScene?.update([...worldKingdomViews,{id:ownWorldKingdom??'solo',combatLoot:player.combatLoot}],player,camera.camera!,worldNow,room?.state.goblins??[]);realmExpansionUI?.update(worldNow);
++    performanceReport?.lap('kingdom-scene-updates');
+@@ -2526 +2534,2 @@
+-    aimCamera(local.root.getPosition(),cameraDt,changedRoom);kingdomLocationGuide?.update(now);playerHome.camera(camera.getPosition(),cameraDt,media.matches,cameraMode==='first'&&!homeMenu?.isPlacing());
++    performanceReport?.lap('camera-home-ui');
++    aimCamera(local.root.getPosition(),cameraDt,changedRoom);performanceReport?.lap('camera-follow');kingdomLocationGuide?.update(now);playerHome.camera(camera.getPosition(),cameraDt,media.matches,cameraMode==='first'&&!homeMenu?.isPlacing());
