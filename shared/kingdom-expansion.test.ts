@@ -31,13 +31,11 @@ test('growth protects food, debts, current wages and recovering residents even w
  assert(!kingdomExpansion(d,at).ready,kind);planKingdomExpansion({wood:100},d,at);assert(!d.cottages[3].layout,kind);
  }
 });
-test('community and defence values propose the next useful building while the owner chooses its site',()=>{
+test('community and defence values automatically site the next useful building with real blueprints',()=>{
  const homes=fixture();homes.steward.cards=['everyone-has-a-home',null,null,null,null,null];planKingdomExpansion({wood:100},homes,at);
- assert.equal(homes.steward.philosophyDevelopment?.proposal?.id,'lumberyard','Housing growth first proposes its missing timber support');
- assert(!homes.cottages[3].layout,'A proposal cannot silently place the next home');assert.equal(homes.economy.treasury,2000);
+ const workshop=homes.projects.find(p=>p.id==='lumberyard');assert(workshop,'Housing growth first sites its missing timber support');assert.equal(workshop.wood,0);assert.equal(workshop.builtAt,0);assert.equal(homes.economy.treasury,2000);
  const defence=fixture();defence.steward.cards=[null,null,'strength-protects',null,null,null];planKingdomExpansion({wood:100},defence,at);
- assert.equal(defence.steward.philosophyDevelopment?.proposal?.id,'guard-post');
- assert(!defence.projects.some(p=>p.id==='guard-post'),'The owner still chooses the Guard Post site');assert(!defence.cottages[3].layout);
+ const guard=defence.projects.find(p=>p.id==='guard-post');assert(guard,'Defence values site a Guard Post');assert.equal(guard.wood,0);assert.equal(guard.builtAt,0);assert(!defence.cottages[3].layout);
 });
 
 test('one building at a time, existing vacancies and incoming residents do not cause duplicate homes',()=>{

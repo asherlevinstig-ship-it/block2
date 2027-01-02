@@ -1,3 +1,5 @@
+import {automaticStewardPlacement} from './steward-siting-model';
+import {stewardPlacementReason} from './steward-siting';
 import {policyGuardOreTarget} from './defence-readiness';
 import {localSpecialistJob} from './kingdom-specialities';
 import {hallPreparationCost} from './hall-preparation';
@@ -23,14 +25,14 @@ export function inspectEssentialQuarry(d:IslandDevelopment,i:number,at:number){c
  * Steward prepares one safe blueprint; ordinary workers pay every material cost. */
 export function planStewardEssentials(d:IslandDevelopment,at:number){
  const s=d.steward,settled=d.residents.filter((w,i)=>residentPresent(d,i)&&w.migration!=='departing'&&!(w.migration==='arriving'&&at-w.migrationAt<migrationDuration));
- if(!s.enabled||!s.initializedAt||at<s.initializedAt||!hallBuilt(d)||!d.kingdom.startedAt||!d.economy.startedAt||!s.enterprise?.startedAt||at<s.enterprise.startedAt||!settled.length||d.kingdom.founding?.opening&&!d.kingdom.founding.opening.ack||builderSites(d).length||!settled.some(w=>!s.locks.includes(w.id)&&w.job!=='guard'))return;
+ if(!s.enabled||!automaticStewardPlacement(d)||!s.initializedAt||at<s.initializedAt||!hallBuilt(d)||!d.kingdom.startedAt||!d.economy.startedAt||!s.enterprise?.startedAt||at<s.enterprise.startedAt||!settled.length||d.kingdom.founding?.opening&&!d.kingdom.founding.opening.ack||builderSites(d).length||!settled.some(w=>!s.locks.includes(w.id)&&w.job!=='guard'))return;
  const cash=kingdomCashPosition(d);if(cash.arrears||cash.available<Math.max(24,cash.payroll*2+12))return;
  const id=essentialBuildings.find(id=>!hasIslandBuilding(d,id)&&!(id==='vegetable-patch'&&farmhouseReady(d)));if(!id||s.directionProject?.direction===s.direction&&s.directionProject?.target===id&&!s.directionProject.completedAt||d.projects.some(p=>p.id===id)||s.essentialPlans?.includes(id))return;
  // A second household shares growing and cooking before hunger becomes active.
  if(id==='kitchen'&&settled.length<2)return;
  const base=id==='airship-dock'?{x:-28,z:701}:id==='vegetable-patch'?{x:-34,z:710}:{x:-24,z:684},points=[base];
  for(let x=-34;x<=38;x+=6)for(let z=670;z<=730;z+=6)points.push({x,z});points.sort((a,b)=>Math.hypot(a.x-base.x,a.z-base.z)-Math.hypot(b.x-base.x,b.z-base.z));
- for(const p of points)for(const rotation of [0,1])if(!d.decor.some(v=>Math.abs(v.x-p.x)<8&&Math.abs(v.z-p.z)<8)&&!placementReason(d,id,p.x,p.z,rotation)){
+ for(const p of points)for(const rotation of [0,1])if(!d.decor.some(v=>Math.abs(v.x-p.x)<8&&Math.abs(v.z-p.z)<8)&&!stewardPlacementReason(d,id,p.x,p.z,rotation)){
   d.projects.push({id,...p,rotation,wood:0,stone:0,builtAt:0,placedAt:at});(s.essentialPlans??=[]).push(id);fundInitiativeBuilding(d,at);queueConstructionRoad(d,id,at);return {id,name:islandBuildingTypes.find(t=>t.id===id)!.name,...p,rotation};
  }
 }

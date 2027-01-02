@@ -1,3 +1,5 @@
+Current default: the Steward now chooses safe sites automatically. The owner-placement workflow below remains available in manual mode. See [automatic Steward siting](steward-siting.md) for current controls and verification.
+
 # Philosophy shapes development
 
 An enabled Steward now uses the existing named philosophy cards to select real
