@@ -1,0 +1,1 @@
+import {panelVisible} from '../../src/panel-visibility';let reads=0;for(const id of ['closed-panel','hidden-panel']){document.getElementById(id)!.getClientRects=()=>{reads++;throw Error('Closed or hidden panel must not request layout');};}(window as any).qa={panelVisible,reads:()=>reads};
