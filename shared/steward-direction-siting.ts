@@ -33,5 +33,5 @@ export function planStewardDirectionSite(h:{wood:number},d:IslandDevelopment,at:
  }else{
   const type=islandBuildingTypes.find(t=>t.id===id);if(!type)return;d.projects.push({id:type.id,...site,wood:0,stone:0,builtAt:0,placedAt:at});commissionPhilosophyProject(d,id,at);
  }
- noteStewardSite(d,id,site,at);return {id,...site};
+ noteStewardSite(d,id,site,at,'direction');return {id,...site};
 }

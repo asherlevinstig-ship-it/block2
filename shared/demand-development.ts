@@ -1,5 +1,5 @@
 import {automaticStewardPlacement} from './steward-siting-model';
-import {stewardPlacementReason} from './steward-siting';
+import {stewardPlacementReason,noteStewardSite} from './steward-siting';
 import {hallBuilt,type IslandDevelopment,type ResidentJob} from './island-development';
 import {residentPresent,migrationDuration} from './kingdom';
 import {kingdomCashPosition} from './kingdom-finance';
@@ -9,7 +9,6 @@ import {hasIslandBuilding,placementReason,islandBuildingTypes} from './island-pl
 import {requiredHallTier,townHallTier} from './island-hall-upgrades';
 import {mealCapacity,vegetableCapacity} from './island-food';
 import {essentialInfrastructurePending} from './steward-essentials';
-import {queueConstructionRoad} from './construction-roads';
 import {retailAutomatic,activeShopHolds} from './retail-stock-model';
 import {shopReplenishment,retailProductionTargets} from './shop-replenishment';
 import {businessForStore} from './resident-business-model';
@@ -39,7 +38,7 @@ export function planDemandDevelopment(h:{wood:number;combatLoot?:string},d:Islan
   const buildings:string[]=[];if(need.store==='potions'&&d.herbs<4)buildings.push('herb-garden');if(['kitchen','bakery','tavern'].includes(need.store)&&(d.meals>=mealCapacity(d)-1||d.vegetables>=vegetableCapacity(d)-2)&&(retailProductionTargets(d,at).meals>=mealCapacity(d)||kingdomPopulation(d).foodPerBreak*4>=mealCapacity(d)))buildings.push('granary');if(need.store==='bakery'){if(!hasIslandBuilding(d,'farmhouse'))buildings.push('farmhouse');if(!hasIslandBuilding(d,'mill'))buildings.push('mill');}
   for(const id of buildings){const t=islandBuildingTypes.find(t=>t.id===id);if(!t||d.projects.some(p=>p.id===id)||s.demandDevelopment?.declined.includes(id)||s.philosophyDevelopment?.declined.includes(t.id)||requiredHallTier(t.id)>townHallTier(d))continue;
    const points=[];for(let x=-34;x<=38;x+=6)for(let z=670;z<=730;z+=6)points.push({x,z});points.sort((a,b)=>Math.hypot(a.x-8,a.z-700)-Math.hypot(b.x-8,b.z-700));
-   for(const point of points)for(const rotation of [0,1])if(!d.decor.some(v=>Math.abs(v.x-point.x)<8&&Math.abs(v.z-point.z)<8)&&!stewardPlacementReason(d,t.id,point.x,point.z,rotation)){d.projects.push({id:t.id,...point,rotation,wood:0,stone:0,builtAt:0,placedAt:at});queueConstructionRoad(d,t.id,at);return record(d,need,t.id,false,at);}
+   for(const point of points)for(const rotation of [0,1])if(!d.decor.some(v=>Math.abs(v.x-point.x)<8&&Math.abs(v.z-point.z)<8)&&!stewardPlacementReason(d,t.id,point.x,point.z,rotation)){d.projects.push({id:t.id,...point,rotation,wood:0,stone:0,builtAt:0,placedAt:at});noteStewardSite(d,t.id,{...point,rotation},at,'demand');return record(d,need,t.id,false,at);}
   }
   const target=['kitchen','tavern'].includes(need.store)?'kitchen':need.store,kind=target==='kitchen'?'cookhouse':'workshop-annex',recipe=townUpgradeRecipe(kind);
   if(!['kitchen','blacksmith','tailor','potions'].includes(target)||!recipe||townHallTier(d)<recipe.hall||d.townUpgrades?.some(u=>u.target===target)||!d.projects.some(p=>p.id===target&&p.builtAt>0&&p.builtAt<=at)||!d.residents.some((w,i)=>residentPresent(d,i)&&w.job==='shopkeeper'&&w.shopStore===need.store)||shopkeeperShortage(h,d,need.store)||cash.available-recipe.gold<Math.max(120,cash.payroll*6+36))continue;

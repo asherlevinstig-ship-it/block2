@@ -5,7 +5,7 @@ import {islandRoadKeys} from './island-paths';
 import {readCombatLoot} from './combat-loot';
 import {ownedLandEdge} from './kingdom-territory-model';
 import {personalIslandRegion} from './personal-island';
-import {protectedLandBox,protectedLandLimit,stewardLandReserved,type StewardSiting} from './steward-siting-model';
+import {protectedLandBox,protectedLandLimit,stewardLandReserved,type StewardSiting,type StewardSiteChoice} from './steward-siting-model';
 
 export function stewardSitingState(d:IslandDevelopment):StewardSiting{return d.steward.siting??={automatic:true,sequence:0,protected:[]};}
 export function stewardPlacementReason(d:IslandDevelopment,id:string,x:number,z:number,rotation:number){
@@ -35,7 +35,7 @@ export function findStewardSite(d:IslandDevelopment,id:string,preferred?:{x:numb
   return {...p,rotation};
  }
 }
-export function noteStewardSite(d:IslandDevelopment,id:string,p:{x:number;z:number;rotation:number},at:number){const state=stewardSitingState(d);state.last={id,...p,at};delete state.blocked;queueConstructionRoad(d,id,at);}
+export function noteStewardSite(d:IslandDevelopment,id:string,p:{x:number;z:number;rotation:number},at:number,reason:StewardSiteChoice['reason']='values'){const state=stewardSitingState(d);state.last={id,...p,at,reason};state.sites=[...(state.sites??[]).filter(s=>s.id!==id),state.last].slice(-16);delete state.blocked;queueConstructionRoad(d,id,at);}
 export function stewardSitingAction(h:{x:number;z:number;health?:number;rideMode?:string;castAt?:number;woodcutTree?:string;combatLoot?:string},payload:unknown,at=Date.now()){
  const p=payload as any,fail=(message:string)=>({ok:false,message});
  if(!personalIslandRegion(h.x,h.z)||(h.health??100)<=0||h.rideMode&&h.rideMode!=='off'||h.castAt||h.woodcutTree)return fail('Return to your island on foot to plan land.');

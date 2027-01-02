@@ -1,5 +1,7 @@
 # Automatic Steward building sites
 
+For the site highlights, crew inspection and real household arrival feedback, see [Visible Steward construction](construction-story.md).
+
 Automatic placement is the default for existing and new kingdoms once Steward help is enabled. Cards choose the kingdom’s priorities; ordinary card-led and direction projects no longer require a location approval. The initial founding Hall/home and deliberate player builds retain their existing controls.
 
 ## Placement and ownership
