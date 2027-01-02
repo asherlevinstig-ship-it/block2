@@ -17,3 +17,5 @@ A visible gold ground circle, compact status card, actual guard actors, troop tr
 - Isolated browser presenters passed warning, destination pin, nearby airship, guard actors, flag circle, strike control, live capture progress, result, return cleanup and narrow layout checks with zero page errors. The fixture moved its observer beside the outbound ship to respect normal distance culling. The compiled production server passed fresh join and reconnect with its random island seed preserved. Final TypeScript, production client and server builds passed. Graphics/laptop performance was not benchmarked.
 
 Reproduction: `scripts/check-quarry-battle.ts`, `scripts/check-quarry-battle-protocol.ts`, `scripts/quarry-battle-ui-fixture.ts`; disposable local evidence in `.asset-cache/quarry-battle-*`.
+
+Publication verified: source commit `1702d679`, healthy Colyseus build `quarry-battle`, public client `/assets/index-CFBQGV5p.js` (6,270,016 bytes) matching the tested bundle byte-for-byte. Cloudflare version `7a1b7ac8-2d24-46b9-af72-5fa413ed6e94`. Verification did not modify production profiles.
