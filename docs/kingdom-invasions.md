@@ -22,6 +22,6 @@ Movement is server-owned with bounded route recalculation. At most four active f
 - Isolated functional browser: launch controls, journey step highlight, airship and guard presenters, defender-only restrictions and return all passed with zero page errors. Basic fixture bodies were used; the production presenters use the existing character assets.
 - The older constructor-free allied-defence test fixture was updated to supply the new invasion service. Its affected defence/navigation/invasion group passed all 39 checks.
 - Final full regression run: **3,939 passed; zero failures, cancellations or skips** (550.802 seconds). Production TypeScript/Vite and server builds passed. Compiled-server fresh join/reconnect retained the seeded island. The defender strike recheck also covered post-knockout immunity.
-- Publication verification: pending.
+- Publication verified: source commit `ce9031fc`; healthy Colyseus build `kingdom-invasion`. Public client `/assets/index-qBcuef6m.js` (6,237,889 bytes) matches the tested local bundle byte-for-byte. Cloudflare version `ff31dbb2-8b8d-4863-96f0-fc68cf2804be`. Evidence: `.asset-cache/kingdom-invasion-live-verification.json`. No live kingdom was attacked for validation.
 
 Test fixtures prepare troops and buildings explicitly; these are functional checks, not a student-laptop benchmark or a claim that a fresh kingdom already has an army. Evidence: `.asset-cache/kingdom-invasion-focused.log`, `.asset-cache/kingdom-invasion-simulation.json`, `.asset-cache/kingdom-invasion-protocol.json`.
