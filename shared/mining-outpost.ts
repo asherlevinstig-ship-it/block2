@@ -41,7 +41,7 @@ export function stepMiningOutpost(hero:any,d:IslandDevelopment,home:string,route
   if(at<o.trip.readyAt)return shelterChanged;
   const t=o.trip;
   if(t.kind==='stone'){
-   const amount=Math.min(t.stone,4294967295-d.stone);d.stone+=amount;creditBrightstone(d,amount);o.delivered+=amount;t.stone-=amount;
+   const amount=Math.min(t.stone,4294967295-d.stone);d.stone+=amount;creditBrightstone(d,amount,at,t.startedAt);o.delivered+=amount;t.stone-=amount;
    if(t.stone){o.status='Stone airship home · Make room in kingdom storage.';return amount>0;}
    o.mined=0;o.dragonLoaded=0;o.shipments++;o.batchPaid=false;
   }else if(t.kind==='recall'){
