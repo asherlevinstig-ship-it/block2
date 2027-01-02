@@ -9,7 +9,7 @@ export class OutpostBattles{
  for(const p of parties){if(processed>=8)break;if(!p.hero.combatLoot?.includes('"battle"'))continue;const d=islandDevelopment(p.hero),m=d.adventurersGuild?.mission,f=m?.battle;if(!m?.miningRaid||!f||f.phase==='return'||f.phase==='done')continue;const token=p.id+':'+m.miningRaid;keep.add(token);this.fields.set(token,structuredClone(f));if(locks.has(p.key)||at<f.arriveAt)continue;processed++;locks.add(p.key);
  try{const o=d.steward.miningOutpost,slot=indices.get(token),enemies=slot?.map(i=>this.room.combat.goblins[i]),before=JSON.stringify(f);let hits:ReturnType<typeof stepGuildField>=[];
  if(!o||o.raid!==m.miningRaid){f.phase='return';f.success=false;f.lastAt=at;f.message='The outpost threat changed. Returning without clearing another raid.';}
- else if(o.pack?.raid===m.miningRaid&&o.pack.clearedAt){f.phase='return';f.success=true;f.lastAt=at;f.enemies.forEach(e=>e.health=0);f.message='Shared pack defeated. The camp is safe; returning home.';}
+ else if(o.pack?.raid===m.miningRaid&&o.pack.clearedAt){f.phase='return';f.success=true;f.lastAt=at;f.enemies.forEach(e=>e.health=0);f.message=o.pack?.convoy?'Raiders defeated. The Steward will repair the camp; returning home.':'Shared pack defeated. The camp is safe; returning home.';}
  else if(enemies?.length===2){
   // A committed NPC strike survives a crash between the profile save and shared damage.
   enemies.forEach((e,i)=>{if(e.health>f.enemies[i].health){e.health=f.enemies[i].health;if(!e.health)e.phase='down';}});
@@ -17,7 +17,7 @@ export class OutpostBattles{
   const returning=(f as GuildField).phase==='return';f.message=returning?(f.success?'Shared pack defeated. Stolen stone recovered; returning home.':'Defenders retreated. The camp remains sheltered.'):'Defending Brightstone. Join the battle at the camp.';
   if(o.pack?.raid===m.miningRaid)o.pack.health=f.enemies.map(e=>e.health);if(returning&&f.success)clearMiningRaid(d,m.miningRaid,at);
  }else if(at>=f.endAt){f.phase='return';f.success=false;f.lastAt=at;f.message='No live pack could be reached before the return airship. No defence reward.';}
- if(o?.defence?.mission===m.id){o.defence.status=f.phase==='return'?(f.success?'Pack defeated · '+(o.pack?.recovered??0)+' stone recovered · '+o.defence.names+' returning by airship.':'Defenders retreating · Workers stay sheltered.') :o.defence.names+' fighting at Brightstone · '+f.enemies.filter(e=>e.health>0).length+' wolves left.';}
+ if(o?.defence?.mission===m.id){o.defence.status=f.phase==='return'?(f.success?(o.pack?.convoy?'Raiders defeated · ':'Pack defeated · ')+(o.pack?.recovered??0)+' stone recovered · '+o.defence.names+' returning by airship.':'Defenders retreating · Workers stay sheltered.') :o.defence.names+' fighting at Brightstone · '+f.enemies.filter(e=>e.health>0).length+(o.pack?.convoy?' raiders left.':' wolves left.');}
  if(before===JSON.stringify(f))continue;const draft={...snapshotProfile(p.hero),wood:p.hero.wood,combatLoot:JSON.stringify({...readCombatLoot(p.hero.combatLoot),island:d})};await save([[p.key,draft]]);const latest=readCombatLoot(p.hero.combatLoot);latest.island=d;p.hero.combatLoot=JSON.stringify(latest);this.fields.set(token,structuredClone(f));changed++;
  if(slot&&indices.get(token)===slot)for(const h of hits)this.room.combat.hitMiningEnemy(slot[h.enemy],h.damage,h.from,at);
  }catch{failed++;}finally{locks.delete(p.key);}}
