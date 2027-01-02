@@ -1,3 +1,4 @@
+import {useBrightstone} from './frontier-resource-model';
 import {familiarExpeditionFinds} from './familiar-expedition-model';
 import {recordRaidReplacement} from './raid-recovery-model';
 import {townUpgradeRecipes,townUpgradeRecipe,townUpgradeKey,townUpgradeComplete} from './town-upgrades-model';
@@ -33,7 +34,7 @@ export function commissionTownUpgrade(d:IslandDevelopment,target:string,at:numbe
 export function advanceTownUpgrade(h:{wood:number;x?:number;z?:number},d:IslandDevelopment,key:string,at:number,allowance={wood:3,stone:1}){
  const u=d.townUpgrades?.find(u=>townUpgradeKey(u.target)===key),r=u&&townUpgradeRecipe(u.kind);if(u&&r&&u.target==='stoneworks'&&townUpgradeComplete(d,u.target)){const f=d.steward.resourceExpedition?.familiar;if(f?.returnedAt&&!f.usedAt&&at>=f.returnedAt){f.usedAt=at;return true;}return false;}if(!u||!r||townUpgradeComplete(d,u.target)||!townUpgradeSites(d).some(s=>s.key===key))return false;
  const wood=Math.max(0,Math.min(allowance.wood,r.wood-u.wood,h.wood)),stone=Math.max(0,Math.min(allowance.stone,r.stone-u.stone,d.stone));
- if(u.wood<r.wood||u.stone<r.stone){if(!wood&&!stone)return false;h.wood-=wood;d.stone-=stone;u.wood+=wood;u.stone+=stone;return true;}
+ if(u.wood<r.wood||u.stone<r.stone){if(!wood&&!stone)return false;h.wood-=wood;d.stone-=stone;useBrightstone(d,'town:'+u.target,stone,at);u.wood+=wood;u.stone+=stone;return true;}
  if(u.watchFinish){
   // This one-off delivery lets the owner see the first finishing effort.
   const entrance=townUpgradeTargets(d).find(t=>t.target===u.target)?.entrance;
