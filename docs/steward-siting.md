@@ -30,4 +30,4 @@ A new automatic card/direction site produces one short existing-style notificati
 
 Evidence: `.asset-cache/steward-siting-full-tests.log`, `.asset-cache/steward-siting-protocol.json`, `.asset-cache/steward-siting-browser.json`, `.asset-cache/steward-siting-build.log`, `.asset-cache/steward-siting-growth/result.json`.
 
-Publication verification: pending.
+Publication verified: source commit `5b80dadf`; public Colyseus health reports `steward-siting`. The public client `/assets/index-B2gauxSt.js` (6,222,779 bytes) matches the tested local build byte-for-byte. Cloudflare version: `1ce30556-3c69-4e4c-a920-837afd7ab0af`. Verification did not modify production profiles or measure graphics performance. Evidence: `.asset-cache/steward-siting-live-verification.json`.
