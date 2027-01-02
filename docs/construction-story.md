@@ -15,6 +15,6 @@ Existing builders continue carrying and installing actual materials using the es
 - Functional isolated browser: fresh card, click-to-inspect, reason and material blocker, collapsed manual controls, remote action restrictions, Player-mode hiding and 100% completion all passed with no page errors. It is a UI fixture, not a full asset-scene or laptop graphics benchmark.
 - Isolated real Colyseus protocol: the ordinary work clock placed a School; its saved reason replicated correctly after reconnect. Compiled-server smoke checks passed fresh join, reconnect and seeded-island preservation.
 - Full regression run: 3,929 passed, zero failures, cancellations or skips (521.528 seconds). Production TypeScript/Vite and server builds passed.
-- Publication verification: pending.
+- Publication verified: source `434cca68`; healthy Colyseus build `construction-story`. Public client `/assets/index-L-2Q_tcE.js` (6,229,836 bytes) matches the tested local bundle byte-for-byte. Cloudflare version `f26a63c9-ecfc-474e-b9f7-3048974bebc8`. Evidence: `.asset-cache/construction-story-live-verification.json`.
 
 Evidence: `.asset-cache/construction-story-focused.log`, `.asset-cache/construction-story-loop.json`, `.asset-cache/construction-story-browser.json`.
