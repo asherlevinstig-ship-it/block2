@@ -1,14 +1,15 @@
+import {readFrontierDiplomacy,type FrontierDiplomacy} from './frontier-diplomacy-model';
 import type {IslandDevelopment} from './island-development';
 import {frontierParcels,type FrontierId} from './kingdom-territory-model';
 export const brightstoneAccessMs=1800000,brightstoneClaimCost=50;
 export type FrontierControl={claimedAt:number;parcel:FrontierId;open:boolean;rate:number;income:number;batches:number;challenge?:{kingdom:string;siege:string;at:number};history:{at:number;text:string}[]};
 export type FrontierAccess={owner:string;epoch:number;rate:number;acceptedAt:number;expiresAt:number;paid:number;batches:number};
-export type FrontierResource={control?:FrontierControl;access?:FrontierAccess;supply:{available:number;delivered:number;used:number;projects:{id:string;stone:number;at:number}[]}};
+export type FrontierResource={diplomacy?:FrontierDiplomacy;control?:FrontierControl;access?:FrontierAccess;supply:{available:number;delivered:number;used:number;projects:{id:string;stone:number;at:number}[]}};
 const identity=(v:any)=>typeof v==='string'&&/^[a-f0-9]{24}$/.test(v),n=(v:any,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=0?Math.min(max,v):0;
 export function readFrontierResource(r:any):FrontierResource|undefined{
  if(!r||typeof r!=='object')return;const c=r.control,a=r.access,s=r.supply,control:FrontierControl|undefined=c&&n(c.claimedAt)&&frontierParcels.some(p=>p.id===c.parcel)?{claimedAt:c.claimedAt,parcel:c.parcel,open:c.open!==false,rate:[0,3,6].includes(c.rate)?c.rate:3,income:n(c.income,4294967295),batches:n(c.batches,1e9),...(identity(c.challenge?.kingdom)&&typeof c.challenge?.siege==='string'&&c.challenge.siege.startsWith(c.challenge.kingdom+':')&&n(c.challenge.at)?{challenge:{kingdom:c.challenge.kingdom,siege:c.challenge.siege.slice(0,60),at:c.challenge.at}}:{}),history:(Array.isArray(c.history)?c.history:[]).slice(-6).flatMap((v:any)=>n(v?.at)&&typeof v.text==='string'?[{at:v.at,text:v.text.slice(0,180)}]:[])}:undefined;
  const access:FrontierAccess|undefined=a&&identity(a.owner)&&n(a.epoch)&&n(a.acceptedAt)&&a.expiresAt-a.acceptedAt===brightstoneAccessMs&&[0,3,6].includes(a.rate)?{owner:a.owner,epoch:a.epoch,rate:a.rate,acceptedAt:a.acceptedAt,expiresAt:a.expiresAt,paid:n(a.paid,4294967295),batches:n(a.batches,1e9)}:undefined;
- return {...(control?{control}:{}),...(access?{access}:{}),supply:{available:n(s?.available,4294967295),delivered:n(s?.delivered,4294967295),used:n(s?.used,4294967295),projects:(Array.isArray(s?.projects)?s.projects:[]).slice(-8).flatMap((p:any)=>typeof p?.id==='string'&&p.id.length<65&&n(p.stone)&&n(p.at)?[{id:p.id,stone:n(p.stone,4294967295),at:p.at}]:[])}};
+ return {...(readFrontierDiplomacy(r.diplomacy)?{diplomacy:readFrontierDiplomacy(r.diplomacy)}:{}),...(control?{control}:{}),...(access?{access}:{}),supply:{available:n(s?.available,4294967295),delivered:n(s?.delivered,4294967295),used:n(s?.used,4294967295),projects:(Array.isArray(s?.projects)?s.projects:[]).slice(-8).flatMap((p:any)=>typeof p?.id==='string'&&p.id.length<65&&n(p.stone)&&n(p.at)?[{id:p.id,stone:n(p.stone,4294967295),at:p.at}]:[])}};
 }
 export const frontierResource=(d:IslandDevelopment)=>d.steward.frontierResource??={supply:{available:0,delivered:0,used:0,projects:[]}};
 /** Accounting only. These credits never add inventory or award a building. */

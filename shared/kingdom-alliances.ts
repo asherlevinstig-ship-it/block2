@@ -1,3 +1,4 @@
+import {frontierDiplomacyPolicy} from './frontier-diplomacy-model';
 import {emptySupport} from './mutual-support-model';
 import {recordProsperityTrade} from './kingdom-prosperity-record';
 import {alliedSupplyGoods,readAlliedSupplies} from './allied-supplies-model';
@@ -13,10 +14,11 @@ function title(p:AllianceParty,d:IslandDevelopment){return d.visitorAccess.name=
 function foot(h:AllianceHero){return (h.health??0)>0&&h.rideMode==='off'&&!h.castAt&&!h.woodcutTree;}
 export function alliedServiceOffer(host:AllianceHero,kind:'meals'|'potions'){const d=islandDevelopment(host),building:'kitchen'|'potions'=kind==='meals'?'kitchen':'potions',reserve=kind==='meals'?Math.max(2,kingdomPopulation(d).foodPerBreak*2):Math.max(5,d.potionTarget),stock=kind==='meals'?d.meals:d.potions,price=d.visitors.shelves[building].price;return {kind,building,reserve,spare:Math.max(0,stock-reserve),price,enabled:d.alliances.services[kind]&&hasIslandBuilding(d,building)};}
 /** Apply only to staged copies under both kingdom locks. local is the actor position relative to the relevant island. */
-export function applyAllianceAction(actor:AllianceParty,target:AllianceParty|undefined,payload:unknown,local:{x:number;z:number},now=Date.now(),mooringInvite=false){
+export function applyAllianceAction(actor:AllianceParty,target:AllianceParty|undefined,payload:unknown,local:{x:number;z:number},now=Date.now(),mooringInvite=false,stewardInvite=false){
  const p=payload as any,a=islandDevelopment(actor.hero),book=a.alliances;
- if(!foot(actor.hero))return fail('Finish your activity and use diplomacy on foot.');
- if(p?.action!=='service'&&!(mooringInvite&&p?.action==='invite')&&Math.hypot(local.x-islandHall.board.x,local.z-islandHall.board.z)>islandHall.board.radius)return fail('Visit your own Town Hall board to manage alliances.');
+ if(stewardInvite&&(p?.action!=='invite'||!frontierDiplomacyPolicy(a,now).automatic||frontierDiplomacyPolicy(a,now).kind!=='friendship'))return fail('The current Steward policy does not authorise an invitation.');
+ if(!stewardInvite&&!foot(actor.hero))return fail('Finish your activity and use diplomacy on foot.');
+ if(!stewardInvite&&p?.action!=='service'&&!(mooringInvite&&p?.action==='invite')&&Math.hypot(local.x-islandHall.board.x,local.z-islandHall.board.z)>islandHall.board.radius)return fail('Visit your own Town Hall board to manage alliances.');
  if(p?.action==='supplies-settings'){
   if(!hallBuilt(a))return fail('Complete the Town Hall before arranging supplies.');
   if(typeof p.enabled!=='boolean'||!['allies','market','both'].includes(p.source)||!Number.isInteger(p.hourlyBudget)||p.hourlyBudget<0||p.hourlyBudget>10000||!Number.isInteger(p.pricePercent)||p.pricePercent<25||p.pricePercent>200)return fail('Choose a valid source, 0–10,000 gold hourly budget and 25–200% price ceiling.');

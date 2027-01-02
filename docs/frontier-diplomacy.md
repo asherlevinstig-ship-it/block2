@@ -1,0 +1,29 @@
+# Brightstone kingdom diplomacy
+
+## Kingdom behaviour
+
+Brightstone's actual controller and other real player kingdoms can now receive a saved mining proposal from a camp's Steward. No artificial player islands or scripted kingdom opponents are created. Existing earned personality evidence and selected philosophy cards remain separate: defensive buildings and Strength Protects Us do not make a kingdom aggressive.
+
+- Community cards, or earned kindness when no trade card takes precedence, produce a friendship proposal. The Steward attempts a genuine mirrored alliance invitation through existing alliance validation. Both rulers still use normal acceptance; support pacts and defensive dispatch retain their own permissions, costs and readiness. An invitation is not an alliance or a promise of free troops.
+- Trade/earned mercantile preferences produce a paid mining proposal. Automatic paid acceptance requires matching authorisation on both sides (community, trade, craft or knowledge cards), enabled Stewards and diplomacy, an open public offer at exactly the proposed rate, real stone demand and conservative shift food/cash availability. Routine rates are capped at three gold per shift. A public rate of six therefore produces a three-gold negotiation for the controller to accept or refuse; it is not silently repriced.
+- At least two recorded invasion declarations plus Fortune Favours the Bold, without trade/community intent taking priority, produce a free-access demand. After two minutes, or a refusal, a saved challenge proposal becomes visible. No automatic call declares a siege, equips guards or dispatches a force. The UI shows actual ready home guards and links to the existing explicit challenge confirmation. Defence cards alone never trigger this behaviour.
+
+Mining must already have a completed, enabled camp and Dock. Real stock, stock awaiting shipment and placed building stone requirements determine need. New proposals last ten minutes; declined, withdrawn or expired proposals have a fifteen-minute retry cooldown. There is one saved proposal per requester, at most eight eligible evaluations per existing rotating world work tick, and one-minute per-requester decision spacing. Current paid access prevents another offer until it ends. Changing controller/epoch invalidates the old proposal. Card changes withdraw obsolete proposals; a ruler can also withdraw a waiting offer.
+
+## Agreements, authority and persistence
+
+Rulers respond at their own Town Hall or Brightstone on foot. Accept, decline, withdraw and automatic-diplomacy settings use the existing frontier-control message channel with distinct action names. Offer identity, actual requester, current controller, claim epoch, expiry, source philosophy and existing access are checked again under shared resource and both profile locks. Failed paired saves change neither side. Neither request nor acceptance pays gold, grants stock or manufactures a shipment. A real crew/supply booking still transfers the fee atomically under existing mining rules. Renewals preserve actual paid/batch counters.
+
+Steward invitation authority is an internal server argument limited to invitation creation under a current friendly policy. Public alliance payloads cannot request it. Existing alliance limits, pending invitation rules, cooldowns, siege restrictions and bilateral tokens still apply; no acceptance or support pact is automated by that argument.
+
+The Brightstone panel puts the current offer first, with short who/wants/return/choice lines and folded reasoning. Other access/control options fold away while an offer is selected. A checkbox pauses new Steward negotiations and automatic acceptance while retaining existing agreements. The Steward's mining card links directly to Offers & access. Fresh status changes use the current notification style; initial/reconnected snapshots do not replay old notices. Multiple requests are considered one at a time, prioritising pending decisions.
+
+## Verification
+
+- Focused diplomacy, mining/access, personality and alliance regressions: 56 passed, including real invitations, private pricing, no automatic war, failed saves, stale/foreign/expired decisions, card authorisation, food/cash/stock gates, withdrawal, proximity and internal-authority isolation.
+- Isolated two prepared kingdom simulation: compatible trade cards obtained access, existing workers delivered 24 stone, buyer paid three treasury gold and controller earned three. No manual job assignments or ruler gold changes. A refused aggressive demand started no war through further ticks; a later explicit ruler challenge used the real siege declaration successfully.
+- Isolated Colyseus protocol: the ordinary scheduler created a friendship offer and genuine invitation, the owner accepted a private three-gold rate while public access remained six, foreign/stale/duplicate decisions were rejected and reconnect preserved the result. No production profile was touched.
+- Isolated browser: friendly offer/invitation, acceptance, refused demand, confirmation-only challenge review, automation pause and narrow layout. Zero page errors; no graphics benchmark or human production war claimed.
+- Full regression: 3968 passed, zero failures, cancellations or skips (594.047 seconds). The final focused diplomacy/alliance/mining group also passed all 56 checks, including a clarified withdrawal receipt. Existing manual claim/access/price browser flows passed after updating the heading selector for the new offer-first layout. Final TypeScript/Vite production and server builds passed; compiled-server fresh join/reconnect preserved the seeded island. Publication verification pending.
+
+Reproduction: `scripts/check-frontier-diplomacy.ts`, `scripts/check-frontier-diplomacy-protocol.ts`; local evidence `.asset-cache/frontier-diplomacy-*`.
