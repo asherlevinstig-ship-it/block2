@@ -23,3 +23,13 @@ test('normalization bounds state, rejects impossible memories and never accepts 
 test('the existing resident engine persists named and household belonging without manual job changes',()=>{const d=town(),h={x:0,z:700,wood:100,gold:10,combatLoot:JSON.stringify({version:1,island:d})};advanceResidents(h,at+30000);assert(islandDevelopment(h).residents[0].belonging);assert(islandDevelopment(h).population.citizens![0].belonging);});
 
 test('very young children do not produce adult kingdom reflections',()=>{const d=town(),c=d.population.citizens![0];c.life=newAdultLife(c.id,at);c.life.ageAtStart=1;advanceKingdomBelonging(d,at);invade(d,at+1);advanceKingdomBelonging(d,at+belongingReview);assert.equal(c.belonging,undefined);assert(d.residents[0].belonging!.experiences);});
+
+test('coarse opinion reviews never notice an event before its timestamp and saved memories survive',()=>{
+ const d=town();advanceKingdomBelonging(d,at);invade(d,at+belongingReview+1);
+ advanceKingdomBelonging(d,at+belongingReview+1);
+ assert.equal(d.residents[0].belonging!.experiences,0);
+ advanceKingdomBelonging(d,at+2*belongingReview);
+ const state=d.residents[0].belonging!;assert.equal(state.experiences,1);
+ assert(state.memories[0].noticedAt>=state.memories[0].at);
+ assert.deepEqual(readIslandDevelopment(d).residents[0].belonging,state);
+});

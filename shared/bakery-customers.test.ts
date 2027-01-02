@@ -56,11 +56,13 @@ function visitorRouteFixture(){
  const d=fixture();
  d.projects.push({id:'tailor',x:15,z:707,rotation:0,wood:100,stone:100,builtAt:1,placedAt:1});
  restockBakery(d,at);
+ // A second stop is offered only when a cloak can actually be reserved.
+ d.visitors.shelves.tailor.stock=1;
  Object.assign(d.visitors,{startedAt:at,lastAt:at,nextWaveAt:at+120000,nextId:0});
  const h={x:8,z:704,wood:100,gold:20,combatLoot:''};
  advanceCapitalVisitors(h,d,at+120000);
  const trip=d.visitors.active.find(v=>v.tailorIntent);
- assert(trip);
+ assert(trip,'A stocked, reachable Tailor should reserve a cloak for the Bakery shopper');
  d.visitors.active=d.visitors.active.filter(v=>v.id===trip.id);
  advanceCapitalVisitors(h,d,trip.buyAt);
  assert(trip.tailor);
@@ -105,6 +107,7 @@ test('a second checkout rejects prices above the remaining purse',()=>{
 test('profitable reinvestment adds a small automatic buffer after a sellout and honours the gold reserve',()=>{
  const {d,h,trip}=visitorRouteFixture();
  const stop=trip.tailor!;
+ d.visitors.shelves.tailor.stock=0;
  advanceCapitalVisitors(h,d,stop.buyAt);
  assert.equal(stop.outcome,'empty');
  d.steward.enabled=true;

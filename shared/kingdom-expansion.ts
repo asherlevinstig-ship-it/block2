@@ -27,13 +27,15 @@ export function kingdomExpansion(d:IslandDevelopment,at:number){
 
 /** One existing planner wins a site; builders and the normal migration clock do the work. */
 export function planKingdomExpansion(h:{wood:number;combatLoot?:string},d:IslandDevelopment,at:number){
- const growth=kingdomExpansion(d,at);planPhilosophyDevelopment(d,at);if(d.steward.philosophyDevelopment?.proposal)return growth;const project=d.steward.directionProject;
+ const growth=kingdomExpansion(d,at);
+ // A proposal needs a new site; it must not stall safe upgrades to existing buildings.
+ if(growth.ready&&planStewardBuildingUpgrade(d,at))return growth;
+ planPhilosophyDevelopment(d,at);if(d.steward.philosophyDevelopment?.proposal)return growth;const project=d.steward.directionProject;
  // The player chooses the direction project's site before optional expansion resumes.
  if(project&&project.direction===d.steward.direction&&!project.completedAt&&!project.readyAt&&!builderSites(d).some(s=>s.key===project.target))return growth;
  if(d.steward.foodworksDemoAt){planFoodworksPreview(d,at);if(d.steward.foodworksDemoAt)return {...growth,bootstrap:false,ready:false};}
  if(growth.bootstrap){planStewardHousing(d,at);planDemandDevelopment(h,d,at);planPhilosophyDevelopment(d,at);return growth;}
  if(!growth.ready)return growth;
- if(planStewardBuildingUpgrade(d,at))return growth;
  if(growth.homesFirst)planStewardHousing(d,at);
  planDemandDevelopment(h,d,at);
  planPhilosophyDevelopment(d,at);

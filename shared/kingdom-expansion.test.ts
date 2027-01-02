@@ -31,11 +31,15 @@ test('growth protects food, debts, current wages and recovering residents even w
  assert(!kingdomExpansion(d,at).ready,kind);planKingdomExpansion({wood:100},d,at);assert(!d.cottages[3].layout,kind);
  }
 });
-test('community values choose a real safe home while defence values choose a Guard Post first',()=>{
- const homes=fixture();homes.steward.cards=['everyone-has-a-home',null,null,null,null,null];const before=structuredClone(homes);planKingdomExpansion({wood:100},homes,at);
- const plot=homes.cottages[3].layout!;assert(plot);assert.equal(placementReason(before,'cottage:brook',plot.x,plot.z,plot.rotation),'');assert.equal(homes.cottages[3].wood,0);assert.equal(homes.economy.treasury,2000);assert(homes.constructionRoads?.tasks.some(t=>t.id==='cottage:brook'));
- const defence=fixture();defence.steward.cards=[null,null,'strength-protects',null,null,null];planKingdomExpansion({wood:100},defence,at);assert(defence.projects.some(p=>p.id==='guard-post'&&!p.builtAt));assert(!defence.cottages[3].layout);
+test('community and defence values propose the next useful building while the owner chooses its site',()=>{
+ const homes=fixture();homes.steward.cards=['everyone-has-a-home',null,null,null,null,null];planKingdomExpansion({wood:100},homes,at);
+ assert.equal(homes.steward.philosophyDevelopment?.proposal?.id,'lumberyard','Housing growth first proposes its missing timber support');
+ assert(!homes.cottages[3].layout,'A proposal cannot silently place the next home');assert.equal(homes.economy.treasury,2000);
+ const defence=fixture();defence.steward.cards=[null,null,'strength-protects',null,null,null];planKingdomExpansion({wood:100},defence,at);
+ assert.equal(defence.steward.philosophyDevelopment?.proposal?.id,'guard-post');
+ assert(!defence.projects.some(p=>p.id==='guard-post'),'The owner still chooses the Guard Post site');assert(!defence.cottages[3].layout);
 });
+
 test('one building at a time, existing vacancies and incoming residents do not cause duplicate homes',()=>{
  const d=fixture();d.steward.cards=['everyone-has-a-home'];planKingdomExpansion({wood:100},d,at);const count=d.cottages.filter(c=>c.layout&&!cottageBuilt(c)).length;planKingdomExpansion({wood:100},d,at+60000);assert.equal(d.cottages.filter(c=>c.layout&&!cottageBuilt(c)).length,count);
  const vacant=fixture();vacant.cottages[3].wood=20;vacant.cottages[3].builtAt=1;planKingdomExpansion({wood:100},vacant,at);assert(!vacant.cottages[4].layout);

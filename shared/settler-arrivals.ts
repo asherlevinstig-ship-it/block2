@@ -13,3 +13,6 @@ export function recentSettlerWelcome(d:IslandDevelopment,now:number,duration=set
 
 export function settlerMooringSpot(d:IslandDevelopment,i:number){const point={x:islandDeparture.x+(i%4-1.5)*.7,z:islandDeparture.z+Math.floor(i/4)*.8};return personalIslandWalkable(point.x,point.z,d.resources??null)&&!waterContains(d.resources,point.x,point.z,.5)?point:{x:islandDeparture.x,z:islandDeparture.z};}
 export function settlerUnpackPose(d:IslandDevelopment,i:number,now:number){const w=d.residents[i],age=now-w.migrationAt-(migrationDuration-settlerUnpack);if(w.migration!=='arriving'||age<0||age>=settlerUnpack)return;return age<3000?{motion:'PickUp' as const,elapsed:age/1000}:age<8000?{motion:'Interact' as const,elapsed:(age-3000)/1000}:{motion:'Cheer' as const,elapsed:(age-8000)/1000};}
+
+/** Named arrivals disembark at a docked ship, which then departs on the same saved clock. */
+export function namedSettlerAirship(d:IslandDevelopment,now:number){const incoming=d.residents.filter((w,i)=>residentPresent(d,i)&&w.migration==='arriving'&&w.migrationAt>0&&now>=w.migrationAt&&now<w.migrationAt+24000).sort((a,b)=>a.migrationAt-b.migrationAt)[0];if(!incoming)return;const age=now-incoming.migrationAt,progress=Math.max(0,(age-settlerDisembark)/20000);return {offset:progress*75,height:progress*24,departing:age>=settlerDisembark};}

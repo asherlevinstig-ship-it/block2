@@ -38,6 +38,15 @@ export function planStewardBuildingUpgrade(d:IslandDevelopment,at:number){
  }}
 }
 
+/** Brief start card for a newly commissioned, active Steward project. */
+export function stewardUpgradeStartNotice(d:IslandDevelopment,at:number){
+ const upgrade=d.townUpgrades?.find(u=>u.stewardReason&&at>=u.startedAt&&at<u.startedAt+12000&&!townUpgradeComplete(d,u.target));
+ if(!upgrade)return;
+ const target=townUpgradeTargets(d).find(t=>t.target===upgrade.target),recipe=townUpgradeRecipe(upgrade.kind);
+ if(!target||!recipe)return;
+ return {id:'steward-upgrade-start:'+(d.worldSlot??'solo')+':'+upgrade.target+':'+upgrade.startedAt,text:target.name+' → '+recipe.name+'. Builders will bring the supplies.'};
+}
+
 /** A small completion event, based only on finished, still-present buildings. */
 export function buildingUpgradeNotice(d:IslandDevelopment,at:number){
  const targets=townUpgradeTargets(d),u=(d.townUpgrades??[]).filter(u=>townUpgradeComplete(d,u.target)&&targets.some(t=>t.target===u.target)&&at>=u.completedAt&&at<u.completedAt+8000).sort((a,b)=>b.completedAt-a.completedAt||a.target.localeCompare(b.target))[0];
