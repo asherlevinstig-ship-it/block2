@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {VisualPlanQueue} from './visual-plan-queue';
+test('latest requests coalesce without starving citizens already waiting',()=>{const q=new VisualPlanQueue<number>();q.request('a',()=>1);q.request('b',()=>2);q.request('a',()=>3);assert.equal(q.step(1,3,()=>0),1);assert.equal(q.results.get('a'),3);q.request('a',()=>4);q.step(1,3,()=>0);assert.equal(q.results.get('b'),2);assert.equal(q.results.get('a'),3);q.step(1,3,()=>0);assert.equal(q.results.get('a'),4);});
+test('a single slow plan exhausts the soft time budget; retain and world reset cancel obsolete work',()=>{const q=new VisualPlanQueue<number>();let time=0;q.request('a',()=>{time+=8;return 1;});q.request('b',()=>2);assert.equal(q.step(4,3,()=>time),1);assert.equal(q.size,1);q.retain(new Set(['b']));assert.equal(q.results.size,0);q.clear();assert.equal(q.size,0);assert.equal(q.step(4,3),0);});
